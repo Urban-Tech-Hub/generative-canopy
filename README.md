@@ -10,6 +10,27 @@ The data files are too large for git; they are attached to GitHub Releases and l
 [`docs/manifest.json`](docs/manifest.json). This repository holds the scripts that built them and
 the notes that describe their sources and caveats ([`docs/NOTES.md`](docs/NOTES.md)).
 
+## Project landing page
+
+The public landing page at **https://generativecanopy.urbantech.info** is the static site in
+[`site/`](site/index.html): one HTML file plus conceptual renderings (an illustrative block, no project data).
+
+```bash
+uv run python scripts/build_renderings.py   # regenerate site/assets/*.svg
+scripts/deploy_site.sh upload                # sync site/ to S3 and invalidate CloudFront
+scripts/deploy_site.sh                       # same, after first creating/updating the AWS stack
+```
+
+Hosting is one CloudFormation stack, `generative-canopy-site` in us-east-1
+([`infra/site.yaml`](infra/site.yaml)): a private S3 bucket behind CloudFront, an ACM certificate and a
+Route 53 alias in the `urbantech.info` zone.
+
+The site is behind a shared password (HTTP Basic auth, a CloudFront Function in the same stack). The
+credentials live in `.site-auth` at the repo root, one line of `user:password`, which is gitignored.
+To change them, edit that file and run `scripts/deploy_site.sh`; to remove the gate, put `off` in it
+and run the same command. The page also carries `<meta name="robots" content="noindex">`
+until partners have reviewed it. The data-package page below stays on GitHub Pages.
+
 ## What is delivered, per district
 
 | Requested | File | Source |

@@ -4,3 +4,4 @@ __pycache__/
 work/
 package/
 *.parts/
+.site-auth
