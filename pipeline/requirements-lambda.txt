@@ -1,0 +1,18 @@
+affine==3.0.1
+    # via rasterio
+attrs==26.1.0
+    # via
+    #   affine
+    #   rasterio
+certifi==2026.7.22
+    # via rasterio
+click==8.5.0
+    # via rasterio
+numpy==2.5.4
+    # via
+    #   canopy-pipeline
+    #   rasterio
+pyparsing==3.3.3
+    # via rasterio
+rasterio==1.5.2
+    # via canopy-pipeline

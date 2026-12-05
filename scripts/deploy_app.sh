@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# Deploy the planning tool (app/, pipeline/, infra/app/) to its own staging CloudFront address.
+# Run from a laptop with the AWS CLI, SAM CLI, Docker, Node 20+ and uv. Separate from the
+# landing page (scripts/deploy_site.sh), which it never touches.
+#
+#   scripts/deploy_app.sh             everything below, in order
+#   scripts/deploy_app.sh inputs      the 6 GeoPackages the build needs, from the v1.1 release
+#   scripts/deploy_app.sh build-data  district files from package/ (scripts/build_app_data.py)
+#   scripts/deploy_app.sh precompute  preset scenarios and the heat surrogate, locally
+#   scripts/deploy_app.sh stack       build the Lambda image, create/update the stack
+#   scripts/deploy_app.sh data        upload data/, pipeline-data/, models/ and results/
+#   scripts/deploy_app.sh app         build and upload the React app
+#   scripts/deploy_app.sh url         print the staging address
+#
+# The staging address is a random *.cloudfront.net name: unlisted, no password, noindex.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+STACK=generative-canopy-app
+REGION=us-east-1
+STORE=build/app-data
+DATA_VERSION=$(python3 -c 'import json; print(json.load(open("config/app.json"))["dataVersion"])')
+
+out() {
+  aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK" \
+    --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
+}
+
+inputs() {
+  # Only the vector and canopy GeoPackages (0.9 GB in all), not the 6.8 GB of rasters, checked
+  # against docs/manifest.json. package/ is gitignored.
+  local cd name url
+  for cd in 202 305 404; do
+    mkdir -p "package/$cd"
+    for name in "vectors_$cd.gpkg" "tree_canopy_2021_$cd.gpkg"; do
+      [[ -s "package/$cd/$name" ]] && continue
+      url="https://github.com/Urban-Tech-Hub/generative-canopy/releases/download/v1.1/$name"
+      curl -fL -C - --retry 5 --retry-all-errors -o "package/$cd/$name.part" "$url"
+      mv "package/$cd/$name.part" "package/$cd/$name"
+    done
+  done
+  python3 - <<'PY'
+import hashlib, json, sys
+bad = 0
+for f in json.load(open("docs/manifest.json"))["files"]:
+    if f["file"].endswith(".gpkg"):
+        p = f"package/{f['district']}/{f['file']}"
+        ok = hashlib.sha256(open(p, "rb").read()).hexdigest() == f["sha256"]
+        bad += not ok
+        print("ok  " if ok else "BAD ", p)
+sys.exit(bad)
+PY
+}
+
+build_data() {
+  # needs package/<cd>/ (see inputs) and the geo tools in pyproject
+  [[ -s package/404/tree_canopy_2021_404.gpkg ]] || inputs
+  uv run python scripts/build_app_data.py
+}
+
+precompute() {
+  # Preset strategies at default weights, then the heat surrogate trained on them. With the
+  # stand-in engines this is free; with Infrared.City it spends the monthly call budget.
+  CANOPY_DATA_DIR="$STORE" uv run canopy precompute
+}
+
+stack() {
+  # The origin secret proves to the API that a request came through CloudFront. It is made
+  # once and kept in .app-origin-secret (gitignored); keep it to avoid a CloudFront update.
+  if [[ ! -s .app-origin-secret ]]; then
+    umask 077
+    openssl rand -hex 32 > .app-origin-secret
+  fi
+  local params=(OriginSecret="$(cat .app-origin-secret)")
+  [[ -n "${ALERT_EMAIL:-}" ]] && params+=(AlertEmail="$ALERT_EMAIL")
+  (
+    cd infra/app
+    sam validate --lint
+    sam build
+    sam deploy --parameter-overrides "${params[@]}"
+  )
+  echo "Stack ready: $(out Url)"
+}
+
+# Upload one folder of the store with the right headers. Binary arrays are gzipped here
+# (CloudFront compresses JSON itself but not application/octet-stream).
+sync_tree() {
+  local src=$1 dest=$2 cache=$3
+  [[ -d "$src" ]] || { echo "skip $src (missing)"; return; }
+  local gz
+  gz=$(mktemp -d)
+  trap 'rm -rf "$gz"' RETURN
+  (cd "$src" && find . -type f \( -name '*.u8' -o -name '*.u32' -o -name '*.f32' \) ! -name '*.prev.*' -print0 |
+    while IFS= read -r -d '' f; do mkdir -p "$gz/$(dirname "$f")"; gzip -9 -n -c "$f" > "$gz/$f"; done)
+  aws s3 sync "$src" "$dest" --exclude '*.u8' --exclude '*.u32' --exclude '*.f32' \
+    --exclude '*status.json' --exclude '*.prev.*' --cache-control "$cache" --no-progress --only-show-errors
+  aws s3 sync "$gz" "$dest" --content-encoding gzip --content-type application/octet-stream \
+    --cache-control "$cache" --no-progress --only-show-errors
+}
+
+data() {
+  local bucket dist
+  bucket=$(out DataBucketName)
+  dist=$(out DistributionId)
+  [[ -f "$STORE/data/$DATA_VERSION/config.json" ]] || { echo "No $STORE/data/$DATA_VERSION: run build-data first"; exit 1; }
+  # served: district files (5 minutes; they change on re-ingest) and results (immutable)
+  sync_tree "$STORE/data" "s3://$bucket/data" "public, max-age=300"
+  sync_tree "$STORE/results" "s3://$bucket/results" "public, max-age=31536000, immutable"
+  aws s3 sync "$STORE/results" "s3://$bucket/results" --exclude '*' --include '*/status.json' \
+    --cache-control no-store --no-progress --only-show-errors
+  # not served: pipeline inputs and trained models (never the local work/ files or ledger)
+  aws s3 sync "$STORE/pipeline-data/$DATA_VERSION" "s3://$bucket/pipeline-data/$DATA_VERSION" \
+    --no-progress --only-show-errors
+  [[ -d "$STORE/models" ]] && aws s3 sync "$STORE/models" "s3://$bucket/models" --no-progress --only-show-errors
+  aws cloudfront create-invalidation --distribution-id "$dist" --paths "/data/*" \
+    --query 'Invalidation.Id' --output text
+}
+
+app() {
+  local bucket dist
+  bucket=$(out AppBucketName)
+  dist=$(out DistributionId)
+  (cd app && npm ci && npm test && npm run build)
+  # hashed assets never change; index.html is checked on every load
+  aws s3 sync app/dist/assets "s3://$bucket/assets" --cache-control "public, max-age=31536000, immutable" \
+    --no-progress --only-show-errors
+  aws s3 cp app/dist/index.html "s3://$bucket/index.html" --cache-control "no-cache" \
+    --content-type "text/html; charset=utf-8" --only-show-errors
+  aws s3 sync app/dist "s3://$bucket" --delete --exclude "assets/*" --exclude index.html \
+    --cache-control "public, max-age=300" --no-progress --only-show-errors
+  aws cloudfront create-invalidation --distribution-id "$dist" --paths "/" "/index.html" \
+    --query 'Invalidation.Id' --output text
+  echo "Deployed: $(out Url)"
+}
+
+case "${1:-all}" in
+  inputs) inputs ;;
+  build-data) build_data ;;
+  precompute) precompute ;;
+  stack) stack ;;
+  data) data ;;
+  app) app ;;
+  url) out Url ;;
+  all)
+    [[ -f "$STORE/data/$DATA_VERSION/config.json" ]] || build_data
+    [[ -d "$STORE/results" ]] || precompute
+    stack
+    data
+    app
+    ;;
+  *) sed -n '2,16p' "$0"; exit 2 ;;
+esac

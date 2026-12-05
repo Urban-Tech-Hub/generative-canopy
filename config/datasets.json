@@ -71,31 +71,31 @@
     },
     {
       "id": "bus-stops", "name": "Bus stops", "provider": "MTA (GTFS or bus stop shapefile)",
-      "source": "to fetch", "vintage": "", "license": "",
+      "source": "candidate: MTA Bus Stops, data.ny.gov 2ucp-7wg5 (ID from the data.gov catalog; verify). Fetch with scripts/fetch_priority_places.py", "vintage": "", "license": "",
       "status": "synthetic", "usedFor": ["priority place: bus stops"], "appFiles": ["places.json"],
       "caveats": "Placeholder points along wide streets every ~300 m. Needs the real stops: blocked from the cloud session.", "planRef": ""
     },
     {
       "id": "subway-entrances", "name": "Subway entrances", "provider": "MTA / NYC Open Data",
-      "source": "to fetch", "vintage": "", "license": "",
+      "source": "candidate: MTA Subway Entrances and Exits, data.ny.gov i9wp-a4ja (verify). Fetch with scripts/fetch_priority_places.py", "vintage": "", "license": "",
       "status": "synthetic", "usedFor": ["priority place: subway entrances"], "appFiles": ["places.json"],
       "caveats": "Placeholder points along LION subway lines every ~800 m.", "planRef": ""
     },
     {
       "id": "schools", "name": "School locations", "provider": "NYC Public Schools (LCGMS) or DCP facilities database",
-      "source": "MapPLUTO building class W* for now", "vintage": "", "license": "",
+      "source": "MapPLUTO building class W* for now; candidate: School Point Locations, NYC Open Data jfju-ynrr (verify), via scripts/fetch_priority_places.py", "vintage": "", "license": "",
       "status": "approximate", "usedFor": ["priority place: schools"], "appFiles": ["places.json"],
       "caveats": "Building class W includes private and higher-ed buildings.", "planRef": ""
     },
     {
       "id": "older-adult-centers", "name": "Older adult centers", "provider": "NYC Aging (DFTA) providers",
-      "source": "to fetch", "vintage": "", "license": "",
+      "source": "candidate: NYC Aging contracted providers, NYC Open Data cqc8-am9x, older adult center rows (verify; may hold addresses only). Fetch with scripts/fetch_priority_places.py", "vintage": "", "license": "",
       "status": "synthetic", "usedFor": ["priority place: older adult centers"], "appFiles": ["places.json"],
       "caveats": "Placeholder: a seeded random sample of institutional lots.", "planRef": ""
     },
     {
       "id": "nycha", "name": "Public housing developments", "provider": "NYCHA",
-      "source": "MapPLUTO lots owned by NYC Housing Authority for now", "vintage": "", "license": "",
+      "source": "MapPLUTO lots owned by NYC Housing Authority for now; candidate: NYCHA Public Housing Developments, NYC Open Data phvi-damg (verify), via scripts/fetch_priority_places.py", "vintage": "", "license": "",
       "status": "approximate", "usedFor": ["priority place: public housing", "land control: public housing"], "appFiles": ["places.json", "lots.json"],
       "caveats": "Misses NYCHA land held under other owner names (e.g. some PACT/RAD conversions).", "planRef": ""
     },
@@ -113,7 +113,7 @@
     },
     {
       "id": "planting-spaces", "name": "Street tree planting spaces", "provider": "NYC Parks Forestry",
-      "source": "NYC Open Data Forestry Planting Spaces (to fetch)", "vintage": "", "license": "",
+      "source": "candidate: Forestry Planting Spaces, NYC Open Data 82zj-84is (verify). Fetch with scripts/fetch_priority_places.py", "vintage": "", "license": "",
       "status": "synthetic", "usedFor": ["street candidate sites ('Fill planned street tree sites')"], "appFiles": [],
       "caveats": "Street sites are generated along curb lines for now. Needs the real planting spaces: blocked from the cloud session.", "planRef": ""
     },

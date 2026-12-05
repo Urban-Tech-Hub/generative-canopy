@@ -5,6 +5,7 @@
     train        retrain the heat surrogate from precomputed results
     run          run one scenario and print its summary
     ingest       ingest a Technion shade drop folder already in the store
+    technion-kit write what the Technion lab needs to compute shade for a district
 """
 
 from __future__ import annotations
@@ -48,6 +49,8 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("--force", action="store_true")
     i = sub.add_parser("ingest")
     i.add_argument("drop", help="store prefix, e.g. inbox/technion/2027-01-15/")
+    k = sub.add_parser("technion-kit")
+    k.add_argument("--district", nargs="*")
     a = ap.parse_args(argv)
 
     import os
@@ -94,6 +97,12 @@ def main(argv: list[str] | None = None) -> None:
         from .shade.technion import ingest_drop
 
         print(json.dumps(ingest_drop(store, cfg, a.drop), indent=1))
+    elif a.cmd == "technion-kit":
+        from .shade.technion import write_kit
+
+        for d in cfg["districts"]:
+            if not a.district or d["id"] in a.district:
+                print(json.dumps(write_kit(store, cfg, d["id"])))
 
 
 if __name__ == "__main__":

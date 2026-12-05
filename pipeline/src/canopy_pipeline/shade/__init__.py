@@ -127,7 +127,8 @@ class TechnionDropShade(ShadeEngine):
         if lib is None or "cand" not in sites:
             return super().new_tree_shade(dd, hour_i, sites)
         # stamps.npz: offsets[hour] is a CSR layout over candidate ids:
-        #   ptr_<h> (n_cand+1), cell_<h> (flat cells), val_<h> (uint8 shade 0..255)
+        #   ptr_<h> (n_cand+1), cell_<h> (flat cells, row 0 = south: the ingest flips the
+        #   delivered north-up order), val_<h> (uint8 shade 0..255)
         ptr, cell, val = lib[f"ptr_{hour_i}"], lib[f"cell_{hour_i}"], lib[f"val_{hour_i}"]
         cand = np.asarray(sites["cand"], np.int64)
         have = (ptr[cand + 1] - ptr[cand]) > 0

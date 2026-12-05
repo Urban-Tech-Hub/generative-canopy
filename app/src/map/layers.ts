@@ -392,7 +392,9 @@ export function tooltip(cfg: AppConfig, d: DistrictData | null, r: ResultArrays 
     }
     if (id === "pins" && object) {
       const pt = cfg.priorityTypes[(object as { t: number }).t];
-      return { text: `${pt.label}${pt.source?.startsWith("synthetic") ? " (synthetic location)" : ""}` };
+      const source = d?.meta.placeSources?.[pt.id] ?? pt.source ?? "";
+      const kind = source.startsWith("fetched") ? "" : source.startsWith("synthetic") ? " (synthetic location)" : " (approximate location)";
+      return { text: `${pt.label}${kind}` };
     }
     return null;
   };

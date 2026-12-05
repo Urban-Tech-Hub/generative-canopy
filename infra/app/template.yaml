@@ -1,0 +1,547 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Generative Canopy planning tool (staging). One CloudFront distribution on its own
+  *.cloudfront.net address serves the React app, the district data and computed results
+  from S3, and proxies /api/* to an HTTP API. New scenarios run as a Step Functions
+  pipeline of container-image Lambdas (select sites, shade, heat, summarize).
+  Separate from the landing-page stack (infra/site.yaml). Deploy in us-east-1 with
+  scripts/deploy_app.sh.
+
+Parameters:
+  OriginSecret:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    Description: >
+      Shared secret CloudFront sends to the API in x-gc-origin-verify, so the API answers
+      only through CloudFront. scripts/deploy_app.sh keeps it in .app-origin-secret.
+  InfraredKeyParameter:
+    Type: String
+    Default: /generative-canopy/infrared/api-key
+    Description: >
+      SSM SecureString holding the Infrared.City API key (create it by hand; CloudFormation
+      cannot create SecureStrings). Only precompute runs read it.
+  AlertEmail:
+    Type: String
+    Default: ""
+    Description: Optional address for a monthly cost alert on this account
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 25
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+
+Globals:
+  Function:
+    Architectures: [arm64]
+    Timeout: 120
+    MemorySize: 2048
+    Environment:
+      Variables:
+        CANOPY_BUCKET: !Ref DataBucket
+        CANOPY_LEDGER_TABLE: !Ref LedgerTable
+        CANOPY_INFRARED_KEY_PARAM: !Ref InfraredKeyParameter
+    LoggingConfig:
+      LogFormat: Text
+      LogGroup: !Ref LogGroup
+    Tags:
+      project: generative-canopy
+      component: app
+
+Resources:
+  # --- storage -------------------------------------------------------------------------------
+  # The built React app (index.html and hashed assets).
+  AppBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+
+  # Everything the pipeline reads and writes (layout in pipeline/src/canopy_pipeline/store.py):
+  #   data/<v>/...           served at /data/     district geometry and baselines
+  #   results/<hash>/...     served at /results/  one folder per computed scenario (immutable)
+  #   pipeline-data/<v>/...  not served           selection inputs, shade and heat baselines
+  #   pipeline-data/work/... not served           step-to-step files, expire after 30 days
+  #   models/...             not served           trained heat surrogates
+  #   inbox/technion/...     not served           Technion shade drops (ingested on arrival)
+  DataBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+      NotificationConfiguration:
+        EventBridgeConfiguration:
+          EventBridgeEnabled: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-work-files
+            Status: Enabled
+            Prefix: pipeline-data/work/
+            ExpirationInDays: 30
+          - Id: abort-incomplete-uploads
+            Status: Enabled
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 7
+
+  # Monthly call counts for paid APIs (Infrared.City). The budget lives in config/app.json.
+  LedgerTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: pk, AttributeType: S }
+      KeySchema:
+        - { AttributeName: pk, KeyType: HASH }
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      Tags:
+        - { Key: project, Value: generative-canopy }
+
+  LogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/generative-canopy/${AWS::StackName}"
+      RetentionInDays: 30
+
+  # --- API -----------------------------------------------------------------------------------
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: $default
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
+      Tags:
+        project: generative-canopy
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      Description: POST /api/scenarios starts the pipeline; GET /api/scenarios/{hash} reports progress
+      ImageConfig:
+        Command: [canopy_pipeline.aws.handlers.api_handler]
+      MemorySize: 512
+      Timeout: 15
+      Environment:
+        Variables:
+          CANOPY_STATE_MACHINE: !Ref ScenarioPipeline
+          CANOPY_ORIGIN_SECRET: !Ref OriginSecret
+      Policies:
+        - S3CrudPolicy: { BucketName: !Ref DataBucket }
+        - StepFunctionsExecutionPolicy: { StateMachineName: !GetAtt ScenarioPipeline.Name }
+      Events:
+        Health:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: /api/health }
+        Status:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: GET, Path: "/api/scenarios/{hash}" }
+        Start:
+          Type: HttpApi
+          Properties: { ApiId: !Ref HttpApi, Method: POST, Path: /api/scenarios }
+    Metadata:
+      Dockerfile: pipeline/Dockerfile
+      DockerContext: ../..
+      DockerTag: v1
+
+  # --- scenario pipeline ---------------------------------------------------------------------
+  SelectFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      Description: Strategy and priorities to planting sites
+      ImageConfig: { Command: [canopy_pipeline.aws.handlers.select_handler] }
+      Policies:
+        - S3CrudPolicy: { BucketName: !Ref DataBucket }
+    Metadata:
+      Dockerfile: pipeline/Dockerfile
+      DockerContext: ../..
+      DockerTag: v1
+
+  ShadeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      Description: Sidewalk shade by hour with the new trees (geometric stand-in or Technion drop)
+      ImageConfig: { Command: [canopy_pipeline.aws.handlers.shade_handler] }
+      Policies:
+        - S3CrudPolicy: { BucketName: !Ref DataBucket }
+    Metadata:
+      Dockerfile: pipeline/Dockerfile
+      DockerContext: ../..
+      DockerTag: v1
+
+  HeatFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      Description: Felt heat on the 10 m grid (surrogate interactively; Infrared.City only in precompute)
+      ImageConfig: { Command: [canopy_pipeline.aws.handlers.heat_handler] }
+      Timeout: 600
+      Policies:
+        - S3CrudPolicy: { BucketName: !Ref DataBucket }
+        - DynamoDBCrudPolicy: { TableName: !Ref LedgerTable }
+        - Statement:
+            - Effect: Allow
+              Action: ssm:GetParameter
+              Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${InfraredKeyParameter}"
+    Metadata:
+      Dockerfile: pipeline/Dockerfile
+      DockerContext: ../..
+      DockerTag: v1
+
+  SummarizeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      Description: Writes summary.json, the file that marks a scenario ready
+      ImageConfig: { Command: [canopy_pipeline.aws.handlers.summarize_handler] }
+      Policies:
+        - S3CrudPolicy: { BucketName: !Ref DataBucket }
+    Metadata:
+      Dockerfile: pipeline/Dockerfile
+      DockerContext: ../..
+      DockerTag: v1
+
+  FailedFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      Description: Marks a scenario failed so the browser stops polling
+      ImageConfig: { Command: [canopy_pipeline.aws.handlers.failed_handler] }
+      MemorySize: 512
+      Timeout: 30
+      Policies:
+        - S3CrudPolicy: { BucketName: !Ref DataBucket }
+    Metadata:
+      Dockerfile: pipeline/Dockerfile
+      DockerContext: ../..
+      DockerTag: v1
+
+  ScenarioPipeline:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Type: STANDARD
+      Policies:
+        - LambdaInvokePolicy: { FunctionName: !Ref SelectFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref ShadeFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref HeatFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref SummarizeFunction }
+        - LambdaInvokePolicy: { FunctionName: !Ref FailedFunction }
+      DefinitionSubstitutions:
+        SelectArn: !GetAtt SelectFunction.Arn
+        ShadeArn: !GetAtt ShadeFunction.Arn
+        HeatArn: !GetAtt HeatFunction.Arn
+        SummarizeArn: !GetAtt SummarizeFunction.Arn
+        FailedArn: !GetAtt FailedFunction.Arn
+      Definition:
+        Comment: Scenario to planting sites, shade, heat and summary. Input is the job from api.post_scenario.
+        StartAt: Select
+        States:
+          Select:
+            Type: Task
+            Resource: ${SelectArn}
+            Retry:
+              - ErrorEquals: [Lambda.ServiceException, Lambda.AWSLambdaException, Lambda.SdkClientException, Lambda.TooManyRequestsException]
+                IntervalSeconds: 2
+                MaxAttempts: 3
+                BackoffRate: 2
+            Catch:
+              - ErrorEquals: [States.ALL]
+                ResultPath: $.error
+                Next: MarkFailed
+            Next: Shade
+          Shade:
+            Type: Task
+            Resource: ${ShadeArn}
+            Retry:
+              - ErrorEquals: [Lambda.ServiceException, Lambda.AWSLambdaException, Lambda.SdkClientException, Lambda.TooManyRequestsException]
+                IntervalSeconds: 2
+                MaxAttempts: 3
+                BackoffRate: 2
+            Catch:
+              - ErrorEquals: [States.ALL]
+                ResultPath: $.error
+                Next: MarkFailed
+            Next: Heat
+          Heat:
+            Type: Task
+            Resource: ${HeatArn}
+            Retry:
+              - ErrorEquals: [Lambda.ServiceException, Lambda.AWSLambdaException, Lambda.SdkClientException, Lambda.TooManyRequestsException]
+                IntervalSeconds: 2
+                MaxAttempts: 3
+                BackoffRate: 2
+            Catch:
+              - ErrorEquals: [States.ALL]
+                ResultPath: $.error
+                Next: MarkFailed
+            Next: Summarize
+          Summarize:
+            Type: Task
+            Resource: ${SummarizeArn}
+            Retry:
+              - ErrorEquals: [Lambda.ServiceException, Lambda.AWSLambdaException, Lambda.SdkClientException, Lambda.TooManyRequestsException]
+                IntervalSeconds: 2
+                MaxAttempts: 3
+                BackoffRate: 2
+            Catch:
+              - ErrorEquals: [States.ALL]
+                ResultPath: $.error
+                Next: MarkFailed
+            End: true
+          MarkFailed:
+            Type: Task
+            Resource: ${FailedArn}
+            Next: Failed
+          Failed:
+            Type: Fail
+            Error: ScenarioFailed
+      Tags:
+        project: generative-canopy
+
+  # --- Technion shade drops ------------------------------------------------------------------
+  # The lab uploads files under inbox/technion/<drop>/ and manifest.json last; its arrival
+  # triggers validation, re-baselining and a report (docs/app/shade-drop-contract.md).
+  TechnionIngestFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      Description: Ingests a Technion shade drop when its manifest.json arrives
+      ImageConfig: { Command: [canopy_pipeline.aws.handlers.technion_ingest_handler] }
+      MemorySize: 6144
+      Timeout: 900
+      EphemeralStorage: { Size: 4096 }
+      Policies:
+        - S3CrudPolicy: { BucketName: !Ref DataBucket }
+      Events:
+        Drop:
+          Type: EventBridgeRule
+          Properties:
+            Pattern:
+              source: [aws.s3]
+              detail-type: [Object Created]
+              detail:
+                bucket: { name: [!Ref DataBucket] }
+                object: { key: [{ prefix: inbox/technion/ }] }
+    Metadata:
+      Dockerfile: pipeline/Dockerfile
+      DockerContext: ../..
+      DockerTag: v1
+
+  # --- CloudFront ----------------------------------------------------------------------------
+  OriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub "${AWS::StackName}-oac"
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  # Unlisted staging: keep it out of search engines, and lock down what the page may load.
+  # The CSP was checked against the built app (MapLibre worker, deck.gl, data: icons).
+  ResponseHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub "${AWS::StackName}-headers"
+        Comment: noindex, security headers and CSP for the planning tool
+        CustomHeadersConfig:
+          Items:
+            - { Header: X-Robots-Tag, Value: "noindex, nofollow", Override: true }
+            - { Header: Permissions-Policy, Value: "camera=(), microphone=(), geolocation=(), payment=()", Override: true }
+        SecurityHeadersConfig:
+          ContentSecurityPolicy:
+            Override: true
+            ContentSecurityPolicy: >-
+              default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
+              img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self';
+              worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';
+              frame-ancestors 'none'; upgrade-insecure-requests
+          ContentTypeOptions: { Override: true }
+          FrameOptions: { FrameOption: DENY, Override: true }
+          ReferrerPolicy: { ReferrerPolicy: strict-origin-when-cross-origin, Override: true }
+          StrictTransportSecurity:
+            AccessControlMaxAgeSec: 31536000
+            IncludeSubdomains: false
+            Override: true
+
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: Generative Canopy planning tool (staging)
+        DefaultRootObject: index.html
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_100
+        Origins:
+          - Id: app
+            DomainName: !GetAtt AppBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt OriginAccessControl.Id
+            S3OriginConfig: { OriginAccessIdentity: "" }
+          - Id: data
+            DomainName: !GetAtt DataBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt OriginAccessControl.Id
+            S3OriginConfig: { OriginAccessIdentity: "" }
+          - Id: api
+            DomainName: !Sub "${HttpApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}"
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+            OriginCustomHeaders:
+              - { HeaderName: x-gc-origin-verify, HeaderValue: !Ref OriginSecret }
+        # Managed policies: CachingOptimized 658327ea..., CachingDisabled 4135ea2d...,
+        # AllViewerExceptHostHeader b689b0a8... All S3 objects carry their own Cache-Control:
+        # hashed assets and results are immutable, index.html is no-cache, data/ is 5 minutes.
+        DefaultCacheBehavior:
+          TargetOriginId: app
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          Compress: true
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          ResponseHeadersPolicyId: !Ref ResponseHeaders
+        CacheBehaviors:
+          - PathPattern: /data/*
+            TargetOriginId: data
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            ResponseHeadersPolicyId: !Ref ResponseHeaders
+          - PathPattern: /results/*
+            TargetOriginId: data
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+            ResponseHeadersPolicyId: !Ref ResponseHeaders
+          - PathPattern: /api/*
+            TargetOriginId: api
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+            Compress: true
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            ResponseHeadersPolicyId: !Ref ResponseHeaders
+        # A scenario's results appear once computed: never cache a miss. No SPA fallback page,
+        # because the app keeps its state in the URL hash and a missing result must stay a 404.
+        CustomErrorResponses:
+          - { ErrorCode: 403, ErrorCachingMinTTL: 0 }
+          - { ErrorCode: 404, ErrorCachingMinTTL: 0 }
+        ViewerCertificate:
+          CloudFrontDefaultCertificate: true
+      Tags:
+        - { Key: project, Value: generative-canopy }
+
+  AppBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref AppBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowCloudFrontRead
+            Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource: !Sub "${AppBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}"
+
+  # CloudFront may read only the served prefixes. ListBucket makes a missing result a 404
+  # (not a 403), which the browser reads as "not computed yet".
+  DataBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref DataBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowCloudFrontReadServed
+            Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:GetObject
+            Resource:
+              - !Sub "${DataBucket.Arn}/data/*"
+              - !Sub "${DataBucket.Arn}/results/*"
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}"
+          - Sid: AllowCloudFrontList
+            Effect: Allow
+            Principal: { Service: cloudfront.amazonaws.com }
+            Action: s3:ListBucket
+            Resource: !GetAtt DataBucket.Arn
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub "arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Distribution}"
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: "s3:*"
+            Resource:
+              - !GetAtt DataBucket.Arn
+              - !Sub "${DataBucket.Arn}/*"
+            Condition:
+              Bool: { aws:SecureTransport: "false" }
+
+  # --- cost guard ----------------------------------------------------------------------------
+  CostAlert:
+    Type: AWS::Budgets::Budget
+    Condition: HasAlertEmail
+    Properties:
+      Budget:
+        BudgetName: !Sub "${AWS::StackName}-monthly"
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: { Amount: !Ref MonthlyBudgetUsd, Unit: USD }
+      NotificationsWithSubscribers:
+        - Notification: { NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+        - Notification: { NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100 }
+          Subscribers: [{ SubscriptionType: EMAIL, Address: !Ref AlertEmail }]
+
+Outputs:
+  Url:
+    Description: Staging address of the planning tool
+    Value: !Sub "https://${Distribution.DomainName}/"
+  DistributionId:
+    Value: !Ref Distribution
+  AppBucketName:
+    Value: !Ref AppBucket
+  DataBucketName:
+    Value: !Ref DataBucket
+  ScenarioPipelineArn:
+    Value: !Ref ScenarioPipeline
+  LedgerTableName:
+    Value: !Ref LedgerTable
+  InfraredKeyParameter:
+    Value: !Ref InfraredKeyParameter
+  TechnionInbox:
+    Description: Where the Technion lab uploads shade drops
+    Value: !Sub "s3://${DataBucket}/inbox/technion/"

@@ -177,3 +177,15 @@ def test_standin_heat_is_cooler_with_more_shade(mini, cfg):
     hot = eng.run(dd, sun).values.mean()
     cool = eng.run(dd, sun * 0.5).values.mean()
     assert cool < hot
+
+
+def test_local_store_with_relative_root(tmp_path, monkeypatch):
+    # deploy_app.sh precompute passes CANOPY_DATA_DIR=build/app-data, a relative path
+    from canopy_pipeline.store import LocalStore
+
+    monkeypatch.chdir(tmp_path)
+    s = LocalStore("store")
+    s.write_bytes("pipeline-data/work/abc/shade.npz", b"x")
+    assert s.list("pipeline-data/work/") == ["pipeline-data/work/abc/shade.npz"]
+    with pytest.raises(ValueError):
+        s.read_bytes("../outside")

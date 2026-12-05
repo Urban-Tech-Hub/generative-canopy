@@ -186,6 +186,24 @@ def build_places(cfg, lots, cls, lion, parks, aoi, cd_km2, rng):
     return places
 
 
+def fetched_places(cfg, crs, aoi) -> tuple[dict, dict]:
+    """Real places from scripts/fetch_priority_places.py (package/places/<type>.geojson), which
+    replace the synthetic or approximate ones of the same type."""
+    folder = PACKAGE / "places"
+    report = json.loads((folder / "_report.json").read_text()) if (folder / "_report.json").exists() else {}
+    out, src = {}, {}
+    for p in cfg["priorityTypes"]:
+        f = folder / f"{p['id']}.geojson"
+        if not f.exists():
+            continue
+        g = gpd.read_file(f)
+        g = g[g.geometry.notna()].to_crs(crs)
+        out[p["id"]] = [x for x in g.geometry.values if x.intersects(aoi)]
+        r = report.get(p["id"], {})
+        src[p["id"]] = f"fetched: {r.get('name', f.name)}, {r.get('source', '')} ({r.get('fetched', 'date unknown')})"
+    return out, src
+
+
 def places_json(cfg, places) -> dict:
     feats = []
     for k, p in enumerate(cfg["priorityTypes"]):
@@ -364,6 +382,10 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
 
     # priority places -------------------------------------------------------------------------------
     places = build_places(cfg, lots, cls, lion, parks, aoi, cd_cells * 4 / 1e6, rng)
+    place_sources = {p["id"]: p.get("source", "") for p in cfg["priorityTypes"]}
+    fetched, fetched_src = fetched_places(cfg, crs, aoi)
+    places.update(fetched)
+    place_sources.update(fetched_src)
     sw_near = np.zeros(len(sw_cells), np.uint8)
     for k, p in enumerate(cfg["priorityTypes"]):
         if places[p["id"]]:
@@ -419,6 +441,7 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
             "candidates": int(n), "maxPctByStrategy": {},
         },
         "target": dmeta["target"],
+        "placeSources": place_sources,
         "boundary": boundary,
         "units": "coordinates are decimeters east/north of origin in the frame given by crs",
     }

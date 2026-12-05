@@ -119,6 +119,7 @@ export interface DistrictMeta {
     maxPctByStrategy: Record<string, number>;
   };
   target: { pct: number; source: string; districtSpecific: boolean; note?: string };
+  placeSources?: Record<string, string>; // per priority type: "synthetic: ...", "approximate: ..." or "fetched: ..."
   boundary: MultiPolygonDm;
   baseline?: { source?: string; model?: Record<string, string> };
 }

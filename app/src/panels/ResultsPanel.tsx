@@ -108,12 +108,13 @@ function Priorities() {
         </thead>
         <tbody>
           {cfg.priorityTypes.map((p, i) => {
+            const source = district?.meta.placeSources?.[p.id] ?? p.source ?? "";
             return (
               <tr key={p.id} className={(draft.weights[p.id] ?? 0) > 0 ? "" : "is-off"}>
                 <td>
                   <i className="num" aria-hidden="true">{i + 1}</i>
                   {p.label}
-                  {p.source?.startsWith("synthetic") && <sup title={p.source}>*</sup>}
+                  {!source.startsWith("fetched") && <sup title={source}>*</sup>}
                 </td>
                 <td>{draft.weights[p.id] ?? 0}</td>
                 <td>{counts.get(i) ?? 0}</td>
@@ -122,7 +123,7 @@ function Priorities() {
           })}
         </tbody>
       </table>
-      <p className="muted small">* Placeholder locations until the real layers are fetched.</p>
+      <p className="muted small">* Synthetic or approximate locations until the real layers are fetched (hover for the source).</p>
     </div>
   );
 }

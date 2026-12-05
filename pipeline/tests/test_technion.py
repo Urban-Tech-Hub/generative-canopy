@@ -53,3 +53,51 @@ def test_ingest_rejects_wrong_manifest(mini, cfg):
     assert not rep["ok"] and len(rep["problems"]) == 2
     assert store.exists(prefix + "_ingest_report.json")
     assert load_district(store, cfg, DID).base_sw.mean() != 128
+
+
+def test_ingest_reports_wrong_grid_shape(mini, cfg):
+    store, info = mini
+    ny, nx = info["grid"].shape
+    prefix = _drop(store, cfg, np.zeros((ny + 1, nx)), 0.5)
+    rep = ingest_drop(store, cfg, prefix)
+    assert not rep["ok"] and len(rep["problems"]) == len(cfg["hours"])
+    assert "grid.json" in rep["problems"][0]
+
+
+def test_kit_describes_the_grid_and_candidates(mini, cfg):
+    from canopy_pipeline.shade.technion import write_kit
+
+    store, info = mini
+    out = write_kit(store, cfg, DID)
+    grid = json.loads(store.read_bytes(out["kit"] + "grid.json"))
+    assert [grid["grid"]["ny"], grid["grid"]["nx"]] == list(info["grid"].shape)
+    assert grid["hours"] == cfg["hours"] and len(grid["sun"]) == len(cfg["hours"])
+    rows = store.read_bytes(out["kit"] + "candidates.csv").decode().strip().split("\n")
+    assert rows[0].startswith("id,x_m,y_m") and len(rows) - 1 == out["candidates"]
+
+
+def test_stamps_are_validated_and_flipped_to_package_rows(mini, cfg):
+    store, info = mini
+    dd = load_district(store, cfg, DID)
+    ny, nx = dd.grid.shape
+    n = len(dd.cand["x"])
+    # candidate 0 shades the top-left cell of the delivered (north-up) grid at every hour
+    arrays = {}
+    for hi in range(len(cfg["hours"])):
+        ptr = np.zeros(n + 1, np.int64)
+        ptr[1:] = 1
+        arrays |= {f"ptr_{hi}": ptr, f"cell_{hi}": np.array([0]), f"val_{hi}": np.array([200], np.uint8)}
+    buf = io.BytesIO()
+    np.savez(buf, **arrays)
+    store.write_bytes("inbox/technion/test-drop/stamps.npz", buf.getvalue())
+    prefix = _drop(store, cfg, info["grid"], 0.2, stamps={"file": "stamps.npz"})
+    assert ingest_drop(store, cfg, prefix)["ok"]
+    with np.load(io.BytesIO(store.read_bytes(f"pipeline-data/{cfg['dataVersion']}/{DID}/shade/technion/stamps.npz"))) as z:
+        assert z["cell_0"].tolist() == [(ny - 1) * nx]  # north-west corner, in row-0-south order
+
+    bad = {**arrays, "ptr_0": np.zeros(3, np.int64)}
+    buf = io.BytesIO()
+    np.savez(buf, **bad)
+    store.write_bytes("inbox/technion/test-drop/stamps.npz", buf.getvalue())
+    rep = ingest_drop(store, cfg, prefix)
+    assert not rep["ok"] and "ptr_0" in rep["problems"][0]

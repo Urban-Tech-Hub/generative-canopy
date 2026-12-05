@@ -46,11 +46,11 @@ class Store(Protocol):
 
 class LocalStore:
     def __init__(self, root: str | Path):
-        self.root = Path(root)
+        self.root = Path(root).resolve()  # CANOPY_DATA_DIR may be relative
 
     def _p(self, key: str) -> Path:
         p = (self.root / key).resolve()
-        if self.root.resolve() not in p.parents and p != self.root.resolve():
+        if self.root not in p.parents and p != self.root:
             raise ValueError(f"key escapes store: {key}")
         return p
 
@@ -71,7 +71,7 @@ class LocalStore:
         base = self._p(prefix)
         if not base.exists():
             return []
-        return sorted(str(p.relative_to(self.root)) for p in base.rglob("*") if p.is_file())
+        return sorted(p.relative_to(self.root).as_posix() for p in base.rglob("*") if p.is_file())
 
 
 class S3Store:
