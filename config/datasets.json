@@ -1,0 +1,156 @@
+{
+  "_about": "Registry of every dataset the tool uses, stands in for, or plans to use. status: packaged (in the v1.1 data package and used), derived (computed here from packaged data), approximate (a real dataset standing in for the right one), synthetic (made up until the real data arrives), planned (agreed, not yet received), candidate (worth discussing). planRef is left blank for the comparison with the project plan. scripts/build_app_data.py refuses to use a source missing from this list, and docs/app/datasets.md is rendered from it (scripts/render_datasets.py).",
+  "asOf": "2026-12-05",
+  "datasets": [
+    {
+      "id": "cd-boundaries", "name": "Community district boundaries", "provider": "NYC DCP",
+      "source": "data/generative-canopy-community-districts.geojson (from DCP nycd)", "vintage": "current", "license": "NYC Open Data terms",
+      "status": "packaged", "usedFor": ["district outline", "canopy % denominator", "300 m buffer AOI"], "appFiles": ["meta.json boundary"],
+      "caveats": "Land area taken as the boundary area; water inside the boundary is not subtracted.", "planRef": ""
+    },
+    {
+      "id": "building-footprints", "name": "Building footprints with roof heights", "provider": "NYC OTI",
+      "source": "NYC Open Data 5zhs-2jue, vectors_<cd>.gpkg layer building_footprints", "vintage": "live, Oct 2026", "license": "NYC Open Data terms",
+      "status": "packaged", "usedFor": ["3D buildings", "building shadows (synthetic shade)", "ground mask", "heat surface mix"], "appFiles": ["buildings.json"],
+      "caveats": "height_roof is roof height above ground in feet; missing heights default to 8 m. Real shade should come from the 2021 DSM via the Technion model.", "planRef": ""
+    },
+    {
+      "id": "planimetric-sidewalk", "name": "Sidewalk polygons", "provider": "NYC OTI Planimetric Database",
+      "source": "NYC Open Data 52n9-sdep, layer planimetric_sidewalk", "vintage": "2022 imagery, updated Apr 2024", "license": "NYC Open Data terms",
+      "status": "packaged", "usedFor": ["sidewalk shade cells (2 m)", "street-tree candidate sites"], "appFiles": ["ground.json", "sidewalk.u32"],
+      "caveats": "Block-level polygons; shade is reported per 2 m cell, not per segment.", "planRef": ""
+    },
+    {
+      "id": "planimetric-roadbed", "name": "Roadbed polygons", "provider": "NYC OTI Planimetric Database",
+      "source": "NYC Open Data i36f-5ih7, layer planimetric_roadbed", "vintage": "2022 imagery, updated Apr 2024", "license": "NYC Open Data terms",
+      "status": "packaged", "usedFor": ["map ground", "heat surface mix (road share)"], "appFiles": ["ground.json"], "caveats": "", "planRef": ""
+    },
+    {
+      "id": "planimetric-public-plazas", "name": "Public plazas", "provider": "NYC DCP planimetrics",
+      "source": "DCP ArcGIS, layer planimetric_public_plazas", "vintage": "Jun 2025", "license": "NYC Open Data terms",
+      "status": "packaged", "usedFor": ["pedestrian ground counted with sidewalks"], "appFiles": ["ground.json"], "caveats": "", "planRef": ""
+    },
+    {
+      "id": "mappluto", "name": "MapPLUTO tax lots", "provider": "NYC DCP",
+      "source": "MapPLUTO 26v2, layer mappluto", "vintage": "2026 (26v2)", "license": "NYC Open Data terms",
+      "status": "packaged", "usedFor": ["land control (who plants)", "yard and lot candidate sites", "schools, NYCHA, institutions, shopping streets (approximate)"], "appFiles": ["lots.json"],
+      "caveats": "OwnerName is read only for public and institutional lots; private owner names never enter app data.", "planRef": ""
+    },
+    {
+      "id": "lion", "name": "LION street centerlines", "provider": "NYC DCP",
+      "source": "DCP ArcGIS LION, layer lion_streets", "vintage": "current at fetch (Oct 2026)", "license": "NYC Open Data terms",
+      "status": "packaged", "usedFor": ["street candidate sites (curb lines)", "synthetic bus stops and subway entrances", "shopping streets"], "appFiles": [],
+      "caveats": "FeatureTyp 1 includes subway and rail lines; elevated and underground are not distinguished here.", "planRef": ""
+    },
+    {
+      "id": "parks-properties", "name": "Parks properties", "provider": "NYC Parks",
+      "source": "NYC Open Data enfh-gkve, layer parks_properties", "vintage": "live, Oct 2026", "license": "NYC Open Data terms",
+      "status": "packaged", "usedFor": ["park land (streets and parks)", "playgrounds (approximate)", "heat surface mix (green share)"], "appFiles": ["ground.json"], "caveats": "", "planRef": ""
+    },
+    {
+      "id": "forestry-tree-points", "name": "Street and park tree points", "provider": "NYC Parks Forestry (ForMS 2.0)",
+      "source": "NYC Open Data hn5i-inap, tpstructure = Full", "vintage": "snapshot Oct 2026", "license": "NYC Open Data terms",
+      "status": "packaged", "usedFor": ["keeps new street-tree sites away from existing trees"], "appFiles": [], "caveats": "", "planRef": ""
+    },
+    {
+      "id": "tnc-canopy-2021", "name": "Tree canopy, crowns and tree points 2021", "provider": "The Nature Conservancy / UVM Spatial Analysis Lab",
+      "source": "Zenodo 10.5281/zenodo.14053441, tree_canopy_2021_<cd>.gpkg", "vintage": "lidar May 2021", "license": "CC BY-NC-SA 4.0",
+      "status": "packaged", "usedFor": ["today's canopy % and canopy map", "today's trees in 3D (height, radius)", "baseline tree shade"], "appFiles": ["trees.json"],
+      "caveats": "Crowns under 8 ft are not mapped. Attribution and share-alike apply to anything derived; the app shows the credit.", "planRef": ""
+    },
+    {
+      "id": "dsm-dtm-2021", "name": "DSM and DTM 2021, 50 cm", "provider": "NYC OTI lidar via NYS ITS; gridded in this repo",
+      "source": "dsm_2021_50cm_m_<cd>.tif, dtm_2021_50cm_m_<cd>.tif", "vintage": "May 2021", "license": "public domain",
+      "status": "planned", "usedFor": ["input to the Technion shade model"], "appFiles": [],
+      "caveats": "Not used by the synthetic shade, which uses footprint heights instead.", "planRef": ""
+    },
+    {
+      "id": "landcover-2021", "name": "Land cover 2021, 6 inch", "provider": "TNC / UVM",
+      "source": "landcover_2021_6in_<cd>.tif", "vintage": "2021", "license": "CC BY-NC-SA 4.0",
+      "status": "planned", "usedFor": ["heat surface mix (should replace the polygon approximation)"], "appFiles": [], "caveats": "", "planRef": ""
+    },
+    {
+      "id": "bus-stops", "name": "Bus stops", "provider": "MTA (GTFS or bus stop shapefile)",
+      "source": "to fetch", "vintage": "", "license": "",
+      "status": "synthetic", "usedFor": ["priority place: bus stops"], "appFiles": ["places.json"],
+      "caveats": "Placeholder points along wide streets every ~300 m. Needs the real stops: blocked from the cloud session.", "planRef": ""
+    },
+    {
+      "id": "subway-entrances", "name": "Subway entrances", "provider": "MTA / NYC Open Data",
+      "source": "to fetch", "vintage": "", "license": "",
+      "status": "synthetic", "usedFor": ["priority place: subway entrances"], "appFiles": ["places.json"],
+      "caveats": "Placeholder points along LION subway lines every ~800 m.", "planRef": ""
+    },
+    {
+      "id": "schools", "name": "School locations", "provider": "NYC Public Schools (LCGMS) or DCP facilities database",
+      "source": "MapPLUTO building class W* for now", "vintage": "", "license": "",
+      "status": "approximate", "usedFor": ["priority place: schools"], "appFiles": ["places.json"],
+      "caveats": "Building class W includes private and higher-ed buildings.", "planRef": ""
+    },
+    {
+      "id": "older-adult-centers", "name": "Older adult centers", "provider": "NYC Aging (DFTA) providers",
+      "source": "to fetch", "vintage": "", "license": "",
+      "status": "synthetic", "usedFor": ["priority place: older adult centers"], "appFiles": ["places.json"],
+      "caveats": "Placeholder: a seeded random sample of institutional lots.", "planRef": ""
+    },
+    {
+      "id": "nycha", "name": "Public housing developments", "provider": "NYCHA",
+      "source": "MapPLUTO lots owned by NYC Housing Authority for now", "vintage": "", "license": "",
+      "status": "approximate", "usedFor": ["priority place: public housing", "land control: public housing"], "appFiles": ["places.json", "lots.json"],
+      "caveats": "Misses NYCHA land held under other owner names (e.g. some PACT/RAD conversions).", "planRef": ""
+    },
+    {
+      "id": "playgrounds", "name": "Playgrounds", "provider": "NYC Parks",
+      "source": "parks_properties typecategory Playground / Jointly Operated Playground", "vintage": "", "license": "",
+      "status": "approximate", "usedFor": ["priority place: playgrounds"], "appFiles": ["places.json"],
+      "caveats": "Schoolyards to Playgrounds sites and NYCHA play areas are not included.", "planRef": ""
+    },
+    {
+      "id": "shopping-streets", "name": "Shopping streets", "provider": "derived",
+      "source": "LION segments fronted by retail lots in MapPLUTO", "vintage": "", "license": "",
+      "status": "approximate", "usedFor": ["priority place: shopping streets"], "appFiles": ["places.json"],
+      "caveats": "Alternatives to discuss: DCP commercial overlays, SBS business improvement districts, storefront registry.", "planRef": ""
+    },
+    {
+      "id": "planting-spaces", "name": "Street tree planting spaces", "provider": "NYC Parks Forestry",
+      "source": "NYC Open Data Forestry Planting Spaces (to fetch)", "vintage": "", "license": "",
+      "status": "synthetic", "usedFor": ["street candidate sites ('Fill planned street tree sites')"], "appFiles": [],
+      "caveats": "Street sites are generated along curb lines for now. Needs the real planting spaces: blocked from the cloud session.", "planRef": ""
+    },
+    {
+      "id": "tree-sizes", "name": "Typical mature tree dimensions", "provider": "U.S. Forest Service (e.g. Urban Tree Database)",
+      "source": "config/app.json treeSizes", "vintage": "", "license": "",
+      "status": "synthetic", "usedFor": ["new tree crowns and shadows"], "appFiles": [],
+      "caveats": "Three placeholder size classes until the species and size list is chosen.", "planRef": ""
+    },
+    {
+      "id": "canopy-targets", "name": "Canopy targets", "provider": "NYC Urban Forest Plan (Apr 2026)",
+      "source": "config/app.json districts[].target", "vintage": "2026", "license": "",
+      "status": "approximate", "usedFor": ["default canopy target per district"], "appFiles": ["config.json"],
+      "caveats": "Citywide 30% by 2040 used for every district; whether the plan sets district targets is unverified (nyc.gov blocked from the cloud session).", "planRef": ""
+    },
+    {
+      "id": "technion-shade", "name": "Shade model outputs", "provider": "Technion BDAR lab",
+      "source": "S3 inbox/technion/ drops (docs/app/shade-drop-contract.md)", "vintage": "", "license": "",
+      "status": "planned", "usedFor": ["baseline shade", "per-site shade footprints"], "appFiles": ["shade_base.u8"],
+      "caveats": "Synthetic geometric shade stands in until the first drop.", "planRef": ""
+    },
+    {
+      "id": "infrared-heat", "name": "Felt heat simulations", "provider": "Infrared.City",
+      "source": "Infrared.City API (precompute only, quota-guarded)", "vintage": "", "license": "",
+      "status": "planned", "usedFor": ["baseline and preset heat", "training data for the heat surrogate"], "appFiles": ["heat_base.u8"],
+      "caveats": "A synthetic stand-in function produces heat until the API is wired.", "planRef": ""
+    },
+    {
+      "id": "ej-areas", "name": "Environmental Justice Areas", "provider": "NYC Mayor's Office of Climate and Environmental Justice",
+      "source": "to discuss", "vintage": "", "license": "",
+      "status": "candidate", "usedFor": ["possible equity weighting or display"], "appFiles": [],
+      "caveats": "The landing page cites EJ-area canopy figures; not used by the tool yet.", "planRef": ""
+    },
+    {
+      "id": "heat-vulnerability", "name": "Heat Vulnerability Index", "provider": "NYC DOHMH",
+      "source": "to discuss", "vintage": "", "license": "",
+      "status": "candidate", "usedFor": ["possible priority weighting"], "appFiles": [], "caveats": "", "planRef": ""
+    }
+  ]
+}

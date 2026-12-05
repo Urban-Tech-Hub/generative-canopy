@@ -5,3 +5,13 @@ work/
 package/
 *.parts/
 .site-auth
+
+# planning tool (app/, pipeline/, infra/app/)
+build/
+node_modules/
+app/dist/
+.aws-sam/
+.app-origin-secret
+.pytest_cache/
+.ruff_cache/
+*.tsbuildinfo

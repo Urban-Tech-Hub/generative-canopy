@@ -1,0 +1,60 @@
+// Colors from the landing page (site/index.html), so the tool reads as the same project.
+
+export type RGB = [number, number, number];
+export type RGBA = [number, number, number, number];
+
+export function hex(h: string, alpha = 255): RGBA {
+  const s = h.replace("#", "");
+  return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16), alpha];
+}
+
+export const C = {
+  bg: "#f6f8f6",
+  paper: "#fbfcfb",
+  text: "#14120f",
+  canopy: "#6bc43a", // new canopy at mature size
+  canopyText: "#2a6f10", // today's canopy
+  sun: "#e8b54a", // sidewalk in sun
+  sunText: "#7a5209",
+  shaded: "#0072b2", // sidewalk in shade
+  priority: "#cc79a7", // sidewalks near priority places
+  todayCanopyMuted: "#cdd3cd", // today's canopy in the who-plants view: pale, so the gray "other" categories stay distinct
+  road: "#e2e5e2",
+  sidewalk: "#d3d8d3",
+  plaza: "#dde1dd",
+  park: "#d9ead0",
+  building: "#f4f5f3",
+  boundary: "#14120f",
+};
+
+/** Felt heat, cooler to hotter (the landing page's .heatscale gradient). */
+export const HEAT_STOPS = ["#3a6fa8", "#8ab6d6", "#f3e3a3", "#f2a766", "#d6542b"];
+
+function lerp(a: RGBA, b: RGBA, t: number): RGBA {
+  return [0, 1, 2, 3].map((i) => Math.round(a[i] + (b[i] - a[i]) * t)) as RGBA;
+}
+
+/** 256-entry RGBA lookup table, flattened. */
+export type Lut = Uint8ClampedArray;
+
+function lut(f: (t: number) => RGBA): Lut {
+  const out = new Uint8ClampedArray(256 * 4);
+  for (let v = 0; v < 256; v++) out.set(f(v / 255), v * 4);
+  return out;
+}
+
+/** Sidewalk shade 0..1: sun yellow to shade blue. Partial shade (under one crown) sits between. */
+export const SHADE_LUT = lut((s) => {
+  const t = Math.min(1, Math.max(0, (s - 0.15) / 0.7));
+  return lerp(hex(C.sun), hex(C.shaded), t * t * (3 - 2 * t));
+});
+
+/** Relative felt heat 0..1 on the five-stop scale, slightly transparent like the mock-up. */
+export const HEAT_LUT = lut((v) => {
+  const stops = HEAT_STOPS.map((h) => hex(h, 215));
+  const x = v * (stops.length - 1);
+  const i = Math.min(stops.length - 2, Math.floor(x));
+  return lerp(stops[i], stops[i + 1], x - i);
+});
+
+export const HEAT_CSS_GRADIENT = `linear-gradient(90deg, ${HEAT_STOPS.map((c, i) => `${c} ${i * 25}%`).join(", ")})`;

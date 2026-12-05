@@ -1,0 +1,121 @@
+{
+  "_about": "Configuration for the Generative Canopy tool, shared by the data build (scripts/build_app_data.py), the pipeline (pipeline/) and the web app (app/), which receives it as data/v1/config.json. Everything marked placeholder is a stand-in until the strategies, sizes and programs are settled this winter. Changing anything that affects results requires bumping resultsVersion so cached scenarios are not reused.",
+  "schemaVersion": 1,
+  "dataVersion": "v1",
+  "resultsVersion": "r1",
+  "synthetic": true,
+  "syntheticNotice": "Synthetic results. Buildings, sidewalks, today's trees and land use are real (NYC open data and TNC/UVM 2021 canopy). Priority places, tree placements, shade and heat are placeholders, not model output and not planting proposals.",
+
+  "designDay": { "date": "2026-07-21", "timezone": "America/New_York", "utcOffsetHours": -4, "label": "July 21" },
+  "hours": [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+  "heatWindow": { "from": 13, "to": 18, "label": "1 to 6 p.m." },
+  "defaultHour": 16,
+
+  "districts": [
+    {
+      "id": "202", "code": "Bx2", "short": "Bronx 2",
+      "name": "Bronx Community District 2", "neighborhoods": "Hunts Point, Longwood",
+      "target": { "pct": 30, "source": "Urban Forest Plan, citywide 30% by 2040", "districtSpecific": false, "note": "No district-level target confirmed yet; replace if the plan sets one." }
+    },
+    {
+      "id": "305", "code": "Bk5", "short": "Brooklyn 5",
+      "name": "Brooklyn Community District 5", "neighborhoods": "East New York",
+      "target": { "pct": 30, "source": "Urban Forest Plan, citywide 30% by 2040", "districtSpecific": false, "note": "No district-level target confirmed yet; replace if the plan sets one." }
+    },
+    {
+      "id": "404", "code": "Qn4", "short": "Queens 4",
+      "name": "Queens Community District 4", "neighborhoods": "Corona, Elmhurst",
+      "target": { "pct": 30, "source": "Urban Forest Plan, citywide 30% by 2040", "districtSpecific": false, "note": "No district-level target confirmed yet; replace if the plan sets one." }
+    }
+  ],
+
+  "priorityTypes": [
+    { "id": "bus_stop", "label": "Bus stops", "radiusM": 60, "defaultWeight": 80, "source": "synthetic: placed along wide streets every ~300 m" },
+    { "id": "subway_entrance", "label": "Subway entrances", "radiusM": 80, "defaultWeight": 60, "source": "synthetic: placed along subway lines (LION) every ~800 m" },
+    { "id": "school", "label": "Schools", "radiusM": 150, "defaultWeight": 65, "source": "approximate: MapPLUTO education building class (W)" },
+    { "id": "older_adult_center", "label": "Older adult centers", "radiusM": 120, "defaultWeight": 45, "source": "synthetic: a random sample of institutional lots" },
+    { "id": "public_housing", "label": "Public housing", "radiusM": 50, "defaultWeight": 50, "source": "approximate: MapPLUTO lots owned by NYCHA" },
+    { "id": "playground", "label": "Playgrounds", "radiusM": 40, "defaultWeight": 40, "source": "approximate: NYC Parks properties typed playground" },
+    { "id": "shopping_street", "label": "Shopping streets", "radiusM": 20, "defaultWeight": 55, "source": "approximate: street segments fronted by retail lots (MapPLUTO)" }
+  ],
+  "weightStep": 5,
+  "targetStepPct": 0.5,
+
+  "landClasses": [
+    { "id": "street", "label": "Street (right of way)", "whoPlants": "streets_parks" },
+    { "id": "park", "label": "Park", "whoPlants": "streets_parks" },
+    { "id": "public_housing", "label": "Public housing campus", "whoPlants": "public_housing" },
+    { "id": "public_school", "label": "Public school", "whoPlants": "public_schools" },
+    { "id": "other_public", "label": "Other public land", "whoPlants": "other_public" },
+    { "id": "home", "label": "One- and two-family home", "whoPlants": "homes" },
+    { "id": "apartment", "label": "Apartment building", "whoPlants": "apartments" },
+    { "id": "institution", "label": "Institution", "whoPlants": "institutions" },
+    { "id": "commercial", "label": "Commercial lot or parking", "whoPlants": "commercial" },
+    { "id": "industrial_other", "label": "Industrial and other", "whoPlants": "industrial_other" }
+  ],
+
+  "whoPlants": [
+    { "id": "streets_parks", "label": "Streets and parks", "color": "#0072b2", "controller": "NYC Parks", "programs": [], "nameOwners": false },
+    { "id": "public_housing", "label": "Public housing", "color": "#e69f00", "controller": "NYCHA", "programs": [], "nameOwners": true },
+    { "id": "public_schools", "label": "Public schools", "color": "#cc79a7", "controller": "NYC Public Schools / SCA", "programs": [], "nameOwners": true },
+    { "id": "homes", "label": "One- and two-family homes", "color": "#009e73", "controller": "Homeowners", "programs": [], "nameOwners": false },
+    { "id": "institutions", "label": "Institutions", "color": "#d55e00", "controller": "Hospitals, colleges, houses of worship, nonprofits", "programs": [], "nameOwners": true },
+    { "id": "commercial", "label": "Commercial lots", "color": "#56b4e9", "controller": "Businesses and property owners", "programs": [], "nameOwners": false },
+    { "id": "apartments", "label": "Apartment buildings", "color": "#f0e442", "controller": "Building owners and co-ops", "programs": [], "nameOwners": false, "placeholder": "not in the landing-page legend" },
+    { "id": "other_public", "label": "Other public land", "color": "#8a8f8a", "controller": "City, State and federal agencies", "programs": [], "nameOwners": true, "placeholder": "not in the landing-page legend" },
+    { "id": "industrial_other", "label": "Industrial and other", "color": "#4a463e", "controller": "Property owners", "programs": [], "nameOwners": false, "placeholder": "not in the landing-page legend" }
+  ],
+  "ownerNaming": {
+    "_about": "The tool names owner types and large public or institutional owners, never individual homeowners. nameOwners on a who-plants category allows naming; enabled is off while results are synthetic so real owners are never attached to made-up placements.",
+    "enabled": false,
+    "minSites": 5
+  },
+
+  "treeSizes": [
+    { "id": "s", "label": "Small", "crownDiameterM": 7, "heightM": 9, "_source": "placeholder; replace with USFS typical mature dimensions" },
+    { "id": "m", "label": "Medium", "crownDiameterM": 11, "heightM": 14, "_source": "placeholder" },
+    { "id": "l", "label": "Large", "crownDiameterM": 15, "heightM": 18, "_source": "placeholder" }
+  ],
+  "crownShadeFactor": 0.8,
+  "crownBaseFraction": 0.35,
+
+  "siting": {
+    "_about": "Minimum spacing between new trees by land class, in meters, and the most new trees per private lot. Placeholders.",
+    "spacingM": { "street": 7.6, "park": 9, "default": 8 },
+    "maxPerLot": { "home": 2, "apartment": 4, "commercial": 12, "industrial_other": 12, "institution": 40 }
+  },
+
+  "strategies": [
+    {
+      "id": "people-wait", "label": "Shade where people wait", "blurb": "Bus stops, school routes, shopping streets",
+      "eligible": { "street": 1.0, "park": 0.6, "public_housing": 0.8, "public_school": 0.8, "other_public": 0.6, "home": 0.35, "apartment": 0.35, "institution": 0.5, "commercial": 0.5, "industrial_other": 0.2 },
+      "score": { "shade": 0.35, "priority": 0.55, "heat": 0.10 },
+      "status": "placeholder"
+    },
+    {
+      "id": "streets-first", "label": "Streets first", "blurb": "Fill planned street tree sites",
+      "eligible": { "street": 1.0 },
+      "score": { "shade": 0.6, "priority": 0.3, "heat": 0.1 },
+      "status": "placeholder"
+    },
+    {
+      "id": "public-land", "label": "Public land", "blurb": "NYCHA campuses, schoolyards, City sites",
+      "eligible": { "park": 1.0, "public_housing": 1.0, "public_school": 1.0, "other_public": 0.8 },
+      "score": { "shade": 0.4, "priority": 0.4, "heat": 0.2 },
+      "status": "placeholder"
+    },
+    {
+      "id": "yards-institutions", "label": "Yards and institutions", "blurb": "Private land, with owners’ help",
+      "eligible": { "home": 1.0, "apartment": 0.9, "institution": 1.0, "commercial": 0.9, "industrial_other": 0.6 },
+      "score": { "shade": 0.4, "priority": 0.3, "heat": 0.3 },
+      "status": "placeholder"
+    }
+  ],
+  "defaultStrategy": "people-wait",
+
+  "engines": {
+    "shade": { "interactive": "geometric", "precompute": "geometric", "_options": ["geometric (synthetic stand-in)", "technion-drop (files from the Technion lab)"] },
+    "heat": { "interactive": "surrogate", "precompute": "standin", "_options": ["standin (synthetic stand-in for Infrared.City)", "surrogate (small model trained on precomputed heat)", "infrared (Infrared.City API, precompute only, quota-guarded)"] }
+  },
+  "infrared": { "monthlyCallBudget": 0, "_about": "Calls to the Infrared.City API allowed per month. 0 blocks all calls. Only operator-started precompute runs may call it." }
+}

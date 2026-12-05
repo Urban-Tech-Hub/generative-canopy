@@ -1,0 +1,496 @@
+"""Build the tool's per-district data from the v1.1 data package.
+
+Reads package/<cd>/vectors_<cd>.gpkg and tree_canopy_2021_<cd>.gpkg and writes, under
+build/app-data/ (the same layout as the S3 data bucket):
+
+    data/v1/config.json                    config/app.json + the dataset registry, for browsers
+    data/v1/<cd>/meta.json                 frame, grids, sun, district stats
+    data/v1/<cd>/{buildings,ground,lots,trees,places}.json   base layers (decimeters, local frame)
+    data/v1/<cd>/sidewalk.u32              2 m sidewalk cells (flat index, row 0 = south)
+    data/v1/<cd>/sidewalk_near.u8          bit k set = within reach of priority type k
+    data/v1/<cd>/shade_base.u8             baseline shade [hour][sidewalk cell], 0..255
+    data/v1/<cd>/heat_cells.u32, heat_base.u8   10 m heat grid cells and baseline felt heat
+    pipeline-data/v1/<cd>/...              what the pipeline needs (see canopy_pipeline.district)
+
+Real: buildings, sidewalks, roads, parks, lots and today's trees. Synthetic or approximate:
+priority places, candidate planting sites, shade and heat (see config/datasets.json).
+
+    uv run python scripts/build_app_data.py [--cd 202 305 404] [--out build/app-data]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import time
+from pathlib import Path
+
+import geopandas as gpd
+import numpy as np
+import pandas as pd
+import shapely
+from canopy_pipeline.config import load_config
+from canopy_pipeline.district import clear_cache, load_district
+from canopy_pipeline.grid import Grid
+from canopy_pipeline.prep import baseline_shade, heat_at, heat_inputs, shade_gain
+from canopy_pipeline.select import select_sites
+from canopy_pipeline.store import LocalStore, write_array, write_json, write_npz
+from canopy_pipeline.sun import design_day_positions
+from rasterio.features import rasterize
+from rasterio.transform import from_origin
+from shapely.geometry import MultiPolygon, Polygon
+
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGE = ROOT / "package"
+FT = 0.3048
+
+# Every source used here must be in config/datasets.json.
+USES = [
+    "cd-boundaries", "building-footprints", "planimetric-sidewalk", "planimetric-roadbed",
+    "planimetric-public-plazas", "mappluto", "lion", "parks-properties", "forestry-tree-points",
+    "tnc-canopy-2021", "bus-stops", "subway-entrances", "schools", "older-adult-centers", "nycha",
+    "playgrounds", "shopping-streets", "planting-spaces", "tree-sizes", "canopy-targets",
+]
+NOT_SUBWAY = ("AMTRAK", "HELLGATE", "LIRR", "LONG ISLAND", "FREIGHT", "BAY RIDGE", "MONTAUK",
+              "PORT MORRIS", "OAK POINT", "SPUR", "METRO NORTH", "METRO-NORTH", "HARLEM", "HUDSON",
+              "NEW HAVEN", "CSX", "CONRAIL", "RR", "RAILROAD", "YARD")
+
+
+def log(*a):
+    print(time.strftime("%H:%M:%S"), *a, flush=True)
+
+
+# --- geometry helpers ------------------------------------------------------------------------
+def ring_dm(coords) -> list[int]:
+    a = np.round(np.asarray(coords)[:, :2] * 10).astype(np.int64)
+    return a.reshape(-1).tolist()
+
+
+def polys_dm(geom, tol: float) -> list[list[list[int]]]:
+    """Polygon/MultiPolygon -> [[outer, hole, ...], ...] in decimeters."""
+    if geom is None or geom.is_empty:
+        return []
+    g = geom.simplify(tol, preserve_topology=True) if tol else geom
+    parts = list(g.geoms) if isinstance(g, MultiPolygon) else [g] if isinstance(g, Polygon) else [
+        p for p in getattr(g, "geoms", []) if isinstance(p, Polygon)
+    ]
+    out = []
+    for p in parts:
+        if p.is_empty or p.area < 1:
+            continue
+        out.append([ring_dm(p.exterior.coords)] + [ring_dm(r.coords) for r in p.interiors if Polygon(r).area > 4])
+    return out
+
+
+class Raster:
+    def __init__(self, grid: Grid):
+        self.grid = grid
+        self.transform = from_origin(grid.x0, grid.y0 + grid.ny * grid.cell, grid.cell, grid.cell)
+
+    def burn(self, shapes, fill=0, dtype="uint8", all_touched=False) -> np.ndarray:
+        shapes = [(g, v) for g, v in shapes if g is not None and not g.is_empty]
+        if not shapes:
+            return np.full(self.grid.shape, fill, dtype)
+        a = rasterize(shapes, out_shape=self.grid.shape, transform=self.transform, fill=fill,
+                      dtype=dtype, all_touched=all_touched)
+        return a[::-1].copy()  # row 0 = south
+
+    def mask(self, geoms, all_touched=False) -> np.ndarray:
+        return self.burn(((g, 1) for g in geoms), all_touched=all_touched).astype(bool)
+
+    def sample(self, a: np.ndarray, x, y, default=0):
+        c, r = self.grid.col_row(x, y)
+        ok = (c >= 0) & (c < self.grid.nx) & (r >= 0) & (r < self.grid.ny)
+        out = np.full(len(c), default, a.dtype)
+        out[ok] = a[r[ok], c[ok]]
+        return out
+
+
+# --- land control --------------------------------------------------------------------------
+def lot_classes(lots: gpd.GeoDataFrame) -> pd.Series:
+    owner = lots["OwnerName"].fillna("").str.upper()
+    otype = lots["OwnerType"].fillna("")
+    lu = lots["LandUse"].fillna("")
+    bc = lots["BldgClass"].fillna("")
+    cls = pd.Series("industrial_other", index=lots.index)
+    cls[lu == "01"] = "home"
+    cls[lu.isin(["02", "03"])] = "apartment"
+    cls[lu.isin(["04", "05", "10"])] = "commercial"
+    cls[lu.isin(["08", "09"])] = "institution"
+    cls[otype.isin(["C", "O"]) & ~lu.isin(["01", "02", "03"])] = "other_public"
+    cls[(lu == "09") & (otype == "C") | owner.str.contains("PARKS AND RECREATION")] = "park"
+    cls[(bc.str.startswith("W") & otype.isin(["C", "X"])) | owner.str.contains("EDUCATION|SCHOOL CONSTRUCTION")] = "public_school"
+    cls[owner.str.contains("HOUSING AUTHORITY")] = "public_housing"
+    return cls
+
+
+# --- priority places ---------------------------------------------------------------------------
+def merged_lines(gdf: gpd.GeoDataFrame, by: str):
+    for name, grp in gdf.groupby(by):
+        m = shapely.line_merge(shapely.union_all(grp.geometry.values))
+        for part in getattr(m, "geoms", [m]):
+            if part.length > 0:
+                yield name, part
+
+
+def points_along(line, every: float, start: float, offset: float = 0.0, alternate: bool = True):
+    out = []
+    d, k = start, 0
+    while d < line.length - start / 2:
+        p = line.interpolate(d)
+        if offset:
+            a, b = line.interpolate(max(0, d - 1)), line.interpolate(min(line.length, d + 1))
+            dx, dy = b.x - a.x, b.y - a.y
+            n = math.hypot(dx, dy) or 1
+            s = offset * (1 if (k % 2 == 0 or not alternate) else -1)
+            p = shapely.Point(p.x - dy / n * s, p.y + dx / n * s)
+        out.append(p)
+        d += every
+        k += 1
+    return out
+
+
+def build_places(cfg, lots, cls, lion, parks, aoi, cd_km2, rng):
+    """Priority places by type. Returns {type_id: [geometries]} (points, lines or polygons)."""
+    places = {p["id"]: [] for p in cfg["priorityTypes"]}
+    street = lion[(lion["FeatureTyp"] == "0") & (lion["RW_TYPE"].str.strip() == "1")]
+    wide = street[pd.to_numeric(street["StreetWidth_Min"], errors="coerce").fillna(0) >= 50]
+    for _, line in merged_lines(wide, "Street"):
+        if line.length >= 400:
+            places["bus_stop"] += points_along(line, 300, 100, offset=9)
+    rail = lion[(lion["FeatureTyp"] == "1") & lion["Street"].fillna("").str.contains("LINE")]
+    rail = rail[~rail["Street"].str.upper().str.contains("|".join(NOT_SUBWAY))]
+    for _, line in merged_lines(rail, "Street"):
+        if line.length >= 300:
+            places["subway_entrance"] += points_along(line, 800, 250, offset=14)
+    bc = lots["BldgClass"].fillna("")
+    places["school"] = list(lots[bc.str.startswith("W")].geometry.values)
+    inst = lots[(lots["LandUse"] == "08") & ~bc.str.startswith("W")]
+    n = min(len(inst), max(3, round(cd_km2 * 1.0)))
+    if n:
+        pick = rng.choice(len(inst), size=n, replace=False)
+        places["older_adult_center"] = [g.representative_point() for g in inst.geometry.values[pick]]
+    nycha = shapely.union_all(lots[cls == "public_housing"].geometry.buffer(3).values).buffer(-3)
+    places["public_housing"] = [g for g in getattr(nycha, "geoms", [nycha]) if not g.is_empty and g.area > 500]
+    places["playground"] = list(parks[parks["typecategory"].isin(["Playground", "Jointly Operated Playground"])].geometry.values)
+    retail = lots[lots["LandUse"].isin(["04", "05"]) & (pd.to_numeric(lots["RetailArea"], errors="coerce").fillna(0) > 0)]
+    if len(retail) and len(street):
+        tree = shapely.STRtree(retail.geometry.representative_point().values)
+        segs = street.geometry.values
+        pairs = tree.query(segs, predicate="dwithin", distance=30)
+        counts = np.bincount(pairs[0], minlength=len(segs))
+        places["shopping_street"] = list(segs[counts >= 3])
+    for k, geoms in places.items():
+        places[k] = [g for g in geoms if g is not None and not g.is_empty and g.intersects(aoi)]
+    return places
+
+
+def places_json(cfg, places) -> dict:
+    feats = []
+    for k, p in enumerate(cfg["priorityTypes"]):
+        for g in places[p["id"]]:
+            pin = g.representative_point() if g.geom_type != "Point" else g
+            f = {"t": k, "pin": [round(pin.x * 10), round(pin.y * 10)]}
+            if g.geom_type in ("LineString", "MultiLineString"):
+                f["lines"] = [ring_dm(part.coords) for part in getattr(g, "geoms", [g])]
+            elif g.geom_type in ("Polygon", "MultiPolygon"):
+                f["polys"] = polys_dm(g, 0.5)
+            feats.append(f)
+    return {"types": [p["id"] for p in cfg["priorityTypes"]], "features": feats}
+
+
+# --- candidate sites ---------------------------------------------------------------------------
+def street_candidates(lion, R: Raster, sidewalk, building_near, ftrees, tnc_xy, tnc_r):
+    street = lion[(lion["FeatureTyp"] == "0") & (lion["RW_TYPE"].str.strip() == "1")]
+    width = pd.to_numeric(street["StreetWidth_Min"], errors="coerce").fillna(32).values * FT
+    pts, widths = [], []
+    for geom, w in zip(street.geometry.values, width):
+        for line in getattr(geom, "geoms", [geom]):
+            if line.length < 25:
+                continue
+            for side in (1, -1):
+                off = shapely.offset_curve(line, side * (w / 2 + 1.0))
+                for part in getattr(off, "geoms", [off]):
+                    if part.is_empty or part.length < 20:
+                        continue
+                    d = np.arange(9.0, part.length - 9.0, 7.6)
+                    if len(d):
+                        pts.append(shapely.line_interpolate_point(part, d))
+                        widths.append(np.full(len(d), w))
+    if not pts:
+        return np.zeros((0, 2)), np.zeros(0)
+    p = np.concatenate(pts)
+    w = np.concatenate(widths)
+    xy = shapely.get_coordinates(p)
+    ok = R.sample(sidewalk.astype(np.uint8), xy[:, 0], xy[:, 1]).astype(bool)
+    xy, w = xy[ok], w[ok]
+    if len(ftrees):
+        _, dist = shapely.STRtree(ftrees).query_nearest(shapely.points(xy), return_distance=True, all_matches=False)
+        ok = dist >= 5.0
+        xy, w = xy[ok], w[ok]
+    if len(tnc_xy):
+        idx, dist = shapely.STRtree(shapely.points(tnc_xy)).query_nearest(shapely.points(xy), return_distance=True, all_matches=False)
+        ok = dist >= 0.8 * tnc_r[idx[1]]
+        xy, w = xy[ok], w[ok]
+    key = np.round(xy / 5).astype(np.int64)  # dedupe where offsets from crossing streets meet
+    _, first = np.unique(key[:, 0] * 10**7 + key[:, 1], return_index=True)
+    first.sort()
+    xy, w = xy[first], w[first]
+    near = R.sample(building_near, xy[:, 0], xy[:, 1])  # 0 none within 8 m, 1 within 8, 2 within 5, 3 within 3.5
+    size = np.where(near >= 3, 0, np.where((near == 0) & (w >= 12), 2, 1))
+    return xy, size
+
+
+def lot_candidates(R: Raster, lot_idx, lot_cls_id, ok_mask, building_near, spacing, rng):
+    g = R.grid
+    xs = np.arange(g.x0 + spacing / 2, g.x0 + g.nx * g.cell, spacing)
+    ys = np.arange(g.y0 + spacing / 2, g.y0 + g.ny * g.cell, spacing)
+    X, Y = np.meshgrid(xs, ys)
+    X = (X + rng.uniform(-1.5, 1.5, X.shape)).ravel()
+    Y = (Y + rng.uniform(-1.5, 1.5, Y.shape)).ravel()
+    keep = R.sample(ok_mask.astype(np.uint8), X, Y).astype(bool)
+    X, Y = X[keep], Y[keep]
+    lot = R.sample(lot_idx, X, Y, default=-1)
+    near = R.sample(building_near, X, Y)
+    size = np.where(near == 0, 2, np.where(near == 1, 1, 0))
+    keep = (lot >= 0) & (near < 3)
+    return np.stack([X[keep], Y[keep]], 1), size[keep], lot[keep], lot_cls_id[lot[keep]]
+
+
+# --- main build ----------------------------------------------------------------------------------
+def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7):
+    cd = dmeta["id"]
+    rng = np.random.default_rng(rng_seed + int(cd))
+    vec = PACKAGE / cd / f"vectors_{cd}.gpkg"
+    can = PACKAGE / cd / f"tree_canopy_2021_{cd}.gpkg"
+    if not vec.exists() or not can.exists():
+        raise SystemExit(f"missing {vec} or {can}: fetch the v1.1 package first (docs/fetch_all.sh)")
+    log(cd, "reading layers")
+    aoi0 = gpd.read_file(vec, layer="aoi_buffer300m")
+    c = aoi0.to_crs(4326).geometry.iloc[0].centroid
+    lon0, lat0 = round(c.x, 6), round(c.y, 6)
+    crs = f"+proj=tmerc +lat_0={lat0} +lon_0={lon0} +k=1 +x_0=0 +y_0=0 +ellps=WGS84 +units=m +no_defs"
+
+    def L(layer, path=vec):
+        g = gpd.read_file(path, layer=layer)
+        return g[g.geometry.notna()].to_crs(crs)
+
+    aoi = L("aoi_buffer300m").geometry.iloc[0]
+    cdb = L("cd_boundary").geometry.iloc[0]
+    bld = L("building_footprints")
+    sidewalk_g = L("planimetric_sidewalk")
+    road_g = L("planimetric_roadbed")
+    plaza_g = L("planimetric_public_plazas")
+    parks = L("parks_properties")
+    lots = L("mappluto")
+    lion = L("lion_streets")
+    ftrees = L("forestry_tree_points")
+    canopy_g = L("canopy_polygons", can)
+    tnc = L("tree_centroids", can)
+
+    minx, miny, maxx, maxy = aoi.bounds
+    x0, y0 = math.floor(minx / 10) * 10, math.floor(miny / 10) * 10
+    nx = math.ceil((maxx - x0) / 10) * 5
+    ny = math.ceil((maxy - y0) / 10) * 5
+    grid = Grid(x0, y0, 2.0, nx, ny)
+    grid10 = grid.coarsen(5)
+    R = Raster(grid)
+    log(cd, f"grid {nx}x{ny} @2m, frame origin {lon0},{lat0}")
+
+    # rasters ---------------------------------------------------------------------------------
+    h = pd.to_numeric(bld["height_roof"], errors="coerce").fillna(0).values * FT
+    h = np.where(h > 2, np.minimum(h, 250), 8.0)
+    order = np.argsort(h)
+    height = R.burn(((g, float(v)) for g, v in zip(bld.geometry.values[order], h[order])), dtype="float32")
+    in_aoi = R.mask([aoi])
+    in_cd = R.mask([cdb])
+    building = height > 0.5
+    ground = ~building
+    road = R.mask(road_g.geometry.values) & ground
+    sidewalk = (R.mask(sidewalk_g.geometry.values) | R.mask(plaza_g.geometry.values)) & ground & in_aoi
+    park = R.mask(parks.geometry.values) & ground
+    canopy = R.mask(canopy_g.geometry.values)
+    bnear = np.zeros(grid.shape, np.uint8)
+    for lvl, dist in ((1, 8.0), (2, 5.0), (3, 3.5)):
+        bnear[R.mask(bld.geometry.buffer(dist).values)] = lvl
+
+    cd_cells = int(in_cd.sum())
+    canopy_pct = 100.0 * float((canopy & in_cd).sum()) / cd_cells
+    log(cd, f"canopy today {canopy_pct:.1f}% of {cd_cells * 4 / 1e6:.2f} km2; sidewalk {sidewalk.sum() * 4 / 1e6:.3f} km2")
+
+    # today's trees and the sun -----------------------------------------------------------------
+    txy = shapely.get_coordinates(tnc.geometry.values)
+    inside = shapely.contains_xy(aoi, txy[:, 0], txy[:, 1])
+    tnc = tnc[inside]
+    txy = txy[inside]
+    trees = {
+        "x": txy[:, 0], "y": txy[:, 1],
+        "h": np.clip(tnc["Height"].values * FT, 2.5, 40), "r": np.clip(tnc["Radius"].values * FT, 0.8, 16),
+    }
+    suns = design_day_positions(cfg, lat0, lon0)
+
+    # baseline shade ------------------------------------------------------------------------------
+    hours = cfg["hours"]
+    win = [x for x in hours if cfg["heatWindow"]["from"] <= x <= cfg["heatWindow"]["to"]]
+    sw_cells = np.flatnonzero(sidewalk.reshape(-1)).astype(np.uint32)
+    def shade_log(s, sh):
+        log(cd, f"shade {s['hour']:>2}:00 sun {s['elevation']:5.1f} deg az {s['azimuth']:5.1f}  "
+                f"sidewalk shaded {sh.reshape(-1)[sw_cells].mean():.2f}")
+
+    base_full = baseline_shade(grid, height, trees, suns, cfg, log=shade_log)
+    base_sw = base_full.reshape(len(hours), -1)[:, sw_cells]
+    base_win = base_full[[hours.index(x) for x in win]]
+
+    # heat grid features and baseline -----------------------------------------------------------
+    heat = heat_inputs(grid, ground, road, sidewalk, park | canopy, in_aoi, base_win, seed=int(cd))
+    cells10 = heat["cells"]
+
+    # land control ----------------------------------------------------------------------------------
+    lots = lots.reset_index(drop=True)
+    cls = lot_classes(lots)
+    class_ids = [c["id"] for c in cfg["landClasses"]]
+    lot_cls_id = np.array([class_ids.index(c) for c in cls], np.uint8)
+    nameable_cats = {w["id"] for w in cfg["whoPlants"] if w.get("nameOwners")}
+    nameable = {c["id"] for c in cfg["landClasses"] if c["whoPlants"] in nameable_cats}
+    owners: list[str] = []
+    owner_of_lot = np.full(len(lots), -1, np.int32)
+    for i, (c_, name) in enumerate(zip(cls, lots["OwnerName"].fillna(""))):
+        if c_ in nameable and name.strip():  # never record a private owner's name
+            if name not in owners:
+                owners.append(name)
+            owner_of_lot[i] = owners.index(name)
+    lot_idx = R.burn(((g, i) for i, g in enumerate(lots.geometry.values)), fill=-1, dtype="int32")
+
+    # priority places -------------------------------------------------------------------------------
+    places = build_places(cfg, lots, cls, lion, parks, aoi, cd_cells * 4 / 1e6, rng)
+    sw_near = np.zeros(len(sw_cells), np.uint8)
+    for k, p in enumerate(cfg["priorityTypes"]):
+        if places[p["id"]]:
+            m = R.mask([shapely.union_all([g.buffer(p["radiusM"]) for g in places[p["id"]]])])
+            sw_near |= (m.reshape(-1)[sw_cells].astype(np.uint8) << k)
+    log(cd, "places " + ", ".join(f"{k} {len(v)}" for k, v in places.items()))
+
+    # candidate planting sites ------------------------------------------------------------------------
+    s_xy, s_size = street_candidates(lion, R, sidewalk, bnear, ftrees.geometry.values, trees_xy(trees), trees["r"])
+    ok = ground & ~sidewalk & ~road & ~canopy & in_aoi & (bnear < 3)
+    rail_lots = lots["LandUse"].isin(["07"]).values  # rail yards, depots, utilities: no trees
+    if rail_lots.any():
+        ok &= ~R.mask(lots.geometry.values[rail_lots])
+    l_xy, l_size, l_lot, l_cls = lot_candidates(R, lot_idx, lot_cls_id, ok, bnear, 7.0, rng)
+    keep = class_ids.index("street") != l_cls
+    l_xy, l_size, l_lot, l_cls = l_xy[keep], l_size[keep], l_lot[keep], l_cls[keep]
+    xy = np.concatenate([s_xy, l_xy])
+    cand = {
+        "x": xy[:, 0].astype(np.float32), "y": xy[:, 1].astype(np.float32),
+        "cls": np.concatenate([np.full(len(s_xy), class_ids.index("street"), np.uint8), l_cls]).astype(np.uint8),
+        "size": np.concatenate([s_size, l_size]).astype(np.uint8),
+        "lot": np.concatenate([np.full(len(s_xy), -1, np.int32), l_lot]).astype(np.int32),
+    }
+    cand["owner"] = np.where(cand["lot"] >= 0, owner_of_lot[np.maximum(cand["lot"], 0)], -1).astype(np.int32)
+    n = len(cand["x"])
+    log(cd, f"candidates {n} ({len(s_xy)} street, {len(l_xy)} lots)")
+
+    # priority proximity per candidate
+    pts = shapely.points(np.stack([cand["x"], cand["y"]], 1))
+    prox = np.zeros((n, len(cfg["priorityTypes"])), np.uint8)
+    for k, p in enumerate(cfg["priorityTypes"]):
+        if places[p["id"]]:
+            _, d = shapely.STRtree(places[p["id"]]).query_nearest(pts, return_distance=True, all_matches=False)
+            prox[:, k] = np.round(np.clip(1 - d / p["radiusM"], 0, 1) * 255)
+    cand["prox"] = prox
+
+    cand["gain"] = shade_gain(grid, cand, base_full, sidewalk, ground, suns, cfg)
+    cand["heat"] = heat_at(grid, heat, cand["x"], cand["y"])
+
+    # write pipeline data -----------------------------------------------------------------------------
+    v = cfg["dataVersion"]
+    pp, dp = f"pipeline-data/{v}/{cd}/", f"data/{v}/{cd}/"
+    boundary = polys_dm(cdb, 1.0)
+    meta = {
+        "id": cd, "code": dmeta["code"], "name": dmeta["name"], "short": dmeta["short"],
+        "neighborhoods": dmeta["neighborhoods"],
+        "origin": {"lon": lon0, "lat": lat0}, "crs": crs,
+        "grid2": grid.to_dict(), "grid10": grid10.to_dict(),
+        "sun": suns,
+        "stats": {
+            "canopyPct": round(canopy_pct, 3), "cdCells": cd_cells, "cdAreaM2": cd_cells * grid.cell**2,
+            "sidewalkM2": float(len(sw_cells) * grid.cell**2), "treesToday": len(trees["x"]),
+            "candidates": int(n), "maxPctByStrategy": {},
+        },
+        "target": dmeta["target"],
+        "boundary": boundary,
+        "units": "coordinates are decimeters east/north of origin in the frame given by crs",
+    }
+    write_npz(store, pp + "grid.npz", ground=ground.astype(np.uint8), cd=in_cd.astype(np.uint8),
+              canopy=canopy.astype(np.uint8), sw_cells=sw_cells, sw_near=sw_near,
+              base_sw=base_sw, base_win=base_win)
+    write_npz(store, pp + "heat.npz", **heat)
+    write_npz(store, pp + "candidates.npz", **cand)
+    write_json(store, pp + "owners.json", owners)
+    write_json(store, pp + "meta.json", meta)
+
+    clear_cache()
+    dd = load_district(store, cfg, cd)
+    for s in cfg["strategies"]:
+        sel = select_sites(dd, cfg, s, {p["id"]: p["defaultWeight"] for p in cfg["priorityTypes"]}, 100.0)
+        meta["stats"]["maxPctByStrategy"][s["id"]] = round(sel.canopy_after_pct, 2)
+        log(cd, f"max canopy with '{s['label']}': {sel.canopy_after_pct:.1f}% ({len(sel.idx)} trees)")
+    write_json(store, pp + "meta.json", meta)
+    clear_cache()
+
+    # write browser data --------------------------------------------------------------------------------
+    write_json(store, dp + "meta.json", meta)
+    write_json(store, dp + "buildings.json", {
+        "h": [round(float(x), 1) for x in h],
+        "p": [polys_dm(g, 0.3) for g in bld.geometry.values],
+    })
+    write_json(store, dp + "ground.json", {
+        k: [polys_dm(g, 0.5) for g in gs] for k, gs in (
+            ("road", road_g.geometry.values), ("sidewalk", sidewalk_g.geometry.values),
+            ("plaza", plaza_g.geometry.values), ("park", parks.geometry.values),
+        )
+    })
+    write_json(store, dp + "lots.json", {
+        "classes": class_ids,
+        "c": lot_cls_id.tolist(),
+        "p": [polys_dm(g, 0.8) for g in lots.geometry.values],
+    })
+    write_json(store, dp + "trees.json", {
+        k: np.round(trees[k] * 10).astype(int).tolist() for k in ("x", "y", "h", "r")
+    })
+    write_json(store, dp + "places.json", places_json(cfg, places))
+    write_array(store, dp + "sidewalk.u32", sw_cells)
+    write_array(store, dp + "sidewalk_near.u8", sw_near)
+    write_array(store, dp + "shade_base.u8", base_sw)
+    write_array(store, dp + "heat_cells.u32", cells10)
+    write_array(store, dp + "heat_base.u8", np.round(heat["base_value"].reshape(-1)[cells10] * 255).astype(np.uint8))
+    log(cd, "done")
+
+
+def trees_xy(trees):
+    return np.stack([trees["x"], trees["y"]], 1)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cd", nargs="*")
+    ap.add_argument("--out", default=str(ROOT / "build" / "app-data"))
+    a = ap.parse_args()
+    cfg = load_config()
+    reg = json.loads((ROOT / "config" / "datasets.json").read_text())
+    known = {d["id"] for d in reg["datasets"]}
+    missing = [u for u in USES if u not in known]
+    if missing:
+        raise SystemExit(f"register these datasets in config/datasets.json first: {missing}")
+    store = LocalStore(a.out)
+    for d in cfg["districts"]:
+        if a.cd and d["id"] not in a.cd:
+            continue
+        build_district(cfg, d, store)
+    write_json(store, f"data/{cfg['dataVersion']}/config.json", {**cfg, "datasets": reg["datasets"]})
+    log("wrote", a.out)
+
+
+if __name__ == "__main__":
+    main()
