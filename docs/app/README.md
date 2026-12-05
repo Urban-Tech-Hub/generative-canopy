@@ -22,6 +22,7 @@ Related pages:
 
 - [WAITING-ON-YOU.md](WAITING-ON-YOU.md): the steps that need you.
 - [datasets.md](datasets.md): the dataset registry.
+- [technion-integration.md](technion-integration.md): proposed split of work and exchanges with Technion (draft).
 - [shade-drop-contract.md](shade-drop-contract.md): the file format for the Technion lab.
 - [heat-model.md](heat-model.md): Infrared.city costs, the heat estimates for slider settings and their acceptance test.
 
@@ -314,9 +315,9 @@ The full list is in [datasets.md](datasets.md); in short:
 
 1. **District canopy targets.** Does the Urban Forest Plan give one for Bx2, Bk5 or Qn4? (item 2
    in [WAITING-ON-YOU.md](WAITING-ON-YOU.md))
-2. **Technion deliverable.** Will the lab send shade for candidate sites (stamps), or baseline
-   only? How should they upload: by email for you to place, or with a scoped IAM user or presigned
-   URLs that we add to the stack?
+2. **Technion deliverable.** Proposed in [technion-integration.md](technion-integration.md):
+   segments and indicators, full runs per configuration, and the SI fast path, as file deliveries.
+   Its six questions for the lab are open.
 3. **Infrared.city.** Written confirmation on publishing UTCI maps publicly, run caps and the
    license start date (tokens arrive monthly, so the start date sets how many are usable by May).
    The budget guard in `heat/` still counts calls; it should count tokens (10 per tile for standard UTCI).

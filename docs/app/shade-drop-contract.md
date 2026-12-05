@@ -6,6 +6,9 @@ files. The tool ingests them, and from then on its "today" shade and its per-tre
 the lab instead of the tool's geometric stand-in. Anything here can change before the first real
 drop; the version string changes with it.
 
+This covers the raster deliveries only. The wider split of work (segments, indicators, full
+runs, the SI fast path) is proposed in [technion-integration.md](technion-integration.md).
+
 ## What we send you: the kit
 
 For each district, `uv run canopy technion-kit` writes `outbox/technion/<district>/`:
