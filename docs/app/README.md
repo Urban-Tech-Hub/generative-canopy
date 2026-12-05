@@ -23,6 +23,7 @@ Related pages:
 - [WAITING-ON-YOU.md](WAITING-ON-YOU.md): the steps that need you.
 - [datasets.md](datasets.md): the dataset registry.
 - [shade-drop-contract.md](shade-drop-contract.md): the file format for the Technion lab.
+- [heat-model.md](heat-model.md): Infrared.city costs, the heat estimates for slider settings and their acceptance test.
 
 ## How it works
 
@@ -107,12 +108,12 @@ The URL hash carries the full state, so any view can be shared as a link.
 | Compute | Precompute presets; interactive runs use cheap engines; heat surrogate trained on precomputed runs | Keeps Infrared.City calls inside a budget you set |
 | Technion shade | The lab runs their model and drops files; the pipeline ingests them | Their model stays theirs; the contract is a file format |
 | Frontend | React + TypeScript + Vite + MapLibre + deck.gl | 3D buildings and trees, binary layers, no tile server |
-| Priorities | Users weight priority *types*, not individual points | Keeps the question at the strategy level |
+| Priorities | Users weight priority *types*, not individual points, with sliders of 3 positions (5 at most) | Keeps the question at the strategy level, and keeps every setting computable ahead of time |
 | Target | Canopy % of district land; a district target from the Urban Forest Plan overrides the default | Default 30 % (the citywide goal) until a district figure is found |
 | Time | Hourly scrubber (9 AM–7 PM, July 21) plus a 1–6 PM summary | Matches when sidewalks are hottest and busiest |
 | Datasets | Registry in `config/datasets.json`, rendered to [datasets.md](datasets.md) and shown in the app | One list to compare against the plan |
 | Heat engine | Infrared.city **standard UTCI**, one run per district for the 1–6 PM window; Pro license (30,000 tokens a month, carried over to the end of the paid year) | Decided in the Product Brief. Standard UTCI is 10 tokens per 512 m tile: about 360 tokens for Bronx 2, 740 for Brooklyn 5 and 380 for Queens 4, so about 100 three-district runs by the end of May |
-| Heat for slider settings | Small model trained on our stored Infrared.city results, for this tool only | Infrared.city agreed. Users never trigger an Infrared.city run |
+| Heat for slider settings | Small model trained on our stored Infrared.city results, for this tool only; must pass a held-out test before it goes public | Infrared.city agreed (Dec 4). Users never trigger an Infrared.city run. See [heat-model.md](heat-model.md) |
 
 ## Repository layout
 
