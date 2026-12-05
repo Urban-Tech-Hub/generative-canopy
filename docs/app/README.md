@@ -77,7 +77,7 @@ and another for precompute runs:
 | shade | `technion-drop` | The lab's baseline shade, plus their per-site shadow footprints when they send them | `shade/technion.py`, [contract](shade-drop-contract.md) |
 | heat | `standin` | Stand-in for Infrared.City: surface mix and sun exposure on a 10 m grid | `heat/__init__.py` |
 | heat | `surrogate` | Small ridge model trained on precomputed heat runs; used for interactive scenarios | `heat/surrogate.py` |
-| heat | `infrared` | Infrared.City API. Wired for quota and key handling; the request mapping is a TODO until their API docs arrive | `heat/__init__.py` |
+| heat | `infrared` | Infrared.city standard UTCI (`thermal-comfort-index`) through their Python SDK, precompute only. Wired for quota and key handling; the request mapping is still to write ([SDK docs](https://infrared.city/docs/sdk/)) | `heat/__init__.py` |
 
 **Paid calls are fenced.** Only operator-started precompute runs set `allowPaid`, and public POSTs
 never do. Each Infrared call first takes one unit from a monthly ledger (DynamoDB in AWS, a local
@@ -111,6 +111,8 @@ The URL hash carries the full state, so any view can be shared as a link.
 | Target | Canopy % of district land; a district target from the Urban Forest Plan overrides the default | Default 30 % (the citywide goal) until a district figure is found |
 | Time | Hourly scrubber (9 AM–7 PM, July 21) plus a 1–6 PM summary | Matches when sidewalks are hottest and busiest |
 | Datasets | Registry in `config/datasets.json`, rendered to [datasets.md](datasets.md) and shown in the app | One list to compare against the plan |
+| Heat engine | Infrared.city **standard UTCI**, one run per district for the 1–6 PM window; Pro license (30,000 tokens a month, carried over to the end of the paid year) | Decided in the Product Brief. Standard UTCI is 10 tokens per 512 m tile: about 360 tokens for Bronx 2, 740 for Brooklyn 5 and 380 for Queens 4, so about 100 three-district runs by the end of May |
+| Heat for slider settings | Small model trained on our stored Infrared.city results, for this tool only | Infrared.city agreed. Users never trigger an Infrared.city run |
 
 ## Repository layout
 
@@ -314,8 +316,9 @@ The full list is in [datasets.md](datasets.md); in short:
 2. **Technion deliverable.** Will the lab send shade for candidate sites (stamps), or baseline
    only? How should they upload: by email for you to place, or with a scoped IAM user or presigned
    URLs that we add to the stack?
-3. **Infrared.City.** Their API docs, a key, the monthly call budget, and whether the license
-   allows caching and showing their outputs publicly.
+3. **Infrared.city.** Written confirmation on publishing UTCI maps publicly, run caps and the
+   license start date (tokens arrive monthly, so the start date sets how many are usable by May).
+   The budget guard in `heat/` still counts calls; it should count tokens (10 per tile for standard UTCI).
 4. **Candidate sites.** Use Forestry Planting Spaces as the street candidates outright, or as a
    filter on the sidewalk grid? Which private lot types count for "Yards and institutions"?
 5. **Who plants.** The landing page's legend has six owner groups. The tool adds three more:
