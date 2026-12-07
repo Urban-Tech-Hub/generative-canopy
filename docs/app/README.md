@@ -25,6 +25,7 @@ Related pages:
 - [technion-integration.md](technion-integration.md): proposed split of work and exchanges with Technion (draft).
 - [shade-drop-contract.md](shade-drop-contract.md): the file format for the Technion lab.
 - [heat-model.md](heat-model.md): Infrared.city costs, the heat estimates for slider settings and their acceptance test.
+- [known-issues.md](known-issues.md): the review of Dec 7, 2026, with what to fix before sharing the tool.
 
 ## How it works
 

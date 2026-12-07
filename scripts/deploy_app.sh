@@ -89,7 +89,9 @@ sync_tree() {
   [[ -d "$src" ]] || { echo "skip $src (missing)"; return; }
   local gz
   gz=$(mktemp -d)
-  trap 'rm -rf "$gz"' RETURN
+  # clear the trap as it fires: a RETURN trap outlives its function and would fire again in the
+  # caller, where gz is not set (set -u then stops the deploy before the app upload)
+  trap 'rm -rf "$gz"; trap - RETURN' RETURN
   (cd "$src" && find . -type f \( -name '*.u8' -o -name '*.u32' -o -name '*.f32' \) ! -name '*.prev.*' -print0 |
     while IFS= read -r -d '' f; do mkdir -p "$gz/$(dirname "$f")"; gzip -9 -n -c "$f" > "$gz/$f"; done)
   aws s3 sync "$src" "$dest" --exclude '*.u8' --exclude '*.u32' --exclude '*.f32' \
