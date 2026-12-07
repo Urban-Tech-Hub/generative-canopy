@@ -93,7 +93,23 @@ casts building and crown shadows over the whole 2 m grid for each hour. What it 
 - Its crown model is two fixed numbers (`crownShadeFactor`, `crownBaseFraction`), not yet checked
   against Technion's SI and SAI on streets.
 
-Method, time steps, resolution and output format are open (Product Brief, open engineering questions).
+Decided Dec 7, 2026 ([technion-integration.md](technion-integration.md), "What UTH proposes"), not
+yet in the code:
+
+- **Start from today's hourly shade and add each new crown's shadow** (`after = 1 - (1 - today)(1 -
+  new)`, which the stand-in already does). Today's shade comes from Technion's hourly maps once they
+  arrive, through the baseline half of the `technion-drop` engine; our building shadows until then.
+- **Hours are 8 AM to 5 PM**, the ten hours Technion's SAI counts. `config/app.json` still has 9 to
+  19 and a 1 to 6 PM heat window, which would end at 5 PM.
+- **Figures of record are built in the pipeline and stored; the browser draws the shadows** and
+  totals a selection. The app has the sun position (`app/src/lib/sun.ts`) but no shadow stamping yet.
+  Hourly shade then stops being stored per setting: about 0.3 MB a setting in place of about 5 MB
+  (one Brooklyn CD 5 setting, synthetic data).
+- **On streets the tool shows Technion's SI and SAI**, not a figure from this engine. The engine's
+  own figures carry their own names.
+
+Still open: resolution in the browser (2 m proposed), the size and shape of new crowns, flat ground
+or terrain.
 
 **Paid calls are fenced.** Only operator-started precompute runs set `allowPaid`, and public POSTs
 never do. Each Infrared call first takes one unit from a monthly ledger (DynamoDB in AWS, a local

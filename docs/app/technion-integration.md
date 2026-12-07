@@ -45,6 +45,42 @@ Three ways to connect them are under discussion with the BDAR lab (Dec 7, 2026):
 **The rest of this document specifies option C**, with the check files that are also option B's
 inputs. The same options are in the Product Brief (Shade layer) and on slide 5 of the pipeline deck.
 
+## What UTH proposes (Dec 7, 2026)
+
+For discussion with the BDAR lab; a call is proposed for Dec 9. Shade on streets follows the pattern
+used for heat: a few full simulations, a prediction model for every other setting, everything stored
+ahead and shown as a layer. Full runs on a few of our layouts (as in B) are the reference. Technion's
+prediction tables, applied in our build (as in C), give SI and SAI for every other setting. The same
+approach is in the Product Brief (Shade layer) and on slide 6 of the pipeline deck.
+
+Four decisions on our side:
+
+1. **The number shown on streets** is SI and SAI from Technion's prediction model, credited to the
+   lab. Where a layout has a full run, the run's values are shown and marked Simulated; elsewhere
+   Estimated, the same labels as heat. Figures from our own shade engine carry their own names (for
+   example "share of sidewalk shaded at 4 PM") and are kept separate from SI and SAI.
+2. **Today's shade comes from Technion's hourly maps** (T7 below), so the shadow picture and the
+   indices agree on and off the street. Our own building shadows stand in until the maps arrive.
+3. **The time slider runs 8 AM to 5 PM** daylight time, the ten hours SAI counts.
+4. **Figures of record for every setting are built ahead and stored.** The browser draws the
+   shadows of new crowns on today's hourly shade and totals a selection. No server or paid engine
+   runs while people use the tool.
+
+What this asks of Technion. None of it grows with the number of settings (8,748):
+
+| What | How many | Status |
+|---|---|---|
+| Tables T1 to T6: streets, sidewalks, shade curves, planting lines, with stable ids | 3 sets, one per district, per data build | Exist today; use in our build to be agreed |
+| T7: hourly maps of today's shade | 10 per district, 30 in all | New request; from the runs behind the indices, if the hourly output was kept |
+| The run definition (part of T7) | Once | New request |
+| Full shade runs on our layouts (U2) | About 6 per district, about 18 in all | Number to settle; method by Feb 26, 2027, runs by Mar 31, 2027 |
+| Work per setting | None | |
+
+Things that would change those counts: a second design day doubles the hourly maps; extending the
+slider to 7 PM adds two modeled hours per district; a run without trees, for a buildings-or-canopy
+legend, doubles the maps; curves that depend on tree size mean up to three curve sets per district
+in place of one. Strategy, planting level and priority settings change only our layouts.
+
 ## The shared unit: Technion's street segment
 
 | | Count | Id |
@@ -133,6 +169,23 @@ lacks_room, target_SAI, target_SI, crown_diameter_m, max_TCCR, min_sidewalk_m, c
 cap, no mapped sidewalk. The calculator's defaults are target SAI 0.7, crown diameter 8 m, canopy
 cap 0.8, minimum sidewalk width 2.4 m and corner clearance 3 m. A target SI of 0.3 is offered but
 off by default.
+
+### T7. Hourly maps of today's shade (new request)
+
+One raster per district per hour, for the ten hours SAI counts (07:00 to 16:00 standard time, shown
+in the tool as 8 AM to 5 PM daylight time): 30 files. They come from the SOLWEIG runs behind SI and
+SAI, with today's buildings and trees.
+
+- **Format:** cloud-optimised GeoTIFF on the grid of the runs (`dsm_2021_50cm`, 0.5 m, EPSG:2263),
+  one byte per cell: percent shaded 0 to 100, 255 for no data. Named by district and hour, for
+  example `shade_305_h08.tif`.
+- **Run definition**, once, in the manifest: design day, the hour convention (instants or hour
+  averages), sun positions, the radiation weights behind SI, crown transmissivity, the trunk-zone
+  height, and the tree size and shape used when the prediction model was trained.
+- **On our side:** the build reduces each map to the 2 m grid as a share shaded per cell (Brooklyn
+  CD 5 is about 126 million cells an hour at 0.5 m, too large for a browser). Shade after planting is
+  shade today or the shadow of a new crown, `after = 1 - (1 - today)(1 - new)`, so buildings never
+  need casting again.
 
 ## How our tool uses them: shade for any setting, with no call to Technion
 
@@ -246,7 +299,11 @@ These are the real open points; each becomes a question below.
   `s3://<data bucket>/inbox/technion/<build>/` or sent files work as well.
 - **Versions.** The tool shows Technion's build date with every shade result and keeps old results
   under their old build.
-- **Hourly rasters**, if Technion shares them, follow [shade-drop-contract.md](shade-drop-contract.md).
+- **One folder per data build**, versioned: a `manifest.json` (build date, checksums, design day,
+  hours and time convention, coordinate system, grid, units, model version, validation figures), the
+  tables in the form the calculator already exports, and the hourly maps (T7).
+- **Hourly maps** follow the baseline part of [shade-drop-contract.md](shade-drop-contract.md). The
+  per-tree stamps in that contract are no longer asked for: new-crown shadows are our geometry.
 
 ## Questions for Technion
 
@@ -264,10 +321,16 @@ These are the real open points; each becomes a question below.
 5. **One-sided and grouped planting.** The curves depend on a street's total canopy only. Do they
    hold when only one sidewalk is planted, or when trees are grouped near a bus stop or a school?
    Would you run full simulations on a handful of our layouts (U2) to check?
-6. **Hourly shade.** Can you share the SOLWEIG shade rasters for today's condition (by hour, or the
-   daily total), for the map?
+6. **Hourly shade.** Was the hourly shade output of the existing SOLWEIG runs kept, and can you
+   share it for today's condition (T7)? Is a cell recorded as shaded or not, or as a share (crown
+   transmissivity)? Are the ten hours instants or hour averages? Flat ground or terrain?
 7. **Street capacity.** Should Parks' planting locations or your planting lines cap how many trees a
    street takes?
+8. **Tree size.** Do the curves depend on tree size (one set per district, or one per size class)?
+9. **Range of the prediction model.** Where does it apply and where does it not, for example how
+   far beyond today's canopy, or for very narrow streets?
+10. **Number of full runs.** About 6 layouts per district would let us check the prediction across
+    strategies and planting levels. What number is practical?
 
 The Brief's open item on Technion shade inputs (SI scaling across districts, SAI class labels for
 NYC, design day, aggregation to NTAs) still applies.

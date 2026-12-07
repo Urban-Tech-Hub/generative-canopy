@@ -11,6 +11,10 @@ not per raster cell. The main exchange is now the street tables and shade curves
 [technion-integration.md](technion-integration.md). This contract applies only if the lab also
 shares hourly shade rasters for the map.
 
+**Update, Dec 7, 2026.** We now ask for the baseline only: today's shade for the ten hours 8 AM to
+5 PM (item T7 in technion-integration.md). Stamps are no longer asked for, and the hours below
+(9 to 19) change with the next version of this contract.
+
 ## What we send you: the kit
 
 For each district, `uv run canopy technion-kit` writes `outbox/technion/<district>/`:

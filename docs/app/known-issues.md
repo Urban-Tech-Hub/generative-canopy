@@ -53,14 +53,16 @@ not cover. "Run" means the reviewer reproduced it; "read" means it was confirmed
 
 ## Behind the decisions
 
-The scaffold predates three decisions and has not caught up (the code checklist is in
+The scaffold predates these decisions and has not caught up (the code checklist is in
 [heat-model.md](heat-model.md)):
 
 - There are seven priority sliders running 0 to 100 in steps of 5, and a free canopy target. The
   decision is five sliders with three positions each and three planting levels, which is what
   makes all 8,748 settings prebuildable.
-- Shade is the geometric stand-in on a 9 AM to 7 PM day; Technion's sidewalk index covers 8 AM to
-  5 PM, and there is no engine yet that reads their street tables
+- Shade is the geometric stand-in on a 9 AM to 7 PM day, with hourly shade stored per setting and
+  drawn on sidewalks only. The decisions of Dec 7 are an 8 AM to 5 PM day, Technion's SI and SAI on
+  streets, today's shade from Technion's hourly maps, and new-crown shadows drawn in the browser.
+  There is no engine yet that reads Technion's street tables
   ([technion-integration.md](technion-integration.md)).
 - Heat labels ("Simulated", "Estimated from simulated runs") are not in the interface yet.
 
