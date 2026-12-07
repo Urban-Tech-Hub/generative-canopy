@@ -6,8 +6,10 @@ files. The tool ingests them, and from then on its "today" shade and its per-tre
 the lab instead of the tool's geometric stand-in. Anything here can change before the first real
 drop; the version string changes with it.
 
-This covers the raster deliveries only. The wider split of work (segments, indicators, full
-runs, the SI fast path) is proposed in [technion-integration.md](technion-integration.md).
+**Optional route.** This was drafted before we saw Technion's calculator, which works per street,
+not per raster cell. The main exchange is now the street tables and shade curves described in
+[technion-integration.md](technion-integration.md). This contract applies only if the lab also
+shares hourly shade rasters for the map.
 
 ## What we send you: the kit
 

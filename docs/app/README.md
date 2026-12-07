@@ -76,7 +76,7 @@ and another for precompute runs:
 | Step | Engine | What it is | Where |
 |---|---|---|---|
 | shade | `geometric` | Stand-in: building and crown shadows cast from the sun position on the 2 m grid | `shade/geometry.py` |
-| shade | `technion-drop` | The lab's baseline shade, plus their per-site shadow footprints when they send them | `shade/technion.py`, [contract](shade-drop-contract.md) |
+| shade | `technion-drop` | Hourly shade rasters from the lab, if they share them. Built before we saw Technion's calculator; the main route is now their street tables ([technion-integration.md](technion-integration.md)), which still needs an engine | `shade/technion.py`, [contract](shade-drop-contract.md) |
 | heat | `standin` | Stand-in for Infrared.City: surface mix and sun exposure on a 10 m grid | `heat/__init__.py` |
 | heat | `surrogate` | Small ridge model trained on precomputed heat runs; used for interactive scenarios | `heat/surrogate.py` |
 | heat | `infrared` | Infrared.city standard UTCI (`thermal-comfort-index`) through their Python SDK, precompute only. Wired for quota and key handling; the request mapping is still to write ([SDK docs](https://infrared.city/docs/sdk/)) | `heat/__init__.py` |
@@ -107,9 +107,9 @@ The URL hash carries the full state, so any view can be shared as a link.
 | Data | Real geometry, synthetic results, permanent banner | The UI and pipeline can be judged now; numbers can't |
 | Infrastructure as code | AWS SAM (`infra/app/template.yaml`) | Lambda and Step Functions are first class; one template |
 | Compute | Precompute presets; interactive runs use cheap engines; heat surrogate trained on precomputed runs | Keeps Infrared.City calls inside a budget you set |
-| Technion shade | The lab runs their model and drops files; the pipeline ingests them | Their model stays theirs; the contract is a file format |
+| Technion shade | Proposed: the tool reads Technion's per-street tables and shade curves and applies them to each setting ([technion-integration.md](technion-integration.md)) | Their model stays theirs; nothing is called live |
 | Frontend | React + TypeScript + Vite + MapLibre + deck.gl | 3D buildings and trees, binary layers, no tile server |
-| Priorities | Users weight priority *types*, not individual points, with sliders of 3 positions (5 at most) | Keeps the question at the strategy level, and keeps every setting computable ahead of time |
+| Priorities | Users weight priority *types*, not individual points, with sliders of 3 positions | Keeps the question at the strategy level, and keeps every setting computable ahead of time |
 | Target | Canopy % of district land; a district target from the Urban Forest Plan overrides the default | Default 30 % (the citywide goal) until a district figure is found |
 | Time | Hourly scrubber (9 AM–7 PM, July 21) plus a 1–6 PM summary | Matches when sidewalks are hottest and busiest |
 | Datasets | Registry in `config/datasets.json`, rendered to [datasets.md](datasets.md) and shown in the app | One list to compare against the plan |
@@ -256,7 +256,7 @@ inputs: new places, a Technion drop, a new engine, a selection change. Old resul
 stop being asked for, because they are immutable and never overwritten. Bump `dataVersion` only
 when the file layout changes.
 
-**A Technion shade drop:**
+**A Technion raster drop** (optional route; see [technion-integration.md](technion-integration.md) for the main one):
 
 1. Run `uv run canopy technion-kit` and send the lab `build/app-data/outbox/technion/<cd>/`
    (`grid.json` and `candidates.csv`) with [shade-drop-contract.md](shade-drop-contract.md).
@@ -307,7 +307,7 @@ The full list is in [datasets.md](datasets.md); in short:
 | Bus stops, subway entrances, older adult centers | Synthetic | `scripts/fetch_priority_places.py` |
 | Schools, public housing, playgrounds, shopping streets | Approximate, from MapPLUTO and Parks | Same script (schools, NYCHA) |
 | Candidate planting sites | Synthetic: spaced along curbs (LION, sidewalks) avoiding today's trees, and inside eligible lots (MapPLUTO) | Forestry Planting Spaces (the fetch script gets them; not yet wired in) and agreed lot rules |
-| Shade | Geometric stand-in | Technion lab drops |
+| Shade | Geometric stand-in | Technion's street tables and shade curves; hourly rasters if shared |
 | Heat | Stand-in plus surrogate | Infrared.City precompute plus surrogate |
 | Canopy target | 30 % default | Urban Forest Plan district figure, if any |
 
@@ -315,9 +315,11 @@ The full list is in [datasets.md](datasets.md); in short:
 
 1. **District canopy targets.** Does the Urban Forest Plan give one for Bx2, Bk5 or Qn4? (item 2
    in [WAITING-ON-YOU.md](WAITING-ON-YOU.md))
-2. **Technion deliverable.** Proposed in [technion-integration.md](technion-integration.md):
-   segments and indicators, full runs per configuration, and the SI fast path, as file deliveries.
-   Its six questions for the lab are open.
+2. **Technion.** Proposed in [technion-integration.md](technion-integration.md): the tool reads the
+   street tables and shade curves behind Technion's calculator and applies them to every setting.
+   Its seven questions for the lab are open, starting with permission to use the tables. The
+   pipeline has no engine for the street tables yet, and the scaffold's hours (9 AM to 7 PM) differ
+   from Technion's SAI window (8 AM to 5 PM).
 3. **Infrared.city.** Written confirmation on publishing UTCI maps publicly, run caps and the
    license start date (tokens arrive monthly, so the start date sets how many are usable by May).
    The budget guard in `heat/` still counts calls; it should count tokens (10 per tile for standard UTCI).

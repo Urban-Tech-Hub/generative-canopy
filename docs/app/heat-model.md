@@ -11,7 +11,7 @@ tool. The Product Brief (D4) carries the same changes as suggestions.
 | Heat engine: Infrared.city **standard UTCI** | Product Brief |
 | Pro license: 30,000 tokens a month, unused tokens kept to the end of the paid year; USD 5,000 quote | Product Brief |
 | No user action ever starts an Infrared.city run. Every run is a batch submitted by the team | Dec 5 session |
-| Priority settings are sliders with few positions: 3, at most 5 | Dec 5 session |
+| Priority settings are sliders with exactly 3 positions | Dec 5 session |
 | Heat for slider settings between simulated configurations comes from a small model trained on our stored Infrared.city results, used for this tool only | Infrared.city agreed in writing, Dec 4 (Brief, Questions for Infrared.city) |
 | Every result, simulated or estimated, is computed ahead of time; the public tool only displays stored results | Product Brief, unchanged |
 
@@ -121,12 +121,12 @@ The held-out runs are also exact results for their own settings, so none of the 
 With the Brief's five priority components at 3 positions, boards can reach 3⁵ = 243 priority
 settings per strategy and planting level: 4 × 3 × 243 = 2,916 per district, 8,748 in all. Placement,
 shade and the heat estimate for all of them can be computed ahead in hours and stored for a few
-tens of GB. With 5 positions it would be 3,125 per strategy and level, about 112,500 in all: still
-estimable, but no longer worth storing in full.
+tens of GB. Five positions were considered and dropped: 3,125 per strategy and level, about 112,500 in all, is
+still estimable but no longer worth storing in full.
 
 ## Changes needed in this repository
 
-- [ ] Priority sliders: 3 positions each (5 at most), not 0–100 in steps of 5.
+- [ ] Priority sliders: 3 positions each, not 0–100 in steps of 5.
 - [ ] Priority types: the app has 7 place types (bus stops, subway entrances, schools, older adult
   centers, public housing, playgrounds, shopping streets); the Brief has 5 components (residents at
   home, hard-to-cool housing, public housing, sensitive uses, time exposed). Reconcile.
@@ -138,6 +138,8 @@ estimable, but no longer worth storing in full.
   the held-out test above as a precompute step that writes its results to the methods page.
 - [ ] Prebuild every reachable setting and serve them as static files.
 - [ ] UI: heat-stress bands, rounding, "about the same," and the Simulated / Estimated labels.
+- [ ] Shade from Technion's street tables and curves ([technion-integration.md](technion-integration.md)):
+  a new shade engine keyed by their street `oid`, and SAI reported on their 8 AM to 5 PM window.
 
 ## History
 
