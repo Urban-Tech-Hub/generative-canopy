@@ -30,8 +30,13 @@ Hub keeps where trees go, the pipeline, heat, and the public interface.
 | Planting lines along curbs | 8,684 pieces, 645.5 km | by `swid` |
 | Existing trees | 88,480, from the 2021 LiDAR crowns in our data package | none |
 
-Everything is keyed by `oid`. If Technion keeps `oid` stable between builds, every table below joins
-without geometry matching.
+Everything is keyed by `oid`, so every table below joins without geometry matching. But `oid` is a
+plain running number, so it will probably change when Technion rebuilds the data, and `fid` (their
+source layer id) is not unique: 4,325 values for 6,142 segments, because source features were split.
+We need a key that stays the same between builds (question 2).
+
+Of the 6,142 streets, 3,519 have sidewalks mapped on both sides, 1,856 on one side and 767 on
+neither.
 
 ## What comes back from Technion
 
@@ -56,6 +61,10 @@ These are the calculator's own files; field names are theirs. Coordinates are lo
 
 `swid`, `oid` (its street), `side` (1 or 2), `SAI` today, `area_m2`.
 
+SAI comes in steps of 0.1 (hours out of 10). A side can have several pieces. The calculator reports
+a side's SAI as the area-weighted mean of its pieces, and tests a target on the weakest piece,
+leaving out pieces smaller than 10% of the side's sidewalk area (corner slivers).
+
 ### T3. Shade curves: `curves.json`, one curve per sidewalk side
 
 For each `oid` and side: 101 numbers giving SAI (× 1000) when the street's canopy cover is 0.00,
@@ -64,17 +73,28 @@ Technion's gradient-boosting model, already evaluated for every street.
 
 Example, street 2, side 2: canopy 0.10 → SAI 0.21; 0.20 → 0.67; 0.30 → 0.76; 0.50 → 0.87.
 
+A curve depends on the street's total canopy and nothing else. It is not read at the street's
+canopy directly: it is anchored to each sidewalk piece's shade today (see the arithmetic below).
+The model itself is not published, only these curves.
+
 ### T4. Street shade law: two numbers in `meta.json`
 
 Trees add `min(a × (1 − e^(−b × canopy)), 1) × (1 − SI_nt)` to a street's SI, with `a` = 1.484 and
 `b` = 0.841. Shade grows with canopy, levels off, and scales by the sunlight buildings do not
-already block.
+already block. It is anchored to today's SI in the same way as the curves.
 
 ### T5. Where street trees can go: `planting.json`
 
-Lines along the curb edge of each sidewalk, set 1 m in from the curb, keyed by `swid`. The calculator
-spaces trees along these lines, clear of corners and of existing trees, to check that a street's
-trees fit. `trees.json` holds the existing trees (position and crown radius).
+Lines along the curb edge of each sidewalk, set 1 m in from the curb, keyed by `swid`, with the
+sidewalk's width and the distance from each line end to the nearest junction (8,684 pieces, 11,029
+lines).
+
+Planting sites are not stored and have no ids. The calculator works them out to check that a
+street's trees fit: one crown diameter apart, on sidewalks at least 2.4 m wide, 3 m clear of corners,
+and no closer than one crown diameter (centre to centre) to an existing tree or another new tree.
+
+`trees.json` holds the existing trees (position and crown radius). It derives from the TNC / UVM
+2021 crowns in our data package, which carry a non-commercial, share-alike license.
 
 ### T6. Their CSV export, one row per street
 
@@ -86,7 +106,8 @@ lacks_room, target_SAI, target_SI, crown_diameter_m, max_TCCR, min_sidewalk_m, c
 
 `status` is one of: meets the targets, planted to the targets, targets out of reach under the TCCR
 cap, no mapped sidewalk. The calculator's defaults are target SAI 0.7, crown diameter 8 m, canopy
-cap 0.8 and minimum sidewalk width 2.4 m.
+cap 0.8, minimum sidewalk width 2.4 m and corner clearance 3 m. A target SI of 0.3 is offered but
+off by default.
 
 ## How our tool uses them: shade for any setting, with no call to Technion
 
@@ -96,14 +117,41 @@ For each of the 8,748 settings (2,916 per district):
    whose polygon its crown covers.
 2. Canopy after planting, per street: `TCC + (crown area of the new trees) / area_m2`. Crown area is
    π × (diameter / 2)², as in the calculator.
-3. Sidewalk SAI after planting: read from the street's curve (T3) at the new canopy, anchored to
-   today's measured SAI the way the calculator does it. Street SI after planting: the law (T4).
+3. Sidewalk SAI after planting, for each sidewalk piece: from the street's curve (T3), anchored to
+   the piece's shade today. Street SI after planting: from the law (T4), anchored to today's SI.
 4. District results: area-weighted averages, and the share of sidewalks at or above the target.
 
 It also works backwards, which is what the placement engine needs on streets: from a target SAI, the
 curve gives the least canopy a street needs, and crown area turns that into a number of trees.
 
 This is arithmetic on stored tables, so all 8,748 settings take minutes on our side.
+
+### The arithmetic, as the calculator does it
+
+Read from the calculator's public code on Dec 7 (question 3 asks Technion to confirm it). Let `d` be
+the canopy added to a street: `max(0, canopy after − canopy today)`. A curve is read by straight-line
+interpolation between its 101 values. Results are kept between 0 and 1.
+
+**Sidewalk shade (SAI)**, for a sidewalk piece with shade today `s`, where `s0` is the curve's value
+at zero canopy:
+
+- If `s` is below `s0`: after = `s + curve(d) − s0`.
+- Otherwise find the "equivalent canopy" `c_eq`, the smallest canopy at which the curve reaches `s`.
+  After = the larger of `s` and `curve(c_eq + d)`. If the curve never reaches `s`, shade stays `s`.
+
+**Street shade (SI)**, with `law(c) = min(a × (1 − e^(−b × c)), 1) × (1 − SI_nt)` and
+`t = (SI − SI_nt) / (1 − SI_nt)`, the share of open sunlight that trees block today:
+
+- If `t` is 0 or less: after = `SI + law(d)`.
+- If `t` is at or above `min(a, 1)`: SI stays as it is.
+- Otherwise `c_eq = −ln(1 − t / a) / b`, and after = the larger of `SI` and `SI_nt + law(c_eq + d)`.
+
+**From a target to trees.** The calculator raises a street's canopy in steps of 0.01 up to the cap
+and stops at the first step that meets the ticked targets; if none does, it takes the step that comes
+closest. Trees = `ceil((canopy target − canopy today) × area_m2 / crown area)`. Crowns are counted
+whole, without overlap, and wholly inside the street polygon.
+
+A port of this can be checked against their CSV export row by row.
 
 ## What goes to Technion
 
@@ -140,13 +188,18 @@ These are the real open points; each becomes a question below.
    on held-out simulated streets and 0.19 against the real maps (correlation 0.73), and says per-street
    results are screening estimates. It was trained on layouts that plant both sidewalks or none; our
    strategies will often plant one side. A few full simulations of our layouts (U2) would test this.
-4. **The time window.** SAI covers 8 AM to 5 PM daylight time. Our scaffold's sun slider runs 9 AM to
+4. **Where on a street the trees go.** A curve sees only a street's total canopy. Two layouts that
+   add the same canopy to a street get the same shade, whichever side or stretch the trees are on
+   and whatever their size. Our priority settings change where trees go; the curves register that
+   between streets, not within one. Shade "near a bus stop" at finer than street scale would have to
+   come from full simulations or from our own geometry.
+5. **The time window.** SAI covers 8 AM to 5 PM daylight time. Our scaffold's sun slider runs 9 AM to
    7 PM. We will align to Technion's window for anything reported as SAI.
-5. **Street capacity.** Parks' planting locations and Technion's planting lines are two views of
+6. **Street capacity.** Parks' planting locations and Technion's planting lines are two views of
    where street trees fit. We need to agree which one caps a street.
-6. **Rights.** The calculator is marked "© 2026 The developers and the Technion Research and
-   Development Foundation Ltd. All rights reserved." We need written permission to use the tables in
-   our pipeline and show results in a free public tool, with credit.
+7. **Rights.** The calculator is marked "© 2026 The developers and the Technion Research and
+   Development Foundation Ltd. All rights reserved." We need written permission to use the tables
+   and the arithmetic in our pipeline and show results in a free public tool, with credit.
 
 ## Who does what
 
@@ -158,7 +211,7 @@ These are the real open points; each becomes a question below.
 | After-planting shade | The curves and the law; full simulations of a few layouts as a check | Applies the curves to every setting; stores the results |
 | Heat | (none) | Infrared.city UTCI on the same layouts |
 | Public tool | Credited as the shade authority, with model build date | Pipeline, interface, hosting, release schedule |
-| Planner tool | Their calculator, for planners and power users | Links to it from the methods page |
+| Planner tool | Their calculator, for planners and power users | Links to it from the methods page; does not embed it |
 
 ## How files move
 
@@ -172,15 +225,20 @@ These are the real open points; each becomes a question below.
 
 ## Questions for Technion
 
-1. **Use of the tables.** May the tool use the street, sidewalk and curve tables in its pipeline and
-   show the results publicly, with credit to BDAR? What wording should the credit use?
-2. **Stable ids.** Will `oid` and `swid` stay the same between data builds?
-3. **The arithmetic.** Can you share the reference code for the "equivalent canopy" anchoring, so our
-   pipeline gives exactly the calculator's numbers? We would test it against your CSV export.
+1. **Use of the tables.** May the tool use the street, sidewalk and curve tables, and the
+   calculator's arithmetic, in its pipeline and show the results publicly, with credit to BDAR? What
+   wording should the credit use?
+2. **Stable ids.** `oid` is a running number and `fid` is not unique. Can each segment and sidewalk
+   piece carry a key that stays the same between data builds (for example the LION segment id, or
+   your source id plus a part number)?
+3. **The arithmetic.** We read the "equivalent canopy" anchoring from the calculator's public code
+   and wrote it out above. Is that the right reading? We would test our port against your CSV
+   export.
 4. **Off-street trees.** How should a tree in a park, campus or yard be credited: by crown overlap
    with the street polygon only, or is there a better rule? Do you have SI for open spaces?
-5. **One-sided planting.** Does the model hold when only one sidewalk is planted? Would you run full
-   simulations on a handful of our layouts (U2) to check?
+5. **One-sided and grouped planting.** The curves depend on a street's total canopy only. Do they
+   hold when only one sidewalk is planted, or when trees are grouped near a bus stop or a school?
+   Would you run full simulations on a handful of our layouts (U2) to check?
 6. **Hourly shade.** Can you share the SOLWEIG shade rasters for today's condition (by hour, or the
    daily total), for the map?
 7. **Street capacity.** Should Parks' planting locations or your planting lines cap how many trees a
