@@ -20,6 +20,31 @@ So the exchange is small:
 Technion keeps the shade science (simulations, indices, the model behind the curves). The Urban Tech
 Hub keeps where trees go, the pipeline, heat, and the public interface.
 
+## Where this fits: two shade layers, three options
+
+Shade in the tool has two layers. The tool draws **its own shadows for every tree it places**, on
+streets and off them (parks, yards, campuses, lots). On **streets and sidewalks** the measures of
+record are Technion's Shade Index (SI) and Shade Availability Index (SAI). Technion's indices connect
+to the tool as an engine, the same way Infrared.city supplies heat, so the tool still shows shade for
+off-street planting whichever way the indices are connected.
+
+Three ways to connect them are under discussion with the BDAR lab (Dec 7, 2026):
+
+| | A. Calculator as the public tool | B. Scenario runs | C. Shared tables |
+|---|---|---|---|
+| How it works | The public uses Technion's calculator; strategies are added as preset selections of streets | UTH sends one tree layout per scenario; Technion runs its full shade model on each, buildings unchanged | UTH's build applies the calculator's tables, curves and arithmetic to every setting |
+| UTH sends | Strategy definitions, as lists of streets | Tree rows per scenario (file U2 below) | Nothing per setting; check files U1 and U2 for a few |
+| Technion sends | The extended calculator | SI and SAI per street and sidewalk, per scenario | Tables T1 to T6 below, once per data build |
+| Settings with SI and SAI | Any streets a user selects | The scenarios sent: a few, against 2,916 settings per district | All 2,916 per district |
+| A new assumption (crown size) | On screen | A new run | In UTH's build |
+| Trees off the street | Outside the street model | Counted | Outside the curves; the tool's own shadows only |
+| To settle | Where heat, off-street planting and engagement findings appear | Number of scenarios, formats, dates | Technion's agreement to the use; checks against full runs |
+
+**The rest of this document specifies option C**, with the check files that are also option B's
+inputs. One combination to discuss: C for every setting, B on a few layouts as the check on C and
+for trees off the street, and the calculator linked from the tool as the view for planners. The same
+options are in the Product Brief (Shade layer) and on slide 5 of the pipeline deck.
+
 ## The shared unit: Technion's street segment
 
 | | Count | Id |
