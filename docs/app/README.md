@@ -82,6 +82,19 @@ and another for precompute runs:
 | heat | `surrogate` | Small ridge model trained on precomputed heat runs; used for interactive scenarios | `heat/surrogate.py` |
 | heat | `infrared` | Infrared.city standard UTCI (`thermal-comfort-index`) through their Python SDK, precompute only. Wired for quota and key handling; the request mapping is still to write ([SDK docs](https://infrared.city/docs/sdk/)) | `heat/__init__.py` |
 
+**A shade engine is ours to add.** Technion's indices (SI and SAI) cover streets and sidewalks
+only, so the tool needs its own engine to project shade in the 3D model across each whole district,
+including parks, yards, campuses and lots. The `geometric` stand-in is the starting point: it already
+casts building and crown shadows over the whole 2 m grid for each hour. What it lacks:
+
+- It keeps hourly shade for sidewalk cells only (`ShadeResult.sw_after`). Elsewhere it keeps just the
+  mean change over the heat window. The engine has to store hourly shade for all ground.
+- The app draws shade on sidewalks only. It needs a shade layer over the whole 3D scene.
+- Its crown model is two fixed numbers (`crownShadeFactor`, `crownBaseFraction`), not yet checked
+  against Technion's SI and SAI on streets.
+
+Method, time steps, resolution and output format are open (Product Brief, open engineering questions).
+
 **Paid calls are fenced.** Only operator-started precompute runs set `allowPaid`, and public POSTs
 never do. Each Infrared call first takes one unit from a monthly ledger (DynamoDB in AWS, a local
 file otherwise). `infrared.monthlyCallBudget` is 0 by default, which blocks every call. The key is
