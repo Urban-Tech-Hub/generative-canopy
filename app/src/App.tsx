@@ -7,7 +7,7 @@ import { AboutData, Banner, Legend, ModeBar } from "./panels/Chrome";
 import { ControlPanel } from "./panels/ControlPanel";
 import { HeadlinePanel, TitlePanel } from "./panels/ResultsPanel";
 import { SunPanel } from "./panels/SunPanel";
-import { useStore } from "./state/store";
+import { settingKey, useStore } from "./state/store";
 
 export function App() {
   const cfg = useStore((s) => s.cfg)!;
@@ -28,17 +28,17 @@ export function App() {
   }, [cfg, scenario.district]);
 
   // The setting's stored results: one static read, nothing is computed
-  const key = JSON.stringify(scenario);
+  const key = settingKey(scenario);
   useEffect(() => {
     const ac = new AbortController();
     const { setRun, setResult } = useStore.getState();
-    setRun({ kind: "loading" });
+    setRun({ kind: "loading", key });
     (async () => {
       const summary = await fetchScenario(cfg, scenario, ac.signal);
       const arrays = await loadResultArrays(summary.hash, summary.shade.hours.length);
       if (ac.signal.aborted) return;
-      setResult(summary, arrays);
-      setRun({ kind: "ready" });
+      setResult(key, summary, arrays);
+      setRun({ kind: "ready", key });
     })().catch((e: unknown) => {
       if (ac.signal.aborted) return;
       console.error(e);
@@ -46,7 +46,7 @@ export function App() {
         e instanceof NotBuilt || e instanceof RunFailed || e instanceof ScenarioError
           ? e.message
           : "Could not load results. Check the connection and try again.";
-      setRun({ kind: "error", message });
+      setRun({ kind: "error", key, message });
     });
     return () => ac.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { COOLER_LUT, HEAT_LUT, SHADE_LUT } from "../lib/colors";
 import { bbox, offsetToLngLat } from "../lib/geom";
 import { coolerValues, paint, paintGain, paintPriority, sidewalkShade } from "../lib/raster";
-import { useStore } from "../state/store";
+import { usePlaceholderResults, useStore } from "../state/store";
 import { activeComponentMask, buildLayers, newTrees, prepare, tooltip } from "./layers";
 
 const STYLE: maplibregl.StyleSpecification = {
@@ -33,15 +33,17 @@ export function MapView() {
 
   const cfg = useStore((s) => s.cfg)!;
   const d = useStore((s) => s.district);
-  const arrays = useStore((s) => s.arrays);
-  const summary = useStore((s) => s.summary);
+  // the setting's results; while the next setting loads, the previous one's (same district) so
+  // the planted trees do not flash away. Never after a failed read.
+  const shown = usePlaceholderResults();
   const mode = useStore((s) => s.mode);
   const view = useStore((s) => s.view);
   const hour = useStore((s) => s.hour);
   const positions = useStore((s) => s.scenario?.priorities);
 
   // results belong to the district on screen only once both have loaded
-  const result = arrays && summary && d && summary.district.id === d.meta.id ? arrays : null;
+  const result = shown && d && shown.summary.district.id === d.meta.id ? shown.arrays : null;
+  const heatRange = shown?.summary.heat.rangeC;
   const showAfter = view !== "today" && result !== null;
   const showChange = view === "change" && result !== null;
 
@@ -139,12 +141,16 @@ export function MapView() {
     if (!d || !p || mode !== "heat") return null;
     const g = d.meta.grid10;
     if (showChange) {
-      const [lo, hi] = cfg.heatDisplay.standinRangeC;
-      const fullScale = (cfg.heatDisplay.changeScaleC / (hi - lo)) * 255;
-      paint(p.heatRgba, p.heatOffsets, coolerValues(d.heatBase, result!.heatAfter, fullScale), COOLER_LUT);
+      // heat bytes run 0..255 over the summary's range (the config's stand-in range as a fallback)
+      const [lo, hi] = heatRange ?? cfg.heatDisplay.standinRangeC;
+      const bytesPerC = 255 / (hi - lo);
+      const fullScale = cfg.heatDisplay.changeScaleC * bytesPerC;
+      // smaller changes read "about the same" in the headline, so the map leaves them out too
+      const minCooler = cfg.heatDisplay.aboutTheSameC * bytesPerC;
+      paint(p.heatRgba, p.heatOffsets, coolerValues(d.heatBase, result!.heatAfter, fullScale, minCooler), COOLER_LUT);
     } else paint(p.heatRgba, p.heatOffsets, showAfter ? result!.heatAfter : d.heatBase, HEAT_LUT);
     return new ImageData(p.heatRgba, g.nx, g.ny);
-  }, [cfg, d, p, mode, showAfter, showChange, result]);
+  }, [cfg, d, p, mode, showAfter, showChange, result, heatRange]);
 
   const fresh = useMemo(() => (result && showAfter ? newTrees(cfg, result) : null), [cfg, result, showAfter]);
 

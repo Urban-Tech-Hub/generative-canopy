@@ -29,3 +29,8 @@ export function engineLabel(kind: "shade" | "heat", name: string): string {
   };
   return labels[name] ?? `${kind} engine “${name}”`;
 }
+
+/** Config text points readers to About the data; shown inside About the data, that pointer is dropped. */
+export function inAbout(text: string): string {
+  return text.replace(/\s*\(see About the data\)/gi, "");
+}

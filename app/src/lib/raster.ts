@@ -98,11 +98,20 @@ export function paintGain(
   return rgba;
 }
 
-/** How much cooler each heat cell gets, 0..255 over `fullScale` byte units (0 where it is not cooler). */
-export function coolerValues(today: Uint8Array, planted: Uint8Array, fullScale: number, out = new Uint8Array(today.length)): Uint8Array {
+/**
+ * How much cooler each heat cell gets, 0..255 over `fullScale` byte units. 0 (drawn as no change)
+ * where it is not cooler, or cooler by less than `minCooler` byte units.
+ */
+export function coolerValues(
+  today: Uint8Array,
+  planted: Uint8Array,
+  fullScale: number,
+  minCooler = 0,
+  out = new Uint8Array(today.length),
+): Uint8Array {
   for (let i = 0; i < today.length; i++) {
     const d = today[i] - planted[i];
-    out[i] = d <= 0 ? 0 : Math.min(255, Math.round((d / fullScale) * 255));
+    out[i] = d <= 0 || d < minCooler ? 0 : Math.max(1, Math.min(255, Math.round((d / fullScale) * 255)));
   }
   return out;
 }

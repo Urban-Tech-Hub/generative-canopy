@@ -2,10 +2,61 @@
 // nothing to queue or confirm.
 
 import { create } from "zustand";
+import { useShallow } from "zustand/react/shallow";
 import type { AppConfig, DistrictData, ResultArrays, ScenarioInput, Summary, View } from "../lib/types";
 import { decode, encode, type Mode, type UrlState } from "./url";
 
-export type RunState = { kind: "loading" } | { kind: "ready" } | { kind: "error"; message: string };
+/** The state of reading one setting's results; `key` names the setting it is about. */
+export type RunState = { kind: "loading"; key: string | null } | { kind: "ready"; key: string } | { kind: "error"; key: string; message: string };
+
+/** A setting as one string: district, strategy, level and slider positions, in a fixed order. */
+export function settingKey(sc: ScenarioInput): string {
+  const p = Object.keys(sc.priorities)
+    .sort()
+    .map((k) => `${k}:${sc.priorities[k] ?? 0}`)
+    .join(",");
+  return `${sc.district}|${sc.strategy}|${sc.level}|${p}`;
+}
+
+export interface Results {
+  summary: Summary;
+  arrays: ResultArrays;
+}
+
+type ResultFields = Pick<Store, "scenario" | "summary" | "arrays" | "resultKey" | "run">;
+
+/**
+ * The results for the setting on screen, or null while they load or after they failed. This is
+ * the only way panels and the map should read `summary` and `arrays`: the store keeps the last
+ * setting's results until the next ones arrive, and those must never pass for the new setting's.
+ */
+export function currentResults(s: ResultFields): Results | null {
+  if (!s.scenario || !s.summary || !s.arrays || s.resultKey === null) return null;
+  return s.resultKey === settingKey(s.scenario) ? { summary: s.summary, arrays: s.arrays } : null;
+}
+
+/**
+ * The previous setting's results while the current one is still loading, in the same district,
+ * so the map can keep its planted trees instead of flashing empty. Null once the read failed.
+ */
+export function placeholderResults(s: ResultFields): Results | null {
+  const cur = currentResults(s);
+  if (cur) return cur;
+  if (!s.scenario || !s.summary || !s.arrays) return null;
+  if (resultStatus(s).kind !== "loading") return null;
+  return s.summary.district.id === s.scenario.district ? { summary: s.summary, arrays: s.arrays } : null;
+}
+
+export type ResultStatus = { kind: "loading" } | { kind: "ready"; results: Results } | { kind: "error"; message: string };
+
+/** Ready, loading or failed, for the setting on screen (never for an earlier one). */
+export function resultStatus(s: ResultFields): ResultStatus {
+  const results = currentResults(s);
+  if (results) return { kind: "ready", results };
+  const key = s.scenario ? settingKey(s.scenario) : null;
+  if (s.run.kind === "error" && s.run.key === key) return { kind: "error", message: s.run.message };
+  return { kind: "loading" };
+}
 
 interface Store {
   cfg: AppConfig | null;
@@ -18,8 +69,9 @@ interface Store {
 
   district: DistrictData | null;
   districtError: string | null;
-  summary: Summary | null;
+  summary: Summary | null; // read through currentResults(), never directly
   arrays: ResultArrays | null;
+  resultKey: string | null; // settingKey() of the setting summary and arrays belong to
   run: RunState;
 
   init(cfg: AppConfig, hash: string): void;
@@ -33,7 +85,7 @@ interface Store {
   setCamera(c: string | null): void;
   setAboutOpen(o: boolean): void;
   setDistrictData(d: DistrictData | null, err?: string): void;
-  setResult(summary: Summary | null, arrays: ResultArrays | null): void;
+  setResult(key: string, summary: Summary, arrays: ResultArrays): void;
   setRun(r: RunState): void;
 }
 
@@ -49,7 +101,8 @@ export const useStore = create<Store>((set, get) => ({
   districtError: null,
   summary: null,
   arrays: null,
-  run: { kind: "loading" },
+  resultKey: null,
+  run: { kind: "loading", key: null },
 
   init(cfg, hash) {
     set({ cfg, ...fromUrl(decode(hash, cfg)) });
@@ -58,7 +111,7 @@ export const useStore = create<Store>((set, get) => ({
     const { scenario } = get();
     if (!scenario || id === scenario.district) return;
     // strategy, level and priorities carry over to the new district
-    set({ scenario: { ...scenario, district: id }, district: null, summary: null, arrays: null, camera: null });
+    set({ scenario: { ...scenario, district: id }, district: null, summary: null, arrays: null, resultKey: null, camera: null });
   },
   setStrategy(id) {
     const { scenario } = get();
@@ -78,9 +131,27 @@ export const useStore = create<Store>((set, get) => ({
   setCamera: (camera) => set({ camera }),
   setAboutOpen: (aboutOpen) => set({ aboutOpen }),
   setDistrictData: (district, err) => set({ district, districtError: err ?? null }),
-  setResult: (summary, arrays) => set({ summary, arrays }),
+  setResult: (resultKey, summary, arrays) => set({ resultKey, summary, arrays }),
   setRun: (run) => set({ run }),
 }));
+
+const resultFields = (s: Store): ResultFields => ({
+  scenario: s.scenario,
+  summary: s.summary,
+  arrays: s.arrays,
+  resultKey: s.resultKey,
+  run: s.run,
+});
+
+/** resultStatus() for the setting on screen, as a hook. */
+export function useResultStatus(): ResultStatus {
+  return resultStatus(useStore(useShallow(resultFields)));
+}
+
+/** placeholderResults() as a hook, for the map. */
+export function usePlaceholderResults(): Results | null {
+  return placeholderResults(useStore(useShallow(resultFields)));
+}
 
 function fromUrl(s: UrlState) {
   return { scenario: s.scenario, hour: s.hour, mode: s.mode, view: s.view, camera: s.camera };
@@ -102,7 +173,7 @@ export function listenToUrl(): () => void {
     if (!cfg) return;
     const s = decode(window.location.hash, cfg);
     const cur = useStore.getState();
-    if (cur.scenario?.district !== s.scenario.district) useStore.setState({ district: null, summary: null, arrays: null });
+    if (cur.scenario?.district !== s.scenario.district) useStore.setState({ district: null, summary: null, arrays: null, resultKey: null });
     window.dispatchEvent(new CustomEvent("canopy:camera", { detail: s.camera }));
     useStore.setState(fromUrl(s));
   };

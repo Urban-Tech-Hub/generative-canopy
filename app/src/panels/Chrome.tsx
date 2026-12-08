@@ -3,9 +3,9 @@
 
 import { useEffect, useRef } from "react";
 import { C, COOLER_CSS_GRADIENT, HEAT_CSS_GRADIENT } from "../lib/colors";
-import { engineLabel, int, pct, pct1 } from "../lib/format";
+import { engineLabel, inAbout, int, pct, pct1 } from "../lib/format";
 import type { Summary, View } from "../lib/types";
-import { useStore } from "../state/store";
+import { useResultStatus, useStore } from "../state/store";
 import type { Mode } from "../state/url";
 
 const MODES: { id: Mode; label: string }[] = [
@@ -236,7 +236,8 @@ function PlanDetail({ s }: { s: Summary }) {
 export function AboutData() {
   const cfg = useStore((s) => s.cfg)!;
   const open = useStore((s) => s.aboutOpen);
-  const summary = useStore((s) => s.summary);
+  const status = useResultStatus();
+  const summary = status.kind === "ready" ? status.results.summary : null;
   const setAboutOpen = useStore.getState().setAboutOpen;
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -254,11 +255,11 @@ export function AboutData() {
           ✕
         </button>
       </header>
-      {cfg.synthetic && <p className="about__notice">{cfg.syntheticNotice}</p>}
+      {cfg.synthetic && <p className="about__notice">{inAbout(cfg.syntheticNotice)}</p>}
 
       <h3>What every result assumes</h3>
       <p>
-        {cfg.assumptions.short} {cfg.assumptions.dataYears} Shade is shown for {cfg.designDay.label}, {hours[0]}:00 to{" "}
+        {cfg.assumptions.short} {inAbout(cfg.assumptions.dataYears)} Shade is shown for {cfg.designDay.label}, {hours[0]}:00 to{" "}
         {hours[hours.length - 1]}:00. No one places or moves trees by hand: a strategy sets which land gets trees first,
         the priorities set which places come first on that land, and the planting level sets where the list stops.
         Every combination is worked out ahead of time, so nothing is computed when a control moves.

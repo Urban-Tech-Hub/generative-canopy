@@ -35,4 +35,9 @@ describe("raster textures", () => {
     // 70 byte units is the full scale: 35 cooler is half way, warmer or equal is zero
     expect(Array.from(coolerValues(new Uint8Array([100, 100, 100, 200]), new Uint8Array([65, 100, 120, 100]), 70))).toEqual([128, 0, 0, 255]);
   });
+
+  it("leaves changes smaller than the about-the-same threshold out of the cooler map", () => {
+    // threshold 6 byte units: 5 cooler is no change, 6 is drawn (at least 1)
+    expect(Array.from(coolerValues(new Uint8Array([100, 100, 100]), new Uint8Array([95, 94, 30]), 70, 6))).toEqual([0, 22, 255]);
+  });
 });

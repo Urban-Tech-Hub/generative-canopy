@@ -2,19 +2,20 @@
 // Everything else a reader may want is in About the data.
 
 import type { ReactNode } from "react";
-import { coolerPhrase, int, inTen, pct, pct0 } from "../lib/format";
+import { coolerPhrase, int, pct, pct0 } from "../lib/format";
+import { noTreesNote, priorityCase, whoWords } from "../lib/headlines";
 import { formatHour } from "../lib/sun";
 import type { AppConfig, Summary } from "../lib/types";
-import { useStore } from "../state/store";
+import { useResultStatus, useStore } from "../state/store";
 import type { Mode } from "../state/url";
 
 export function TitlePanel() {
   const cfg = useStore((s) => s.cfg)!;
   const scenario = useStore((s) => s.scenario)!;
-  const summary = useStore((s) => s.summary);
+  const status = useResultStatus();
   const d = cfg.districts.find((x) => x.id === scenario.district)!;
   const st = cfg.strategies.find((x) => x.id === scenario.strategy)!;
-  const s = summary && summary.district.id === scenario.district ? summary : null;
+  const s = status.kind === "ready" ? status.results.summary : null;
   return (
     <header className="panel panel--title">
       <h1>
@@ -35,6 +36,11 @@ export function TitlePanel() {
           {s.level.id !== "full" && !s.level.goalReached && <span> (short of the {pct0(s.level.goalPct)} goal)</span>}
         </p>
       )}
+      {status.kind === "loading" && (
+        <p className="title__plan muted" role="status">
+          Loading…
+        </p>
+      )}
     </header>
   );
 }
@@ -46,7 +52,7 @@ interface Headline {
 }
 
 /** Average shade over the afternoon near the priorities switched on, weighted by sidewalk area. */
-function nearPriorities(s: Summary, on: Set<string>): { today: number; after: number } | null {
+function nearPriorities(s: Summary, on: Set<string>): { area: number; today: number; after: number } {
   let area = 0, today = 0, after = 0;
   for (const n of s.shade.nearPriority) {
     if (!on.has(n.id) || n.today === null || n.after === null) continue;
@@ -54,7 +60,7 @@ function nearPriorities(s: Summary, on: Set<string>): { today: number; after: nu
     today += n.today * n.sidewalkM2;
     after += n.after * n.sidewalkM2;
   }
-  return area > 0 ? { today: today / area, after: after / area } : null;
+  return area > 0 ? { area, today: today / area, after: after / area } : { area: 0, today: 0, after: 0 };
 }
 
 function headline(cfg: AppConfig, s: Summary, mode: Mode, hour: number): Headline {
@@ -71,62 +77,62 @@ function headline(cfg: AppConfig, s: Summary, mode: Mode, hour: number): Headlin
         <span>{b}</span>
       </>
     );
+  const noTrees = noTreesNote(s);
   if (mode === "priorities") {
     const on = new Set(Object.entries(s.scenario.priorities).filter(([, v]) => v > 0).map(([k]) => k));
     const near = nearPriorities(s, on);
-    if (!near) return { label: "Priorities", value: "None switched on", note: "Trees go where they add the most sidewalk shade." };
-    return { label: `Sidewalk in shade near your priorities, ${s.shade.window}`, value: arrow(pct(near.today), pct(near.after)) };
+    const which = priorityCase(on.size > 0, near.area);
+    if (which === "none-on") return { label: "Priorities", value: "None switched on", note: "Trees go where they add the most sidewalk shade." };
+    if (which === "none-near") {
+      return { label: "Priorities", value: "None nearby", note: "No sidewalk in this district is near the priorities switched on." };
+    }
+    const label = `Sidewalk in shade near your priorities, ${s.shade.window}`;
+    if (noTrees) return { label, value: pct(near.today), note: noTrees };
+    return { label, value: arrow(pct(near.today), pct(near.after)) };
   }
   if (mode === "shade") {
     const i = Math.max(0, s.shade.hours.indexOf(hour));
-    return { label: `Sidewalk in shade at ${formatHour(s.shade.hours[i])}`, value: arrow(pct(s.shade.todayByHour[i]), pct(s.shade.afterByHour[i])) };
+    const label = `Sidewalk in shade at ${formatHour(s.shade.hours[i])}`;
+    if (noTrees) return { label, value: pct(s.shade.todayByHour[i]), note: noTrees };
+    return { label, value: arrow(pct(s.shade.todayByHour[i]), pct(s.shade.afterByHour[i])) };
   }
   if (mode === "heat") {
+    const label = "Felt temperature on a hot July afternoon";
+    if (noTrees) return { label, value: "No new trees", note: noTrees };
     return {
-      label: "Felt temperature on a hot July afternoon",
+      label,
       value: coolerPhrase(s.heat.newShadeChangeC, cfg.heatDisplay.aboutTheSameC),
       note: "Where new shade falls on sidewalks.",
     };
   }
-  const share = s.whoGroups.publicShare;
-  const some = inTen(share);
-  return {
-    label: "Who would plant",
-    value: share <= 0 ? "No new trees" : `${some} new trees`,
-    note:
-      share <= 0
-        ? "are on streets or public land. All need private owners."
-        : share >= 1
-          ? "are on streets and public land."
-          : "are on streets and public land. The rest need private owners.",
-  };
+  if (noTrees) return { label: "Who would plant", value: "No new trees", note: noTrees };
+  const w = whoWords(s.whoGroups.publicShare);
+  return { label: "Who would plant", value: w.value, note: w.note };
 }
 
 export function HeadlinePanel() {
   const cfg = useStore((s) => s.cfg)!;
-  const summary = useStore((s) => s.summary);
   const mode = useStore((s) => s.mode);
   const hour = useStore((s) => s.hour);
-  const run = useStore((s) => s.run);
-  const scenario = useStore((s) => s.scenario)!;
+  const status = useResultStatus();
   const setAboutOpen = useStore.getState().setAboutOpen;
 
-  if (!summary || summary.district.id !== scenario.district) {
+  if (status.kind !== "ready") {
+    const error = status.kind === "error";
     return (
-      <section className="panel panel--headline" aria-busy={run.kind === "loading"}>
-        <p className={run.kind === "error" ? "status status--error" : "muted"} role={run.kind === "error" ? "alert" : "status"}>
-          {run.kind === "error" ? run.message : "Loading…"}
+      <section className="panel panel--headline" aria-busy={!error}>
+        <p className={error ? "status status--error" : "muted"} role={error ? "alert" : "status"}>
+          {error ? status.message : "Loading…"}
         </p>
       </section>
     );
   }
-  const h = headline(cfg, summary, mode, hour);
+  const h = headline(cfg, status.results.summary, mode, hour);
   return (
     <section className="panel panel--headline" aria-label="What the strategy changes" aria-live="polite">
       <p className="label">{h.label}</p>
       <p className="hl">{h.value}</p>
       {h.note && <p className="hl__note">{h.note}</p>}
-      {run.kind === "error" && <p className="status status--error" role="alert">{run.message}</p>}
       <p className="assume">
         {cfg.assumptions.short}{" "}
         <button className="linkish" onClick={() => setAboutOpen(true)}>
