@@ -341,7 +341,7 @@
     {
       "id": "streets",
       "label": "Street trees",
-      "blurb": "A tree in every plantable street-tree site in the district",
+      "blurb": "A tree in every plantable street-tree site",
       "whoActs": "NYC Parks",
       "land": ["street"],
       "stop": "all",
@@ -351,7 +351,7 @@
     {
       "id": "public",
       "label": "Streets and public land",
-      "blurb": "Street trees, then every plantable site on public land: parks, public housing campuses, public schools and other public land",
+      "blurb": "Adds parks, public housing and public schools",
       "whoActs": "NYC Parks and other public agencies",
       "land": ["street", "public"],
       "stop": "all",
@@ -361,7 +361,7 @@
     {
       "id": "goal",
       "label": "To the 30% goal",
-      "blurb": "Streets and public land, then private land (homes, institutions, businesses) in priority order until the district's canopy reaches 30%",
+      "blurb": "Adds private land, up to 30% canopy",
       "whoActs": "Everyone, including private owners",
       "land": ["street", "public", "private"],
       "stop": "canopyGoal",
