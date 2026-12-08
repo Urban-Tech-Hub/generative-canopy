@@ -7,10 +7,9 @@ so the interface can show degrees and heat-stress bands, labelled synthetic.
 
     standin    synthetic stand-in for Infrared.City: a fixed function of sun exposure and
                surface mix, smoothed so relief spreads a little beyond the shade itself
-    surrogate  small model trained on precomputed heat results (standin today, Infrared later);
-               used for custom scenarios so they never spend API quota. Applied as a change on
-               top of the precomputed baseline, so untouched cells keep their baseline value.
     infrared   Infrared.City API. Precompute runs only, behind the quota ledger (ledger.py).
+
+Every stored setting is a full run of one of these engines (there is no estimated heat).
 
 Engines see the scenario through `sun_exp`: per 10 m cell, the share of ground in direct sun
 over the window, which is what the shade step changes.
@@ -25,7 +24,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from ..grid import gaussian_blur
-from ..store import Store, read_json
+from ..store import Store
 from .ledger import Ledger, QuotaExceeded  # noqa: F401  (re-exported)
 
 if TYPE_CHECKING:
@@ -40,8 +39,8 @@ class PaidApiNotAllowed(PermissionError):
 class HeatResult:
     engine: str
     values: np.ndarray  # float32 0..1 per heat cell (dd.heat["cells"] order)
-    sun_exp: np.ndarray  # float32 full 10 m grid, the input (kept for surrogate training)
-    full: np.ndarray  # float32 full 10 m grid of values (training target)
+    sun_exp: np.ndarray  # float32 full 10 m grid, the input
+    full: np.ndarray  # float32 full 10 m grid of values
     note: str = ""
 
 
@@ -79,24 +78,6 @@ def normalize(h: dict, raw: np.ndarray) -> np.ndarray:
     return np.clip((raw - lo) / (hi - lo), 0, 1).astype(np.float32)
 
 
-SURROGATE_FEATURES = ["one", "sun", "sun_b1", "sun_b25", "road", "imperv", "green", "bfrac_n", "sun_x_imperv"]
-
-
-def surrogate_features(h: dict, sun_exp: np.ndarray) -> np.ndarray:
-    cols = {
-        "one": np.ones_like(sun_exp),
-        "sun": sun_exp,
-        "sun_b1": gaussian_blur(sun_exp, 1.0),
-        "sun_b25": gaussian_blur(sun_exp, 2.5),
-        "road": h["road"],
-        "imperv": h["imperv"],
-        "green": h["green"],
-        "bfrac_n": h["bfrac_n"],
-        "sun_x_imperv": sun_exp * h["imperv"],
-    }
-    return np.stack([cols[k].reshape(-1).astype(np.float32) for k in SURROGATE_FEATURES], axis=1)
-
-
 # --- engines ----------------------------------------------------------------------------------
 class HeatEngine:
     name = "base"
@@ -121,36 +102,6 @@ class StandinHeat(HeatEngine):
 
     def full(self, dd, sun_exp):
         return normalize(dd.heat, standin_raw(dd.heat, sun_exp)), "synthetic stand-in for Infrared.City"
-
-
-def surrogate_key(cfg: dict, district_id: str) -> str:
-    return f"models/heat-surrogate/{cfg['dataVersion']}/{district_id}.json"
-
-
-class SurrogateHeat(HeatEngine):
-    name = "surrogate"
-
-    def _model(self, dd):
-        if "surrogate" not in dd.extra:
-            key = surrogate_key(self.cfg, dd.id)
-            m = read_json(self.store, key) if self.store.exists(key) else None
-            if m is not None:
-                assert m["features"] == SURROGATE_FEATURES, "surrogate feature list changed; retrain"
-                coef = np.asarray(m["coef"], np.float32)
-                base_sun = sun_exposure(dd)
-                m["_coef"] = coef
-                m["_base_pred"] = surrogate_features(dd.heat, base_sun) @ coef
-            dd.extra["surrogate"] = m
-        return dd.extra["surrogate"]
-
-    def full(self, dd, sun_exp):
-        m = self._model(dd)
-        if m is None:  # not trained yet: fall back rather than fail
-            return StandinHeat(self.store, self.cfg).full(dd, sun_exp)[0], "surrogate not trained; used stand-in"
-        pred = surrogate_features(dd.heat, sun_exp) @ m["_coef"]
-        delta = (pred - m["_base_pred"]).reshape(dd.grid10.shape)
-        full = np.clip(dd.heat["base_value"] + delta, 0, 1).astype(np.float32)
-        return full, f"surrogate {m['kind']} r2={m.get('r2', 0):.3f} on {m.get('n', 0)} cells"
 
 
 class InfraredHeat(HeatEngine):
@@ -189,7 +140,6 @@ class InfraredHeat(HeatEngine):
 
 ENGINES: dict[str, type[HeatEngine]] = {
     StandinHeat.name: StandinHeat,
-    SurrogateHeat.name: SurrogateHeat,
     InfraredHeat.name: InfraredHeat,
 }
 

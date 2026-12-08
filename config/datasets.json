@@ -150,7 +150,7 @@
     {
       "id": "infrared-heat", "name": "Felt heat simulations", "provider": "Infrared.City",
       "source": "Infrared.City API (precompute only, quota-guarded)", "vintage": "", "license": "",
-      "status": "planned", "usedFor": ["baseline and preset heat", "training data for the heat surrogate"], "appFiles": ["heat_base.u8"],
+      "status": "planned", "usedFor": ["baseline heat", "heat for every stored setting (29 per district)"], "appFiles": ["heat_base.u8"],
       "caveats": "A synthetic stand-in function produces heat until the API is wired.", "planRef": ""
     },
     {

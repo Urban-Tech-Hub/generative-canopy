@@ -1,4 +1,4 @@
-"""Load config/app.json (the single source for strategies, place types, sizes and engines)."""
+"""Load config/app.json (the single source for strategies, land tiers, place types, sizes and engines)."""
 
 from __future__ import annotations
 
@@ -65,15 +65,23 @@ def priority_weights(cfg: dict, positions: dict[str, int]) -> list[float]:
     return [w[int(positions.get(pid, 0))] for pid in priority_ids(cfg)]
 
 
-def level_ids(cfg: dict) -> list[str]:
-    return [lv["id"] for lv in cfg["plantingLevels"]]
+def strategy_ids(cfg: dict) -> list[str]:
+    return [s["id"] for s in cfg["strategies"]]
 
 
-def planting_level(cfg: dict, level_id: str) -> dict:
-    for lv in cfg["plantingLevels"]:
-        if lv["id"] == level_id:
-            return lv
-    raise KeyError(f"unknown planting level {level_id!r}")
+def tier_ids(cfg: dict) -> list[str]:
+    """The land tiers in planting order: street, public, private."""
+    return [t["id"] for t in cfg["landTiers"]]
+
+
+def class_tiers(cfg: dict) -> list[int]:
+    """For each land class (config order), the index of its land tier."""
+    of = {k: i for i, t in enumerate(cfg["landTiers"]) for k in t["classes"]}
+    return [of[c] for c in land_class_ids(cfg)]
+
+
+def priorities_apply(cfg: dict, strategy_id: str) -> bool:
+    return bool(strategy(cfg, strategy_id)["prioritiesApply"])
 
 
 def preset_positions(cfg: dict, preset_id: str | None = None) -> dict[str, int]:

@@ -5,7 +5,6 @@ Key layout (identical in both):
     data/<dataVersion>/config.json              app config, served to browsers
     data/<dataVersion>/<district>/...           base layers and baseline grids, served
     pipeline-data/<dataVersion>/<district>/...  pipeline-only inputs, never served
-    models/...                                  surrogate model files, never served
     results/<hash>/...                          scenario outputs, served, immutable
     inbox/technion/...                          shade files dropped by the Technion lab
 """

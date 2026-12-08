@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import dataclasses
+
 import numpy as np
 import pytest
 from canopy_pipeline.config import load_config
@@ -83,7 +85,7 @@ def make_mini(store: LocalStore, cfg: dict) -> dict:
         "stats": {
             "canopyPct": 100 * canopy.sum() / canopy.size, "cdCells": int(canopy.size),
             "cdAreaM2": canopy.size * 4.0, "sidewalkM2": len(sw_cells) * 4.0, "treesToday": 1,
-            "candidates": n, "fullBuildByStrategy": {s["id"]: {"trees": 100, "canopyPct": 50.0} for s in cfg["strategies"]},
+            "candidates": n, "candidatesInDistrict": n, "ladder": {},
         },
         "canopyGoal": {"pct": 30}, "boundary": [],
     }
@@ -103,6 +105,16 @@ def cfg():
     return load_config()
 
 
+def with_goal(cfg: dict, pct: float) -> dict:
+    """The config with every district's canopy goal set to pct."""
+    return {**cfg, "districts": [{**d, "canopyGoal": {**d["canopyGoal"], "pct": pct}} for d in cfg["districts"]]}
+
+
+def keep_candidates(dd, keep: np.ndarray):
+    """A copy of the district with only some candidate sites."""
+    return dataclasses.replace(dd, cand={k: v[keep] for k, v in dd.cand.items()}, extra={})
+
+
 @pytest.fixture()
 def mini(tmp_path, cfg):
     clear_cache()
@@ -113,6 +125,6 @@ def mini(tmp_path, cfg):
 
 
 def scenario(**kw):
-    base = {"district": DID, "strategy": "people-wait", "level": "goal", "priorities": {"stops_sidewalks": 2}}
+    base = {"district": DID, "strategy": "goal", "priorities": {"stops_sidewalks": 2}}
     base.update(kw)
     return base

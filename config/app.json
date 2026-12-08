@@ -1,9 +1,9 @@
 {
-  "_about": "Configuration for the Generative Canopy tool, shared by the data build (scripts/build_app_data.py), the pipeline (pipeline/) and the web app (app/), which receives it as data/v1/config.json. A setting is a district, a canopy strategy (an order of land), a planting level (to the citywide canopy goal, or full build-out) and three priority sliders with three positions each: 4 x 2 x 27 = 216 settings per district, all built ahead and stored. Everything marked placeholder is a stand-in until the strategies, sizes and programs are settled this winter. Changing anything that affects results requires bumping resultsVersion so stored settings are not reused.",
+  "_about": "Configuration for the Generative Canopy tool, shared by the data build (scripts/build_app_data.py), the pipeline (pipeline/) and the web app (app/), which receives it as data/v1/config.json. A setting is a district, one of three canopy strategies (each includes the one before it) and, for the last strategy only, three priority sliders with three positions each: 1 + 1 + 27 = 29 settings per district, 87 in all, every one built ahead, fully simulated and stored (design locked Dec 8, 2026). Everything marked placeholder is a stand-in until sizes and programs are settled this winter. Changing anything that affects results requires bumping resultsVersion so stored settings are not reused.",
   "defaultView": "planted",
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "dataVersion": "v1",
-  "resultsVersion": "r4",
+  "resultsVersion": "r5",
   "synthetic": true,
   "syntheticNotice": "Synthetic results. Buildings, sidewalks, today's trees and land use are real (NYC open data and TNC/UVM 2021 canopy). Priority places, tree placements, shade and felt heat are placeholders, not model output and not planting proposals. Felt-heat figures in degrees use a made-up scale until Infrared.city results are in.",
   "assumptions": {
@@ -37,7 +37,7 @@
         "label": "Citywide goal, 30% by 2040",
         "source": "NYC Urban Forest Plan (2026)",
         "districtSpecific": false,
-        "note": "The stop for the 'To the 30% goal' planting level. No district-level figure confirmed yet; replace if the plan sets one."
+        "note": "Where the 'To the 30% goal' strategy stops. No district-level figure confirmed yet; replace if the plan sets one."
       }
     },
     {
@@ -51,7 +51,7 @@
         "label": "Citywide goal, 30% by 2040",
         "source": "NYC Urban Forest Plan (2026)",
         "districtSpecific": false,
-        "note": "The stop for the 'To the 30% goal' planting level. No district-level figure confirmed yet; replace if the plan sets one."
+        "note": "Where the 'To the 30% goal' strategy stops. No district-level figure confirmed yet; replace if the plan sets one."
       }
     },
     {
@@ -65,20 +65,10 @@
         "label": "Citywide goal, 30% by 2040",
         "source": "NYC Urban Forest Plan (2026)",
         "districtSpecific": false,
-        "note": "The stop for the 'To the 30% goal' planting level. No district-level figure confirmed yet; replace if the plan sets one."
+        "note": "Where the 'To the 30% goal' strategy stops. No district-level figure confirmed yet; replace if the plan sets one."
       }
     }
   ],
-  "plantingLevels": [
-    {
-      "id": "goal",
-      "label": "To the 30% goal",
-      "blurb": "Plant down the list until the district reaches the citywide canopy goal",
-      "stop": "canopyGoal"
-    },
-    { "id": "full", "label": "Full build-out", "blurb": "Every plantable site", "stop": "all" }
-  ],
-  "defaultLevel": "goal",
   "priorities": [
     {
       "id": "homes",
@@ -133,7 +123,7 @@
     { "id": "schools-care", "label": "Schools and care first", "positions": {"homes": 1, "schools_care": 2, "stops_sidewalks": 1} },
     { "id": "stops-sidewalks", "label": "Stops and sidewalks first", "positions": {"homes": 1, "schools_care": 1, "stops_sidewalks": 2} }
   ],
-  "_priorityPresets": "Not shown on screen. These slider settings, for every strategy and level, are the named configurations whose heat is simulated (4 x 4 x 2 = 32 per district); every other slider setting gets heat estimated from them. The first one is the opening view.",
+  "_priorityPresets": "Not shown on screen. Named slider settings: defaultPreset is where the sliders open in the 'goal' strategy, and the slider positions behind the goal and full-capacity figures that the 'streets' and 'public' summaries report (summary.ladder). Every setting is simulated, so presets no longer decide which heat results are simulated.",
   "defaultPreset": "balanced",
   "placeLayers": [
     {
@@ -331,67 +321,60 @@
     "spacingM": { "street": 7.6, "park": 9, "default": 8 },
     "maxPerLot": { "home": 2, "apartment": 4, "commercial": 12, "industrial_other": 12, "institution": 40 }
   },
-  "strategies": [
+  "landTiers": [
+    { "id": "street", "label": "Street trees", "public": true, "classes": ["street"] },
     {
-      "id": "people-wait",
-      "label": "Shade where people wait",
-      "blurb": "Any land, nearest the priorities first",
-      "landOrder": [
-        [
-          "street",
-          "park",
-          "public_housing",
-          "public_school",
-          "other_public",
-          "state_federal",
-          "home",
-          "apartment",
-          "institution",
-          "commercial",
-          "industrial_other"
-        ]
-      ],
-      "score": { "shade": 0.35, "priority": 0.55, "heat": 0.1 },
-      "status": "placeholder"
+      "id": "public",
+      "label": "Public land",
+      "public": true,
+      "classes": ["park", "public_housing", "public_school", "other_public", "state_federal"]
     },
     {
-      "id": "streets-first",
-      "label": "Streets first",
-      "blurb": "Street trees, then public land, then private land",
-      "landOrder": [
-        ["street"],
-        ["park", "public_housing", "public_school", "other_public", "state_federal"],
-        ["home", "apartment", "institution", "commercial", "industrial_other"]
-      ],
-      "score": { "shade": 0.6, "priority": 0.3, "heat": 0.1 },
-      "status": "placeholder"
-    },
-    {
-      "id": "public-land",
-      "label": "Public land first",
-      "blurb": "Public land, then streets, then private land",
-      "landOrder": [
-        ["park", "public_housing", "public_school", "other_public", "state_federal"],
-        ["street"],
-        ["home", "apartment", "institution", "commercial", "industrial_other"]
-      ],
-      "score": { "shade": 0.4, "priority": 0.4, "heat": 0.2 },
-      "status": "placeholder"
-    },
-    {
-      "id": "yards-institutions",
-      "label": "Yards and institutions first",
-      "blurb": "Private land with owners’ help, then streets, then public land",
-      "landOrder": [
-        ["home", "apartment", "institution", "commercial", "industrial_other"],
-        ["street"],
-        ["park", "public_housing", "public_school", "other_public", "state_federal"]
-      ],
-      "score": { "shade": 0.4, "priority": 0.3, "heat": 0.3 },
-      "status": "placeholder"
+      "id": "private",
+      "label": "Private land",
+      "public": false,
+      "classes": ["home", "apartment", "institution", "commercial", "industrial_other"]
     }
   ],
-  "defaultStrategy": "people-wait",
+  "_landTiers": "The fixed order of land every strategy plants in: street sites, then public land, then private land. Each land class belongs to exactly one tier.",
+  "strategies": [
+    {
+      "id": "streets",
+      "label": "Street trees",
+      "blurb": "A tree in every plantable street-tree site in the district",
+      "whoActs": "NYC Parks",
+      "land": ["street"],
+      "stop": "all",
+      "prioritiesApply": false,
+      "prioritiesNote": "Every street-tree site gets a tree, so the priorities do not change where trees go."
+    },
+    {
+      "id": "public",
+      "label": "Streets and public land",
+      "blurb": "Street trees, then every plantable site on public land: parks, public housing campuses, public schools and other public land",
+      "whoActs": "NYC Parks and other public agencies",
+      "land": ["street", "public"],
+      "stop": "all",
+      "prioritiesApply": false,
+      "prioritiesNote": "Every street and public-land site gets a tree, so the priorities do not change where trees go."
+    },
+    {
+      "id": "goal",
+      "label": "To the 30% goal",
+      "blurb": "Streets and public land, then private land (homes, institutions, businesses) in priority order until the district's canopy reaches 30%",
+      "whoActs": "Everyone, including private owners",
+      "land": ["street", "public", "private"],
+      "stop": "canopyGoal",
+      "prioritiesApply": true,
+      "prioritiesNote": "The priorities decide which private sites get trees first."
+    }
+  ],
+  "defaultStrategy": "goal",
+  "_strategies": "Three canopy strategies, each including the one before it (design locked Dec 8, 2026; names are working names). land lists the landTiers a strategy plants, always a prefix of the fixed order. stop 'all' plants every site of that land (not capped at the goal); 'canopyGoal' adds private sites until district canopy reaches districts[].canopyGoal.pct and stops, adding none if public land already reaches it and every site if the goal is out of reach. prioritiesApply is true only for 'goal': in the other two the sliders change nothing, their positions are normalized to 0 (Off) in the setting hash, and the app shows them switched off with prioritiesNote. Trees are placed and counted only inside the district line.",
+  "selection": {
+    "_about": "How sites are ranked inside a land tier, then taken in that order while they keep the siting spacing and per-lot caps. Street and public sites are ranked with fixed weights (shade and heat, never the sliders), so the trees of 'streets' are a subset of 'public', and 'public' is exactly the street and public trees of every 'goal' setting. Private sites add the priority term with the slider weights; with every slider Off they are ranked by shade and heat alone, like the other tiers. shade: new shade on sidewalks that are sunny today; priority: closeness to the priorities switched on; heat: felt heat around the site today. Placeholders.",
+    "score": { "shade": 0.35, "priority": 0.55, "heat": 0.1 }
+  },
   "shadeIndices": {
     "_about": "Technion's Shade Index (SI) per street and Shade Availability Index (SAI) per sidewalk are the measures of record on streets and sidewalks. connected turns on once the lab's tables are read by an engine; until then the tool shows the slot, the credit and no numbers.",
     "connected": false,
@@ -419,19 +402,17 @@
       "_options": ["geometric (synthetic stand-in)", "technion-drop (files from the Technion lab)"]
     },
     "heat": {
-      "interactive": "surrogate",
+      "interactive": "standin",
       "precompute": "standin",
       "_options": [
         "standin (synthetic stand-in for Infrared.City)",
-        "surrogate (small model trained on precomputed heat)",
         "infrared (Infrared.City API, precompute only, quota-guarded)"
       ]
     }
   },
+  "_engines": "precompute builds every stored setting; interactive is only used by the development server's --on-demand mode and never spends paid quota. Every stored setting is a full simulation: there is no estimated heat any more.",
   "infrared": {
     "monthlyCallBudget": 0,
     "_about": "Calls to the Infrared.City API allowed per month. 0 blocks all calls. Only operator-started precompute runs may call it."
-  },
-  "_plantingLevels": "How far down the strategy's ranked list the engine plants. 'canopyGoal' stops at the first tree that brings district canopy to districts[].canopyGoal.pct (or plants every site if the goal is out of reach); 'all' plants every site. No share or tree count is invented.",
-  "_strategies": "A strategy is an order of land: the engine plants every site in the first group of landOrder before any site in the next, and ranks sites inside a group by score (new sidewalk shade, closeness to the priorities, heat today). Every strategy can plant every site, so their full build-outs are nearly the same and they differ in who has to plant on the way to the canopy goal. Names, orders and score weights are placeholders."
+  }
 }

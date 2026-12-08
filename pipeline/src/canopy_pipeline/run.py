@@ -1,7 +1,7 @@
 """The pipeline for one setting, as four resumable steps that talk through the store.
 
-Every setting is built ahead by an operator (`canopy precompute`, `canopy prebuild`); the public
-tool only reads the files below. run_all() calls the steps in order (CLI and dev server); keeping
+Every setting is built ahead, fully simulated, by an operator (`canopy precompute`, or
+`canopy prebuild` to fill gaps); the public tool only reads the files below. run_all() calls the steps in order (CLI and dev server); keeping
 them separate lets a slow real engine replace a step without touching the others.
 
     results/<hash>/scenario.json   normalized request
@@ -12,11 +12,12 @@ them separate lets a slow real engine replace a step without touching the others
     results/<hash>/heat_after.u8   felt heat after, per heat cell      (immutable)
                                    0..255 over heatDisplay.standinRangeC while heat is a stand-in
     results/<hash>/summary.json    totals; written last = the result is complete
-    pipeline-data/work/<hash>/     intermediates and surrogate training data
+    pipeline-data/work/<hash>/     intermediates
 """
 
 from __future__ import annotations
 
+import json
 import time
 from datetime import UTC, datetime
 
@@ -24,8 +25,9 @@ import numpy as np
 
 from . import heat as heat_mod
 from . import shade as shade_mod
-from .config import planting_level, preset_of, slider_components, strategy
+from .config import class_tiers, preset_of, slider_components, strategy, tier_ids
 from .district import load_district
+from .grid import block_mean
 from .scenario import normalize, scenario_hash
 from .select import Selection, select_sites, site_table
 from .store import (
@@ -90,35 +92,44 @@ def step_select(store: Store, cfg: dict, h: str, **_) -> dict:
     sc = read_json(store, rkey(h, "scenario.json"))
     set_status(store, h, "running", step="select")
     dd = load_district(store, cfg, sc["district"])
-    sel = select_sites(dd, cfg, strategy(cfg, sc["strategy"]), sc["priorities"], sc["level"])
+    sel = select_sites(dd, cfg, sc["strategy"], sc["priorities"])
     write_json(store, rkey(h, "sites.json"), site_table(dd, cfg, sel), cache_control=IMMUTABLE)
     write_npz(
         store, wkey(h, "select.npz"),
         idx=sel.idx, added=np.int64(sel.added_cells), after=np.float64(sel.canopy_after_pct),
-        full_trees=np.int64(sel.full_trees), full_after=np.float64(sel.full_after_pct),
-        goal=np.float64(sel.goal_pct), goal_reached=np.bool_(sel.goal_reached),
+        goal=np.float64(sel.goal_pct), goal_reached=np.bool_(sel.goal_reached), ladder=np.str_(json.dumps(sel.ladder)),
     )
     return {"trees": len(sel.idx), "seconds": round(time.perf_counter() - t, 3)}
 
 
 def _selection(store: Store, h: str) -> Selection:
     z = read_npz(store, wkey(h, "select.npz"))
-    return Selection(z["idx"], int(z["added"]), float(z["after"]), int(z["full_trees"]), float(z["full_after"]),
-                     float(z["goal"]), bool(z["goal_reached"]))
+    return Selection(z["idx"], int(z["added"]), float(z["after"]), float(z["goal"]), bool(z["goal_reached"]),
+                     json.loads(str(z["ladder"])))
+
+
+def sidewalk_in_district(dd) -> np.ndarray:
+    """Per sidewalk cell, whether it lies inside the district line. Summaries count only these;
+    the arrays the map draws still cover the 300 m buffer."""
+    return dd.cd.reshape(-1)[dd.sw_cells.astype(np.int64)]
+
+
+def heat_in_district(dd) -> np.ndarray:
+    """Per heat cell (dd.heat["cells"] order), whether most of its 10 m square is in the district."""
+    f = round(dd.grid10.cell / dd.grid.cell)
+    cd10 = block_mean(dd.cd.astype(np.float32), f).reshape(-1) >= 0.5
+    return cd10[dd.heat["cells"].astype(np.int64)]
 
 
 def near_masks(dd, cfg: dict) -> list[tuple[dict, np.ndarray]]:
-    """For each priority slider, the sidewalk cells near any of the components it gathers."""
+    """For each priority slider, the sidewalk cells inside the district near any of the components
+    it gathers."""
+    inside = sidewalk_in_district(dd)
     out = []
     for p, members in zip(cfg["priorities"], slider_components(cfg), strict=True):
         bits = sum(1 << k for k in members)
-        out.append((p, (dd.sw_near & bits) != 0))
+        out.append((p, ((dd.sw_near & bits) != 0) & inside))
     return out
-
-
-# Engines whose heat counts as a simulated run (the stand-in stands in for one); anything else
-# is an estimate from simulated runs and is labelled so in the interface.
-SIMULATED_HEAT = {"standin", "infrared"}
 
 
 def heat_stats(dd, cfg: dict, heat_today: np.ndarray, heat_after: np.ndarray, sw_changed: np.ndarray) -> dict:
@@ -126,9 +137,11 @@ def heat_stats(dd, cfg: dict, heat_today: np.ndarray, heat_after: np.ndarray, sw
     over heatDisplay.standinRangeC, a made-up scale that lets the interface be judged."""
     hd = cfg["heatDisplay"]
     lo, hi = (float(x) for x in hd["standinRangeC"])
-    today_c = lo + heat_today * (hi - lo)
-    after_c = lo + heat_after * (hi - lo)
-    change = after_c - today_c
+    today_all = lo + heat_today * (hi - lo)
+    change_all = lo + heat_after * (hi - lo) - today_all
+    inside = heat_in_district(dd)
+    today_c, change = today_all[inside], change_all[inside]
+    after_c = today_c + change
 
     def band_shares(c: np.ndarray) -> dict:
         out = {}
@@ -147,7 +160,7 @@ def heat_stats(dd, cfg: dict, heat_today: np.ndarray, heat_after: np.ndarray, sw
     sw = dd.sw_cells.astype(np.int64)
     sw10 = (sw // g.nx // f) * g10.nx + (sw % g.nx) // f
     full = np.full(g10.size, np.nan, np.float32)
-    full[dd.heat["cells"].astype(np.int64)] = change
+    full[dd.heat["cells"].astype(np.int64)] = change_all
 
     def mean_change(mask: np.ndarray) -> float | None:
         v = full[np.unique(sw10[mask])]
@@ -165,6 +178,7 @@ def heat_stats(dd, cfg: dict, heat_today: np.ndarray, heat_after: np.ndarray, sw
         "meanAfterC": float(after_c.mean()),
         "meanChangeC": float(change.mean()),
         "newShadeChangeC": mean_change(sw_changed) if sw_changed.any() else None,
+        "heatCells": int(inside.sum()),
         "nearPriority": near,
         "bandsToday": band_shares(today_c),
         "bandsAfter": band_shares(after_c),
@@ -190,7 +204,7 @@ def step_shade(store: Store, cfg: dict, h: str, engine: str = "geometric", **_) 
     return {"engine": res.engine, "changedSidewalkCells": len(res.sw_pos), "seconds": round(time.perf_counter() - t, 3)}
 
 
-def step_heat(store: Store, cfg: dict, h: str, engine: str = "surrogate", allowPaid: bool = False, **_) -> dict:
+def step_heat(store: Store, cfg: dict, h: str, engine: str = "standin", allowPaid: bool = False, **_) -> dict:
     t = time.perf_counter()
     sc = read_json(store, rkey(h, "scenario.json"))
     set_status(store, h, "running", step="heat")
@@ -202,7 +216,7 @@ def step_heat(store: Store, cfg: dict, h: str, engine: str = "surrogate", allowP
     write_npz(
         store, wkey(h, "heat.npz"),
         district=np.str_(dd.id), engine=np.str_(res.engine), resultsVersion=np.str_(cfg["resultsVersion"]),
-        sun_exp=res.sun_exp.astype(np.float16), full=res.full.astype(np.float16), note=np.str_(res.note),
+        note=np.str_(res.note),
     )
     return {"engine": res.engine, "note": res.note, "seconds": round(time.perf_counter() - t, 3)}
 
@@ -223,6 +237,8 @@ def step_summarize(store: Store, cfg: dict, h: str, timings: dict | None = None,
     win = [dd.hours.index(x) for x in dd.win_hours]
     ca = dd.cell_area
 
+    inside = sidewalk_in_district(dd)  # summaries count the district only, not the buffer
+    base_in, after_in = base[:, inside], after[:, inside]
     near = []
     for p, m in near_masks(dd, cfg):
         if m.any():
@@ -238,54 +254,65 @@ def step_summarize(store: Store, cfg: dict, h: str, timings: dict | None = None,
     heat_after = read_array(store, rkey(h, "heat_after.u8"), np.uint8).astype(np.float32) / 255
     sw_changed = np.zeros(len(dd.sw_cells), bool)
     sw_changed[pos] = True
+    sw_changed &= inside
     st = strategy(cfg, sc["strategy"])
-    lv = planting_level(cfg, sc["level"])
-    heat_engine = str(heat_w["engine"])
     cand = dd.cand
     sizes = np.bincount(cand["size"][sel.idx], minlength=len(cfg["treeSizes"]))
+    by_tier = np.bincount(np.array(class_tiers(cfg), np.int64)[cand["cls"][sel.idx]], minlength=len(cfg["landTiers"]))
+    lad = sel.ladder
+    first = lad["firstReachedBy"]
+    goal_rung = lad["rungs"]["goal"]
     summary = {
         "hash": h,
         "scenario": sc,
         "synthetic": cfg["synthetic"],
         "createdAt": now(),
         "district": {"id": dd.id, "name": dd.meta["name"]},
-        "strategy": {"id": st["id"], "label": st["label"]},
-        "level": {"id": lv["id"], "label": lv["label"], "fullTrees": sel.full_trees,
-                  "goalPct": sel.goal_pct, "goalReached": sel.goal_reached},
-        "preset": preset_of(cfg, sc["priorities"]),
+        "strategy": {"id": st["id"], "label": st["label"], "prioritiesApply": bool(st["prioritiesApply"])},
+        "preset": preset_of(cfg, sc["priorities"]) if st["prioritiesApply"] else None,
         "trees": {
             "new": len(sel.idx),
+            "byTier": {t: int(n) for t, n in zip(tier_ids(cfg), by_tier, strict=True)},
             "bySize": {s["id"]: int(n) for s, n in zip(cfg["treeSizes"], sizes)},
         },
         "canopy": {
             "todayPct": dd.canopy_today_pct,
             "afterPct": sel.canopy_after_pct,
             "addedM2": sel.added_cells * ca,
-            "fullPct": sel.full_after_pct,
+            "fullPct": lad["rungs"]["full"]["canopyPct"],
         },
+        "goal": {
+            "pct": sel.goal_pct,
+            "reached": sel.goal_reached,
+            "firstReachedBy": first,
+            "publicAloneReaches": first in ("today", "streets", "public"),
+            "fallsShort": first is None,
+            "privateTreesNeeded": goal_rung["privateTrees"] if first is not None else None,
+        },
+        "ladder": lad,
         "shade": {
             "hours": dd.hours,
             "window": cfg["heatWindow"]["label"],
-            "sidewalkM2": float(len(dd.sw_cells) * ca),
-            "todayByHour": [float(v) for v in base.mean(axis=1)],
-            "afterByHour": [float(v) for v in after.mean(axis=1)],
-            "windowToday": float(base[win].mean()),
-            "windowAfter": float(after[win].mean()),
-            "newlyShadedM2ByHour": [float(v) for v in ((after - base).sum(axis=1) * ca)],
+            "sidewalkM2": float(inside.sum() * ca),
+            "todayByHour": [float(v) for v in base_in.mean(axis=1)],
+            "afterByHour": [float(v) for v in after_in.mean(axis=1)],
+            "windowToday": float(base_in[win].mean()),
+            "windowAfter": float(after_in[win].mean()),
+            "newlyShadedM2ByHour": [float(v) for v in ((after_in - base_in).sum(axis=1) * ca)],
             "nearPriority": near,
         },
         "heat": {
             "window": cfg["heatWindow"]["label"],
-            "basis": "simulated" if heat_engine in SIMULATED_HEAT else "estimated",
+            "basis": "simulated",  # every stored setting is a full run of the heat engine
             "cellM2": dd.grid10.cell**2,
             **heat_stats(dd, cfg, heat_today, heat_after, sw_changed),
         },
         "whoPlants": (rows := who_plants(dd, cfg, sel.idx)),
         "whoGroups": who_groups(cfg, rows),
         "engines": {
-            "select": "ranked-v3",
+            "select": "tiers-v4",
             "shade": str(shade_w["engine"]),
-            "heat": heat_engine,
+            "heat": str(heat_w["engine"]),
             "heatNote": str(heat_w["note"]),
         },
         "timings": timings or {},

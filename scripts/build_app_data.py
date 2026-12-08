@@ -34,7 +34,7 @@ from canopy_pipeline.config import load_config, preset_positions
 from canopy_pipeline.district import clear_cache, load_district
 from canopy_pipeline.grid import Grid
 from canopy_pipeline.prep import baseline_shade, heat_at, heat_inputs, shade_gain
-from canopy_pipeline.select import select_sites
+from canopy_pipeline.select import in_district, select_sites
 from canopy_pipeline.store import LocalStore, write_array, write_json, write_npz
 from canopy_pipeline.sun import design_day_positions
 from rasterio.features import rasterize
@@ -478,7 +478,7 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
         "stats": {
             "canopyPct": round(canopy_pct, 3), "cdCells": cd_cells, "cdAreaM2": cd_cells * grid.cell**2,
             "sidewalkM2": float(len(sw_cells) * grid.cell**2), "treesToday": len(trees["x"]),
-            "candidates": int(n), "fullBuildByStrategy": {},
+            "candidates": int(n), "candidatesInDistrict": 0, "ladder": {},
         },
         "canopyGoal": dmeta["canopyGoal"],
         "placeSources": place_sources,
@@ -496,10 +496,14 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
 
     clear_cache()
     dd = load_district(store, cfg, cd)
-    for s in cfg["strategies"]:
-        sel = select_sites(dd, cfg, s, preset_positions(cfg), "full")
-        meta["stats"]["fullBuildByStrategy"][s["id"]] = {"trees": int(sel.full_trees), "canopyPct": round(sel.full_after_pct, 2)}
-        log(cd, f"full build-out with '{s['label']}': {sel.full_after_pct:.1f}% canopy ({sel.full_trees} trees)")
+    meta["stats"]["candidatesInDistrict"] = int(in_district(dd).sum())
+    lad = select_sites(dd, cfg, "goal", preset_positions(cfg)).ladder
+    meta["stats"]["ladder"] = {
+        "priorities": lad["priorities"], "firstReachedBy": lad["firstReachedBy"],
+        **{k: {**r, "canopyPct": round(r["canopyPct"], 2)} for k, r in lad["rungs"].items()},
+    }
+    for k, r in lad["rungs"].items():
+        log(cd, f"{k:<8} {r['trees']:>6} trees, canopy {r['canopyPct']:.1f}%")
     write_json(store, pp + "meta.json", meta)
     clear_cache()
 

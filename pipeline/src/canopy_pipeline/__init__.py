@@ -1,7 +1,7 @@
 """Generative Canopy pipeline.
 
-A setting (district, canopy strategy, planting level, three priority sliders with three positions
-each) goes through four steps, each with a replaceable engine:
+A setting (district; canopy strategy streets, public or goal; for goal, three priority sliders with
+three positions each: 29 settings per district) goes through four steps, each with a replaceable engine:
 
     select   -> where the strategy would plant (canopy_pipeline.select)
     shade    -> hourly shade on sidewalks before/after, 8 AM to 5 PM (canopy_pipeline.shade)
@@ -13,4 +13,4 @@ results. The steps run locally (precompute and prebuild CLI, dev server); the de
 the stored files.
 """
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"

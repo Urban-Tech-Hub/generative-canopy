@@ -1,35 +1,44 @@
-"""Strategy + priorities + planting level -> where trees would go.
+"""Strategy + priorities -> where trees would go.
 
 This is an illustration of what a strategy implies, not a site plan (the tool "does not
-choose planting sites"). A strategy is an order of land (config strategies[].landOrder): every
-site in its first group of land classes is planted before any site in the next. Inside a group,
-sites are ranked by a score with three ingredients:
+choose planting sites"). Every strategy plants land in one fixed order of tiers (config
+landTiers): street sites, then public land, then private land. A strategy covers a prefix of
+that order (strategies[].land) and plants all of it, except 'goal', which adds private sites only
+until district canopy reaches the goal (strategies[].stop = canopyGoal).
+
+Inside a tier, sites are ranked by a score (config selection.score):
 
     shade     new shade the tree would cast on sidewalks that are sunny today (m2-hours)
-    priority  closeness to the priorities the board switched on (Off, On, x2)
+    priority  closeness to the priorities the board switched on (Off, On, x2); private tier only
     heat      how hot its surroundings are today (relative felt heat)
 
-Sites are taken in that order while they keep a minimum spacing and a per-lot cap. The list,
-taken to its end, is the full build-out: every plantable site. The planting level decides where
-the engine stops: at the first tree that brings district canopy to the citywide goal, or at the
-end of the list. Both stops are rules, not invented shares, and the goal level is the top of the
-full build-out list. Deterministic: one setting, one layout.
+Street and public sites use fixed weights (shade and heat, never the sliders), so the greedy
+pass over them is the same for every setting: the trees of 'streets' are a prefix of those of
+'public', which are exactly the street and public trees of every 'goal' setting. With every
+slider Off, private sites are ranked by shade and heat alone too.
+
+Sites are taken in that order while they keep a minimum spacing and a per-lot cap. Only sites
+inside the district line are eligible, so no tree is placed or counted in the 300 m buffer.
+Deterministic: one setting, one layout.
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
 from .config import (
+    class_tiers,
     district,
     land_class_ids,
-    planting_level,
+    preset_positions,
     priority_weights,
     size_ids,
     slider_components,
+    strategy,
+    tier_ids,
 )
 from .district import DistrictData
 from .shade.geometry import disc_offsets
@@ -37,57 +46,58 @@ from .shade.geometry import disc_offsets
 
 @dataclass
 class Selection:
-    idx: np.ndarray  # candidate indices planted at this level, in ranked order
+    idx: np.ndarray  # candidate indices planted by this strategy, in ranked order
     added_cells: int  # new canopy cells inside the district
     canopy_after_pct: float
-    full_trees: int  # trees at full build-out (the whole ranked list)
-    full_after_pct: float  # canopy at full build-out
-    goal_pct: float  # the citywide canopy goal used as a stop
+    goal_pct: float  # the canopy goal used as the stop of 'goal'
     goal_reached: bool  # whether this selection brings the district to the goal
+    ladder: dict = field(default_factory=dict)  # every strategy's rung, see ladder()
 
 
-def land_tiers(cfg: dict, strat: dict) -> np.ndarray:
-    """Per land class, the position of its group in the strategy's land order (-1: never planted)."""
-    classes = land_class_ids(cfg)
-    tier = np.full(len(classes), -1, np.int16)
-    for t, group in enumerate(strat["landOrder"]):
-        for k in group:
-            tier[classes.index(k)] = t
-    return tier
+def in_district(dd: DistrictData) -> np.ndarray:
+    """Per candidate, whether it stands inside the district line (not in the buffer around it)."""
+    c = dd.cand
+    col, row = dd.grid.col_row(c["x"], c["y"])
+    ok = (row >= 0) & (row < dd.grid.ny) & (col >= 0) & (col < dd.grid.nx)
+    out = np.zeros(len(col), bool)
+    out[ok] = dd.cd[row[ok], col[ok]]
+    return out
 
 
-def scores(dd: DistrictData, cfg: dict, strat: dict, positions: dict[str, int]) -> np.ndarray:
-    """Score per candidate, used to rank sites inside one group of the strategy's land order."""
+def scores(dd: DistrictData, cfg: dict, positions: dict[str, int], tier: np.ndarray, eligible: np.ndarray) -> np.ndarray:
+    """Score per candidate, used to rank sites inside one land tier. The priority term (with the
+    slider weights) only counts on private land; street and public sites have fixed weights."""
     c = dd.cand
     gain = c["gain"].astype(np.float32)
-    ref = np.percentile(gain, 95) if len(gain) else 1.0
+    ref = np.percentile(gain[eligible], 95) if eligible.any() else 1.0
     shade = np.clip(gain / max(ref, 1e-6), 0, 1)
-
-    w = np.array(priority_weights(cfg, positions), np.float32)
-    if w.sum() > 0:
-        # a site counts for a slider by its closest member component
-        prox = np.stack([c["prox"][:, m].max(axis=1) for m in slider_components(cfg)], axis=1).astype(np.float32) / 255.0
-        prio = prox @ w / w.sum()
-    else:
-        prio = np.zeros(len(gain), np.float32)
-
     heat = c["heat"].astype(np.float32) / 255.0
-    s = strat["score"]
-    return s["shade"] * shade + s["priority"] * prio + s["heat"] * heat
+    w = cfg["selection"]["score"]
+    sc = w["shade"] * shade + w["heat"] * heat
+
+    pw = np.array(priority_weights(cfg, positions), np.float32)
+    private = np.array([not t["public"] for t in cfg["landTiers"]])
+    on = eligible & (tier >= 0) & private[np.maximum(tier, 0)]
+    if pw.sum() > 0 and on.any():
+        # a site counts for a slider by its closest member component
+        prox = np.stack([c["prox"][on][:, m].max(axis=1) for m in slider_components(cfg)], axis=1).astype(np.float32) / 255.0
+        sc[on] += w["priority"] * (prox @ pw / pw.sum())
+    return sc
 
 
-def ranked_sites(dd: DistrictData, cfg: dict, strat: dict, positions: dict[str, int]) -> tuple[np.ndarray, np.ndarray]:
-    """The full build-out in the strategy's order: (candidate indices in planting order, cumulative
-    new canopy cells inside the district after each one)."""
+def ranked_sites(dd: DistrictData, cfg: dict, positions: dict[str, int]) -> tuple[np.ndarray, np.ndarray]:
+    """Every site of every tier in planting order: (candidate indices, cumulative new canopy
+    cells inside the district after each one)."""
+    tier = np.array(class_tiers(cfg), np.int16)[dd.cand["cls"]]
+    elig_mask = in_district(dd) & (tier >= 0)
+    eligible = np.flatnonzero(elig_mask)
+    sc = scores(dd, cfg, positions, tier, elig_mask)
+    # land tiers in order, best score first inside a tier; ties broken by index so results are
+    # reproducible
+    order = eligible[np.lexsort((eligible, -sc[eligible], tier[eligible]))]
+
     c = dd.cand
     grid = dd.grid
-
-    sc = scores(dd, cfg, strat, positions)
-    tier = land_tiers(cfg, strat)[c["cls"]]
-    eligible = np.flatnonzero(tier >= 0)
-    # the strategy's land groups in order, best score first inside a group; ties broken by index
-    # so results are reproducible
-    order = eligible[np.lexsort((eligible, -sc[eligible], tier[eligible]))]
 
     classes = land_class_ids(cfg)
     sizes = cfg["treeSizes"]
@@ -156,28 +166,63 @@ def trees_to_goal(cum: np.ndarray, today_cells: float, district_cells: int, goal
     return min(len(cum), int(np.searchsorted(cum, need - 1e-6, side="left")) + 1)
 
 
-def select_sites(dd: DistrictData, cfg: dict, strat: dict, positions: dict[str, int], level: str) -> Selection:
-    order, cum = ranked_sites(dd, cfg, strat, positions)
-    n_full = len(order)
-    # today's canopy exactly as the summary reports it (canopy.todayPct), not rounded to whole cells,
-    # so the after-figure never reads below it and equals it when no tree is added
-    today_pct = dd.canopy_today_pct
-    today_cells = today_pct / 100 * dd.cd_cells
+def ladder(dd: DistrictData, cfg: dict, order: np.ndarray, cum: np.ndarray) -> dict:
+    """What each strategy plants on one ranked list, with canopy after each, and where the goal
+    is first reached. Street and public rungs do not depend on the sliders; goal and full do."""
+    today = dd.canopy_today_pct
     goal = float(district(cfg, dd.id)["canopyGoal"]["pct"])
-    stop = planting_level(cfg, level)["stop"]
-    k = trees_to_goal(cum, today_cells, dd.cd_cells, goal) if stop == "canopyGoal" else n_full
+    tier = np.array(class_tiers(cfg), np.int16)[dd.cand["cls"][order]]
+    n_tier = np.bincount(tier, minlength=len(cfg["landTiers"]))
+    n_street, n_public, n_all = int(n_tier[0]), int(n_tier[:2].sum()), len(order)
+
+    def pct(k: int) -> float:
+        # today's canopy exactly as the summary reports it, so the after-figure never reads below
+        # it and equals it when no tree is added
+        return today + (100.0 * int(cum[k - 1]) / dd.cd_cells if k else 0.0)
+
+    def reached(k: int) -> bool:
+        return pct(k) >= goal - 1e-9
+
+    k_goal = max(n_public, trees_to_goal(cum, today / 100 * dd.cd_cells, dd.cd_cells, goal))
+    first = None
+    if today >= goal - 1e-9:
+        first = "today"
+    else:
+        for sid, k in (("streets", n_street), ("public", n_public), ("goal", n_all)):
+            if reached(k):
+                first = sid
+                break
+    return {
+        "goalPct": goal,
+        "firstReachedBy": first,  # today | streets | public | goal | None (falls short)
+        "rungs": {
+            "streets": {"trees": n_street, "canopyPct": pct(n_street), "reached": reached(n_street)},
+            "public": {"trees": n_public, "canopyPct": pct(n_public), "reached": reached(n_public)},
+            "goal": {"trees": k_goal, "privateTrees": k_goal - n_public, "canopyPct": pct(k_goal), "reached": reached(k_goal)},
+            "full": {"trees": n_all, "privateTrees": n_all - n_public, "canopyPct": pct(n_all), "reached": reached(n_all)},
+        },
+    }
+
+
+def select_sites(dd: DistrictData, cfg: dict, strategy_id: str, positions: dict[str, int]) -> Selection:
+    """The trees of one setting. For a strategy whose sliders do not apply, its trees do not depend
+    on positions; the goal and full rungs of its ladder are ranked with the default preset."""
+    st = strategy(cfg, strategy_id)
+    rank_by = positions if st["prioritiesApply"] else preset_positions(cfg)
+    order, cum = ranked_sites(dd, cfg, rank_by)
+    lad = ladder(dd, cfg, order, cum)
+    lad["priorities"] = {k: int(v) for k, v in rank_by.items()}
+    n_land = len(st["land"])
+    assert st["land"] == tier_ids(cfg)[:n_land], "a strategy's land must follow the tier order"
+    if st["stop"] == "canopyGoal":
+        k = lad["rungs"]["goal"]["trees"]
+    else:  # every site of its land: the ranked list is ordered by tier
+        k = int((np.array(class_tiers(cfg))[dd.cand["cls"][order]] < n_land).sum())
     added = int(cum[k - 1]) if k else 0
-    full_added = int(cum[-1]) if n_full else 0
-    after = today_pct + 100.0 * added / dd.cd_cells
-    return Selection(
-        idx=order[:k],
-        added_cells=added,
-        canopy_after_pct=after,
-        full_trees=n_full,
-        full_after_pct=today_pct + 100.0 * full_added / dd.cd_cells,
-        goal_pct=goal,
-        goal_reached=after >= goal - 1e-9,
-    )
+    after = dd.canopy_today_pct + 100.0 * added / dd.cd_cells
+    goal = lad["goalPct"]
+    return Selection(idx=order[:k], added_cells=added, canopy_after_pct=after, goal_pct=goal,
+                     goal_reached=after >= goal - 1e-9, ladder=lad)
 
 
 def site_table(dd: DistrictData, cfg: dict, sel: Selection) -> dict:
