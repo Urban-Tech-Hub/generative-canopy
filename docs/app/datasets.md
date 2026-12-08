@@ -7,7 +7,7 @@ The `Plan ref` column is for matching each entry to the planning documents.
 | Status | Meaning | Count |
 |---|---|---|
 | packaged | Real data in the v1.1 package, used as is | 10 |
-| approximate | Stand-in built from real data until the proper source is fetched | 8 |
+| approximate | Stand-in built from real data until the proper source is fetched | 7 |
 | synthetic | Made up so the tool runs end to end; replace before any real use | 5 |
 | planned | Will be used; not wired in yet | 4 |
 | candidate | Under discussion | 2 |
@@ -35,7 +35,6 @@ The `Plan ref` column is for matching each entry to the planning documents.
 | **Public housing developments** `nycha` | NYCHA,  | MapPLUTO lots owned by NYC Housing Authority for now; candidate: NYCHA Public Housing Developments, NYC Open Data phvi-damg (verify), via scripts/fetch_priority_places.py | priority component: public housing; land control: NYCHA campuses | places.json; lots.json | Misses NYCHA land held under other owner names (e.g. some PACT/RAD conversions). |  |
 | **Clinics, hospitals and libraries** `health-libraries` | NYC DCP (MapPLUTO for now),  | MapPLUTO building classes I (hospitals and health), N (homes for the aged and others) and P8 (libraries); to be replaced by the DCP Facilities Database (child care, senior centers, nursing homes, hospitals, clinics, shelters, libraries) | priority component: sensitive uses | places.json | Lots, not entrances, and no capacities. The Brief counts entrances within 50 m from the Facilities Database. |  |
 | **Residents at home** `residential-units` | derived from NYC DCP MapPLUTO,  | MapPLUTO UnitsRes: lots in each district's top quarter by residential units | priority component: residents at home | lots.json; sidewalk_near.u8 | The Brief's method is units summed over the lots fronting each sidewalk segment, times the district's average household size, as a percentile. This cut is a stand-in until Technion's sidewalk segments are in. |  |
-| **Hard-to-cool housing** `hard-to-cool-housing` | derived from NYC DCP MapPLUTO,  | MapPLUTO building classes A, B and C (one- and two-family homes and walk-ups) built before 1970 | priority component: hard-to-cool housing | lots.json; sidewalk_near.u8 | A labeled proxy: the Housing and Vacancy Survey supports this only at sub-borough scale. |  |
 | **Playgrounds** `playgrounds` | NYC Parks,  | parks_properties typecategory Playground / Jointly Operated Playground | overlay in the Priorities view (feeds no priority component) | places.json | Schoolyards to Playgrounds sites and NYCHA play areas are not included. |  |
 | **Shopping streets** `shopping-streets` | derived,  | LION segments fronted by retail lots in MapPLUTO | overlay in the Priorities view (feeds no priority component) | places.json | Alternatives to discuss: DCP commercial overlays, SBS business improvement districts, storefront registry. |  |
 | **Canopy targets** `canopy-targets` | NYC Urban Forest Plan (Apr 2026), 2026 | config/app.json districts[].target | default canopy target per district | config.json | Citywide 30% by 2040 used for every district; whether the plan sets district targets is unverified (nyc.gov blocked from the cloud session). |  |

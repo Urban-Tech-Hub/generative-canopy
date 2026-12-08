@@ -367,7 +367,7 @@ def build_scene() -> Scene:
     #   1 homes, 2 schools and care, 3 bus stops and busy sidewalks
     sc.places = [
         (1, 100, 97, 10),  # a row of homes
-        (1, 44, 138, 11),  # older walk-up houses
+        (1, 44, 138, 11),  # more homes
         (1, 214, 146, 0),  # public housing campus
         (2, 215, 43, 17),  # school
         (2, 30, 27.5, 0),  # older adult center, in a storefront

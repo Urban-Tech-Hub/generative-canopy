@@ -49,7 +49,7 @@ def priority_ids(cfg: dict) -> list[str]:
 
 
 def component_ids(cfg: dict) -> list[str]:
-    """The Brief's five priority components, in config order (bit k and column k in the district data)."""
+    """The four priority components, in config order (bit k and column k in the district data)."""
     return [p["id"] for p in cfg["priorityComponents"]]
 
 

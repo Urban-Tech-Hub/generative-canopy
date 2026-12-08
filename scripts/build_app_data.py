@@ -50,7 +50,7 @@ USES = [
     "cd-boundaries", "building-footprints", "planimetric-sidewalk", "planimetric-roadbed",
     "planimetric-public-plazas", "mappluto", "lion", "parks-properties", "forestry-tree-points",
     "tnc-canopy-2021", "bus-stops", "subway-entrances", "schools", "older-adult-centers", "nycha",
-    "health-libraries", "residential-units", "hard-to-cool-housing",
+    "health-libraries", "residential-units",
     "playgrounds", "shopping-streets", "planting-spaces", "tree-sizes", "canopy-targets",
 ]
 NOT_SUBWAY = ("AMTRAK", "HELLGATE", "LIRR", "LONG ISLAND", "FREIGHT", "BAY RIDGE", "MONTAUK",
@@ -115,13 +115,10 @@ def lot_components(cfg, lots: gpd.GeoDataFrame, cls: pd.Series) -> dict[str, np.
     per sidewalk segment) is built."""
     lc = cfg["lotComponents"]
     units = pd.to_numeric(lots["UnitsRes"], errors="coerce").fillna(0).values
-    year = pd.to_numeric(lots["YearBuilt"], errors="coerce").fillna(0).values
-    bc = lots["BldgClass"].fillna("").str.upper()
     res = units > 0
     cut = np.quantile(units[res], 1 - lc["residentsTopShare"]) if res.any() else np.inf
     return {
         "residents": res & (units >= cut),
-        "hard_to_cool": bc.str[:1].isin(["A", "B", "C"]).values & (year > 0) & (year < lc["hardToCoolBuiltBefore"]),
         "public_housing": (cls == "public_housing").values,
     }
 

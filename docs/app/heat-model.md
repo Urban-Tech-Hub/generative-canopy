@@ -140,10 +140,10 @@ Updated Dec 8 for the re-scope ([ui-rescope.md](ui-rescope.md)).
 
 - [x] Priority sliders: 3 positions each (Off, On, ×2), not 0–100 in steps of 5. There are three
   sliders, not five.
-- [x] Priority types: the Brief's 5 components (residents at home, hard-to-cool housing, public
-  housing, sensitive uses, time exposed) are in `config/app.json → priorityComponents`, read from
-  place layers and tax lots. The three sliders gather them: Homes; Schools and care; Bus stops and
-  busy sidewalks. Playgrounds and shopping streets are shown as overlays only.
+- [x] Priority types: four components (residents at home, public housing, sensitive uses, time
+  exposed; the Brief's hard-to-cool housing was removed Dec 8, no authority defines it) are in
+  `config/app.json → priorityComponents`, read from place layers and tax lots. The three sliders
+  gather them: Homes; Schools and care; Bus stops and busy sidewalks. Playgrounds and shopping streets are shown as overlays only.
 - [x] Canopy target: replaced by 2 planting levels, both rules: to the 30% citywide goal, or full
   build-out. Not the Brief's 3 (modest, ambitious, full build-out).
 - [ ] Infrared.city through their Python SDK, from operator-run batches only; the budget guard

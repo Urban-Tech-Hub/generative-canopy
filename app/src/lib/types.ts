@@ -9,7 +9,7 @@ export interface Priority {
   components: string[];
 }
 
-/** One of the Product Brief's five priority components (used inside the method and in About the data). */
+/** One of the four priority components (used inside the method and in About the data). */
 export interface PriorityComponent {
   id: string;
   label: string;

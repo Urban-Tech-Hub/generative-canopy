@@ -112,12 +112,6 @@
       "caveats": "The Brief's method is units summed over the lots fronting each sidewalk segment, times the district's average household size, as a percentile. This cut is a stand-in until Technion's sidewalk segments are in.", "planRef": ""
     },
     {
-      "id": "hard-to-cool-housing", "name": "Hard-to-cool housing", "provider": "derived from NYC DCP MapPLUTO",
-      "source": "MapPLUTO building classes A, B and C (one- and two-family homes and walk-ups) built before 1970", "vintage": "", "license": "",
-      "status": "approximate", "usedFor": ["priority component: hard-to-cool housing"], "appFiles": ["lots.json", "sidewalk_near.u8"],
-      "caveats": "A labeled proxy: the Housing and Vacancy Survey supports this only at sub-borough scale.", "planRef": ""
-    },
-    {
       "id": "playgrounds", "name": "Playgrounds", "provider": "NYC Parks",
       "source": "parks_properties typecategory Playground / Jointly Operated Playground", "vintage": "", "license": "",
       "status": "approximate", "usedFor": ["overlay in the Priorities view (feeds no priority component)"], "appFiles": ["places.json"],

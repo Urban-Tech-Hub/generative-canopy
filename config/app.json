@@ -3,7 +3,7 @@
   "defaultView": "planted",
   "schemaVersion": 3,
   "dataVersion": "v1",
-  "resultsVersion": "r3",
+  "resultsVersion": "r4",
   "synthetic": true,
   "syntheticNotice": "Synthetic results. Buildings, sidewalks, today's trees and land use are real (NYC open data and TNC/UVM 2021 canopy). Priority places, tree placements, shade and felt heat are placeholders, not model output and not planting proposals. Felt-heat figures in degrees use a made-up scale until Infrared.city results are in.",
   "assumptions": {
@@ -83,8 +83,8 @@
     {
       "id": "homes",
       "label": "Homes",
-      "blurb": "Where the most people live, housing that is hard to keep cool, public housing",
-      "components": ["residents", "hard_to_cool", "public_housing"]
+      "blurb": "Where the most people live, public housing",
+      "components": ["residents", "public_housing"]
     },
     {
       "id": "schools_care",
@@ -99,19 +99,13 @@
       "components": ["time_exposed"]
     }
   ],
-  "_priorities": "The three sliders a board sees. Each gathers one or more of the Product Brief's five priority components (priorityComponents, used inside the method and in About the data); a site counts for a slider by its closest member component.",
+  "_priorities": "The three sliders a board sees. Each gathers one or more of the four priority components (priorityComponents, used inside the method and in About the data); a site counts for a slider by its closest member component. The Product Brief's fifth, hard-to-cool housing, was removed on Dec 8, 2026: no authority or dataset defines it.",
   "priorityComponents": [
     {
       "id": "residents",
       "label": "Residents at home",
       "blurb": "Sidewalks fronting the most homes",
       "source": "approximate: MapPLUTO lots in the district's top quarter by residential units (UnitsRes)"
-    },
-    {
-      "id": "hard_to_cool",
-      "label": "Hard-to-cool housing",
-      "blurb": "Walk-ups and one- to two-family homes built before 1970",
-      "source": "approximate: MapPLUTO building classes A, B and C, built before 1970 (a labeled proxy)"
     },
     { "id": "public_housing", "label": "Public housing", "blurb": "NYCHA campuses", "source": "approximate: MapPLUTO lots owned by NYCHA" },
     {
@@ -191,8 +185,7 @@
   "lotComponents": {
     "_about": "Priority components read from tax lots, with the reach in meters from the lot to the sidewalk it fronts (the Brief's 10 to 15 m).",
     "frontageM": 15,
-    "residentsTopShare": 0.25,
-    "hardToCoolBuiltBefore": 1970
+    "residentsTopShare": 0.25
   },
   "landClasses": [
     { "id": "street", "label": "Street (right of way)", "whoPlants": "streets" },
