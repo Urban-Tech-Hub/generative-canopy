@@ -110,18 +110,28 @@ def main(argv: list[str] | None = None) -> None:
 
         todo = all_settings(cfg, a.district)
         built = 0
+        failed: list[str] = []
         t0 = time.perf_counter()
         for sc in todo:
-            h, _sc, _job = prepare(store, cfg, sc, mode="interactive")
-            if is_ready(store, h):
+            h = None
+            try:  # one bad setting must not end the batch
+                h, _sc, _job = prepare(store, cfg, sc, mode="interactive")
+                if is_ready(store, h):
+                    continue
+                run_all(store, cfg, sc, mode="interactive")
+            except Exception as e:  # noqa: BLE001 - reported below, and in the exit status
+                failed.append(h or json.dumps(sc, sort_keys=True))
+                print(f"prebuild: {failed[-1]} failed: {type(e).__name__}: {e}"[:300], flush=True)
                 continue
-            run_all(store, cfg, sc, mode="interactive")
             built += 1
             if built % 50 == 0:
                 print(f"{built} settings built, {time.perf_counter() - t0:.0f}s", flush=True)
             if a.limit and built >= a.limit:
                 break
-        print(f"prebuild: {built} new settings of {len(todo)} reachable")
+        print(f"prebuild: {built} new settings of {len(todo)} reachable, {len(failed)} failed")
+        if failed:
+            print("failed: " + " ".join(failed[:20]) + (f" ... (+{len(failed) - 20})" if len(failed) > 20 else ""))
+            raise SystemExit(1)
     if a.cmd == "train":
         from .heat.surrogate import train
 

@@ -63,4 +63,6 @@ def who_groups(cfg: dict, rows: list[dict]) -> dict:
         n = sum(by_id[m]["trees"] for m in g["members"] if m in by_id)
         groups.append({"id": g["id"], "label": g["label"], "color": g["color"], "public": bool(g["public"]),
                        "trees": n, "share": n / total})
-    return {"groups": groups, "publicShare": sum(g["share"] for g in groups if g["public"])}
+    # from integer counts, so all-public is exactly 1.0 (a sum of float shares can miss it); 0.0 with no trees
+    public = sum(g["trees"] for g in groups if g["public"])
+    return {"groups": groups, "publicShare": public / total}

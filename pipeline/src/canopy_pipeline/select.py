@@ -146,7 +146,7 @@ def ranked_sites(dd: DistrictData, cfg: dict, strat: dict, positions: dict[str, 
     return np.array(chosen, np.int64), np.array(cum, np.int64)
 
 
-def trees_to_goal(cum: np.ndarray, today_cells: int, district_cells: int, goal_pct: float) -> int:
+def trees_to_goal(cum: np.ndarray, today_cells: float, district_cells: int, goal_pct: float) -> int:
     """How many trees of the ranked list bring district canopy to the goal: the first tree that
     reaches it is the last one planted. Every site if the goal is out of reach, none if it is
     already met."""
@@ -159,19 +159,22 @@ def trees_to_goal(cum: np.ndarray, today_cells: int, district_cells: int, goal_p
 def select_sites(dd: DistrictData, cfg: dict, strat: dict, positions: dict[str, int], level: str) -> Selection:
     order, cum = ranked_sites(dd, cfg, strat, positions)
     n_full = len(order)
-    today_cells = round(dd.canopy_today_pct / 100 * dd.cd_cells)
+    # today's canopy exactly as the summary reports it (canopy.todayPct), not rounded to whole cells,
+    # so the after-figure never reads below it and equals it when no tree is added
+    today_pct = dd.canopy_today_pct
+    today_cells = today_pct / 100 * dd.cd_cells
     goal = float(district(cfg, dd.id)["canopyGoal"]["pct"])
     stop = planting_level(cfg, level)["stop"]
     k = trees_to_goal(cum, today_cells, dd.cd_cells, goal) if stop == "canopyGoal" else n_full
     added = int(cum[k - 1]) if k else 0
     full_added = int(cum[-1]) if n_full else 0
-    after = 100.0 * (today_cells + added) / dd.cd_cells
+    after = today_pct + 100.0 * added / dd.cd_cells
     return Selection(
         idx=order[:k],
         added_cells=added,
         canopy_after_pct=after,
         full_trees=n_full,
-        full_after_pct=100.0 * (today_cells + full_added) / dd.cd_cells,
+        full_after_pct=today_pct + 100.0 * full_added / dd.cd_cells,
         goal_pct=goal,
         goal_reached=after >= goal - 1e-9,
     )

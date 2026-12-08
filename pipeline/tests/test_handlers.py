@@ -37,10 +37,15 @@ def event(method: str, path: str, body: dict | None = None, secret: str = SECRET
     }
 
 
+def with_on_demand(cfg: dict, on: bool) -> dict:
+    return {**cfg, "delivery": {**cfg["delivery"], "onDemand": on}}
+
+
 @pytest.fixture()
-def lam(mini, monkeypatch):
+def lam(mini, cfg, monkeypatch):
     store, _ = mini
     jobs: list[dict] = []
+    monkeypatch.setattr(handlers, "load_config", lambda: with_on_demand(cfg, True))
     monkeypatch.setattr(handlers, "_STORE", store)
     monkeypatch.setattr(handlers, "_launch_step_functions", jobs.append)
     monkeypatch.setenv("CANOPY_ORIGIN_SECRET", SECRET)
@@ -69,6 +74,16 @@ def test_failure_marks_scenario_failed(lam):
     st = read_status(store, h)
     assert st["state"] == "failed" and "shade blew up" in st["error"]
     assert json.loads(handlers.api_handler(event("GET", f"/api/scenarios/{h}"), None)["body"])["state"] == "failed"
+
+
+def test_post_refused_unless_on_demand(lam, cfg, monkeypatch):
+    store, jobs = lam
+    monkeypatch.setattr(handlers, "load_config", lambda: with_on_demand(cfg, False))
+    before = sorted(p for p in store.root.rglob("*"))
+    r = handlers.api_handler(event("POST", "/api/scenarios", scenario()), None)
+    assert r["statusCode"] == 404 and json.loads(r["body"]) == {"error": "not found"}  # as the dev server
+    assert jobs == [] and sorted(p for p in store.root.rglob("*")) == before  # nothing started or written
+    assert handlers.api_handler(event("GET", "/api/health"), None)["statusCode"] == 200
 
 
 def test_api_answers_only_through_cloudfront(lam):

@@ -46,6 +46,31 @@ def test_goal_out_of_reach_plants_every_site(mini, cfg):
     assert len(sel.idx) == sel.full_trees and not sel.goal_reached
 
 
+def test_goal_already_met_adds_nothing_and_keeps_todays_canopy(mini, cfg):
+    store, _ = mini
+    dd = load_district(store, cfg, DID)
+    met = {**cfg, "districts": [{**d, "canopyGoal": {**d["canopyGoal"], "pct": 0.1}} for d in cfg["districts"]]}
+    assert dd.canopy_today_pct > 0.1
+    sel = select_sites(dd, met, strategy(cfg, "people-wait"), {}, "goal")
+    assert len(sel.idx) == 0 and sel.added_cells == 0 and sel.goal_reached
+    assert sel.canopy_after_pct == dd.canopy_today_pct  # exactly what the summary reports as todayPct
+    assert sel.full_after_pct > dd.canopy_today_pct
+
+
+def test_public_share_comes_from_tree_counts(cfg):
+    from canopy_pipeline.whoplants import who_groups
+
+    public = {m for g in cfg["whoGroups"] if g["public"] for m in g["members"]}
+    private = {m for g in cfg["whoGroups"] if not g["public"] for m in g["members"]}
+    # group shares 8/35 + 9/35 + 9/35 + 9/35 sum to 0.9999999999999999 as floats; counts give 1.0
+    rows = [{"id": m, "trees": t} for m, t in zip(sorted(public), [9, 3, 9, 3, 3, 8])]
+    assert who_groups(cfg, rows)["publicShare"] == 1.0
+    rows += [{"id": m, "trees": 0} for m in private]
+    assert who_groups(cfg, rows)["publicShare"] == 1.0
+    assert who_groups(cfg, [{"id": next(iter(private)), "trees": 4}])["publicShare"] == 0.0
+    assert who_groups(cfg, [])["publicShare"] == 0.0  # no trees: 0.0, as before
+
+
 def test_a_strategy_is_an_order_of_land(mini, cfg):
     store, _ = mini
     dd = load_district(store, cfg, DID)
@@ -211,6 +236,29 @@ def test_who_plants_never_names_owners_while_disabled(mini, cfg):
     assert rows["streets"]["owners"] == [] and rows["parks"]["owners"] == [] and rows["houses"]["owners"] == []
     assert rows["houses"]["trees"] > 0 and rows["parks"]["trees"] > 0
     assert sum(r["trees"] for r in rows.values()) == len(sel.idx)
+
+
+def test_prebuild_keeps_going_past_a_failed_setting(tmp_path, monkeypatch, capsys):
+    from canopy_pipeline import run
+    from canopy_pipeline.cli import main
+
+    calls = []
+
+    def fake_run_all(store, cfg, sc, mode, **kw):
+        calls.append(sc)
+        if len(calls) in (2, 5):
+            raise RuntimeError("boom")
+
+    monkeypatch.delenv("CANOPY_BUCKET", raising=False)
+    monkeypatch.setenv("CANOPY_DATA_DIR", str(tmp_path))  # a throwaway store, never build/app-data
+    monkeypatch.setattr(run, "is_ready", lambda store, h: False)
+    monkeypatch.setattr(run, "run_all", fake_run_all)
+    with pytest.raises(SystemExit) as ex:
+        main(["prebuild", "--district", "202", "--limit", "4"])
+    assert ex.value.code == 1 and len(calls) == 6  # went on past both failures to 4 built
+    out = capsys.readouterr().out.splitlines()
+    assert out[-2] == "prebuild: 4 new settings of 216 reachable, 2 failed"
+    assert out[-1].startswith("failed: ") and len(out[-1].split()) == 3
 
 
 def test_named_configurations_and_reachable_settings(cfg):

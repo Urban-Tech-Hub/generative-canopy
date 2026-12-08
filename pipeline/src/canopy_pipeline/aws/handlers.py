@@ -72,6 +72,8 @@ def api_handler(event, context):
     if method == "GET" and path.startswith("/api/scenarios/"):
         return _resp(*api.get_scenario(store, path.rsplit("/", 1)[-1]))
     if method == "POST" and path == "/api/scenarios":
+        if not cfg["delivery"]["onDemand"]:
+            return _resp(404, {"error": "not found"})  # stored results only, as the dev server without --on-demand
         body = event.get("body") or ""
         raw = base64.b64decode(body) if event.get("isBase64Encoded") else body.encode()
         return _resp(*api.post_scenario(store, cfg, raw, _launch_step_functions))
