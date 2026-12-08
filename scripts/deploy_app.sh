@@ -6,9 +6,9 @@
 #   scripts/deploy_app.sh             everything below, in order
 #   scripts/deploy_app.sh inputs      the 6 GeoPackages the build needs, from the v1.1 release
 #   scripts/deploy_app.sh build-data  district files from package/ (scripts/build_app_data.py)
-#   scripts/deploy_app.sh results     canopy precompute, then canopy prebuild (skips stored settings)
+#   scripts/deploy_app.sh results     all 29 settings per district (canopy precompute; prebuild fills gaps)
 #   scripts/deploy_app.sh stack       create/update the stack (SAM; Docker builds the ingest image)
-#   scripts/deploy_app.sh data        upload data/, pipeline-data/, models/ and results/
+#   scripts/deploy_app.sh data        upload data/, pipeline-data/ and results/
 #   scripts/deploy_app.sh app         build and upload the React app
 #   scripts/deploy_app.sh url         print the staging address
 #
@@ -61,9 +61,10 @@ build_data() {
 }
 
 results() {
-  # The named configurations and the heat surrogate trained on them, then every other setting.
-  # Both skip settings already stored. With the stand-in engines this is free; with
-  # Infrared.City, precompute spends the monthly call budget.
+  # Every setting a board can reach, 29 per district (87 in all), each fully simulated with the
+  # precompute engines. Both commands skip settings already stored: prebuild only fills gaps left
+  # by a failed or partial precompute. With the stand-in engines this is free; with Infrared.City,
+  # precompute spends the monthly call budget.
   CANOPY_DATA_DIR="$STORE" uv run canopy precompute
   CANOPY_DATA_DIR="$STORE" uv run canopy prebuild
 }
@@ -84,6 +85,12 @@ served = json.load(open(sys.argv[1]))["resultsVersion"]
 if served != cfg["resultsVersion"]:
     sys.exit(f"{sys.argv[1]} has resultsVersion {served}, config/app.json has {cfg['resultsVersion']}: run build-data")
 todo = all_settings(cfg)
+# 1 setting per district for each strategy whose sliders do not apply, every slider combination
+# for the one where they do: 1 + 1 + 27 = 29 per district, 87 for three districts
+combos = len(cfg["priorityPositions"]) ** len(cfg["priorities"])
+expected = len(cfg["districts"]) * sum(combos if s["prioritiesApply"] else 1 for s in cfg["strategies"])
+if len(todo) != expected:
+    sys.exit(f"the pipeline lists {len(todo)} settings, config/app.json implies {expected}")
 missing = [sc for sc in todo if not is_ready(store, scenario_hash(normalize(sc, cfg)))]
 if missing:
     sys.exit(f"{len(missing)} of {len(todo)} settings are not built for {cfg['resultsVersion']}: run results")
@@ -133,10 +140,9 @@ data() {
   sync_tree "$STORE/results" "s3://$bucket/results" "public, max-age=31536000, immutable"
   aws s3 sync "$STORE/results" "s3://$bucket/results" --exclude '*' --include '*/status.json' \
     --cache-control no-store --no-progress --only-show-errors
-  # not served: pipeline inputs and trained models (never the local work/ files or ledger)
+  # not served: pipeline inputs (never the local work/ files or ledger)
   aws s3 sync "$STORE/pipeline-data/$DATA_VERSION" "s3://$bucket/pipeline-data/$DATA_VERSION" \
     --no-progress --only-show-errors
-  [[ -d "$STORE/models" ]] && aws s3 sync "$STORE/models" "s3://$bucket/models" --no-progress --only-show-errors
   aws cloudfront create-invalidation --distribution-id "$dist" --paths "/data/*" \
     --query 'Invalidation.Id' --output text
 }

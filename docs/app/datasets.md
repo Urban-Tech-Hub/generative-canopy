@@ -56,7 +56,7 @@ The `Plan ref` column is for matching each entry to the planning documents.
 | **DSM and DTM 2021, 50 cm** `dsm-dtm-2021` | NYC OTI lidar via NYS ITS; gridded in this repo, May 2021 | dsm_2021_50cm_m_<cd>.tif, dtm_2021_50cm_m_<cd>.tif | input to the Technion shade model |  | Not used by the synthetic shade, which uses footprint heights instead. |  |
 | **Land cover 2021, 6 inch** `landcover-2021` | TNC / UVM, 2021 | landcover_2021_6in_<cd>.tif | heat surface mix (should replace the polygon approximation) |  |  |  |
 | **Shade model outputs** `technion-shade` | Technion BDAR lab,  | S3 inbox/technion/ drops (docs/app/shade-drop-contract.md) | baseline shade; per-site shade footprints | shade_base.u8 | Synthetic geometric shade stands in until the first drop. |  |
-| **Felt heat simulations** `infrared-heat` | Infrared.City,  | Infrared.City API (precompute only, quota-guarded) | baseline and preset heat; training data for the heat surrogate | heat_base.u8 | A synthetic stand-in function produces heat until the API is wired. |  |
+| **Felt heat simulations** `infrared-heat` | Infrared.City,  | Infrared.City API (precompute only, quota-guarded) | baseline heat; heat for every stored setting (29 per district) | heat_base.u8 | A synthetic stand-in function produces heat until the API is wired. |  |
 
 ## Candidate
 

@@ -6,8 +6,8 @@ draft is built on what the calculator actually publishes (data build of Oct 31, 
 public files on Dec 7.
 
 > **Superseded in part (note added Dec 8, 2026).** Late on Dec 7 the approach changed. Technion's
-> prediction model supplies SI and SAI for **every planting plan** (2,916 per district, 8,748 in
-> all), from the tree layouts UTH's placement engine produces; the engine is deterministic, so each
+> prediction model supplies SI and SAI for **every planting plan** (29 per district, 87 in
+> all, since the design locked on Dec 8), from the tree layouts UTH's placement engine produces; the engine is deterministic, so each
 > setting has one fixed layout. **No full USAM runs are planned**, and the three-options framing is
 > dropped. Still open, for the Dec 9 call: whether the lab runs the model on UTH's files or shares it
 > for UTH to run. The Product Brief (Shade layer) is the current record. The sections below that
@@ -46,7 +46,7 @@ Three ways to connect them are under discussion with the BDAR lab (Dec 7, 2026):
 | How it works | The public uses Technion's calculator; strategies are added as preset selections of streets | UTH sends one tree layout per scenario; Technion runs its full shade model on each, buildings unchanged | UTH's build applies the calculator's tables, curves and arithmetic to every setting |
 | UTH sends | Strategy definitions, as lists of streets | Tree rows per scenario (file U2 below) | Nothing per setting; check files U1 and U2 for a few |
 | Technion sends | The extended calculator | SI and SAI per street and sidewalk, per scenario | Tables T1 to T6 below, once per data build |
-| Settings with SI and SAI | Any streets a user selects | The scenarios sent: a few, against 2,916 settings per district | All 2,916 per district |
+| Settings with SI and SAI | Any streets a user selects | The scenarios sent: a few, against 29 settings per district | All 29 per district |
 | A new assumption (crown size) | On screen | A new run | In UTH's build |
 | Trees off the street | Outside the street model | Counted | Outside the curves; UTH's shade engine only |
 | To settle | Where heat, off-street planting and engagement findings appear | Number of scenarios, formats, dates | Technion's agreement to the use; checks against full runs |
@@ -66,7 +66,7 @@ Four decisions on our side:
 
 1. **The number shown on streets** is SI and SAI from Technion's prediction model, credited to the
    lab. Where a layout has a full run, the run's values are shown and marked Simulated; elsewhere
-   Estimated, the same labels as heat. Figures from our own shade engine carry their own names (for
+   Estimated. Figures from our own shade engine carry their own names (for
    example "share of sidewalk shaded at 4 PM") and are kept separate from SI and SAI.
 2. **Today's shade comes from Technion's hourly maps** (T7 below), so the shadow picture and the
    indices agree on and off the street. Our own building shadows stand in until the maps arrive.
@@ -75,7 +75,7 @@ Four decisions on our side:
    shadows of new crowns on today's hourly shade and totals a selection. No server or paid engine
    runs while people use the tool.
 
-What this asks of Technion. None of it grows with the number of settings (8,748):
+What this asks of Technion. None of it grows with the number of settings (87):
 
 | What | How many | Status |
 |---|---|---|
@@ -88,7 +88,7 @@ What this asks of Technion. None of it grows with the number of settings (8,748)
 Things that would change those counts: a second design day doubles the hourly maps; extending the
 slider to 7 PM adds two modeled hours per district; a run without trees, for a buildings-or-canopy
 legend, doubles the maps; curves that depend on tree size mean up to three curve sets per district
-in place of one. Strategy, planting level and priority settings change only our layouts.
+in place of one. Strategy and priority settings change only our layouts.
 
 ## The shared unit: Technion's street segment
 
@@ -198,7 +198,7 @@ SAI, with today's buildings and trees.
 
 ## How our tool uses them: shade for any setting, with no call to Technion
 
-For each of the 8,748 settings (2,916 per district):
+For each of the 87 settings (29 per district):
 
 1. The placement engine picks tree sites and sizes. Each new tree is assigned to the street `oid`
    whose polygon its crown covers.
@@ -211,7 +211,7 @@ For each of the 8,748 settings (2,916 per district):
 It also works backwards, which is what the placement engine needs on streets: from a target SAI, the
 curve gives the least canopy a street needs, and crown area turns that into a number of trees.
 
-This is arithmetic on stored tables, so all 8,748 settings take minutes on our side.
+This is arithmetic on stored tables, so all 87 settings take minutes on our side.
 
 ### The arithmetic, as the calculator does it
 
@@ -294,7 +294,7 @@ These are the real open points; each becomes a question below.
 |---|---|---|
 | Shade science | SOLWEIG simulations, the indices, the model behind the curves, their accuracy figures | Uses the tables as delivered; reports Technion's accuracy figures |
 | Segments | Street and sidewalk geometry with stable ids | Uses them as the shared unit for priority places and placement |
-| Where trees go | The canopy a street needs for a shade target | Candidate sites, strategies, priority settings, planting levels, the placement engine |
+| Where trees go | The canopy a street needs for a shade target | Candidate sites, strategies, priority settings, the placement engine |
 | After-planting shade | The curves and the law; full simulations of a few layouts as a check | Applies the curves to every setting; stores the results |
 | Heat | (none) | Infrared.city UTCI on the same layouts |
 | Public tool | Credited as the shade authority, with model build date | Pipeline, interface, hosting, release schedule |
@@ -339,7 +339,7 @@ These are the real open points; each becomes a question below.
 9. **Range of the prediction model.** Where does it apply and where does it not, for example how
    far beyond today's canopy, or for very narrow streets?
 10. **Number of full runs.** About 6 layouts per district would let us check the prediction across
-    strategies and planting levels. What number is practical?
+    strategies and priority settings. What number is practical?
 
 The Brief's open item on Technion shade inputs (SI scaling across districts, SAI class labels for
 NYC, design day, aggregation to NTAs) still applies.

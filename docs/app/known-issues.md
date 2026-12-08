@@ -1,6 +1,6 @@
 # Known issues: review of Dec 7, 2026
 
-> **Update, Dec 8, 2026.** The interface re-scope ([ui-rescope.md](ui-rescope.md)) changed several
+> **Update, Dec 8, 2026.** The design locked that day ([ui-rescope.md](ui-rescope.md)) changed several
 > items below. The review is kept as written; this note says what holds now.
 >
 > - **Issue 3 is fixed.** Below 900 px the map fits the district with a small padding (24 px), so
@@ -12,6 +12,10 @@
 > - **Issue 5 has changed.** The app no longer polls a run, so one failed status check can no
 >   longer stop it. There is still no retry button: after a failed read, moving any control (or
 >   moving it back) or reloading the page tries again.
+> - **Issue 6 is fixed.** Only sites inside the district line are eligible, so no tree is placed or
+>   counted in the 300 m buffer, and shade and heat summaries cover the district only
+>   (`pipeline/src/canopy_pipeline/select.py`, `run.py`; results `r5`). In the placeholder data this
+>   cut tree counts by 24% in Bronx 2 and Brooklyn 5 and 36% in Queens 4; canopy barely moved.
 > - **Issues 1 and 16 are resolved by removal.** The public stack (`infra/app/template.yaml`) no
 >   longer has an API: the `/api/*` route, its Lambda, the Step Functions pipeline and its
 >   functions are gone. The stack serves stored files only, so no request can start a run. This
@@ -75,8 +79,8 @@ not cover. "Run" means the reviewer reproduced it; "read" means it was confirmed
 
 ## Behind the decisions
 
-Rewritten Dec 8. The sliders, planting levels, hours, prebuilding and the Simulated or Estimated
-labels (in About the data) are now in the code ([ui-rescope.md](ui-rescope.md)). Still behind (the
+Rewritten Dec 8. The three strategies, the sliders, the hours and building every setting ahead,
+fully simulated, are now in the pipeline ([ui-rescope.md](ui-rescope.md)). Still behind (the
 code checklist is in [heat-model.md](heat-model.md)):
 
 - **No engine reads Technion's Shade Index (SI) and Shade Availability Index (SAI).** These are the

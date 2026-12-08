@@ -7,13 +7,16 @@ it understands to be decided, what is now out of step, and the changes it asks f
 This repository is public. Nothing here quotes correspondence or covers budgets or contacts; keep it
 that way when editing this file.
 
-## Update, Dec 8: interface re-scope
+## Update, Dec 8: design locked
 
-Later on Dec 8 the interface, config and pipeline were re-scoped; [ui-rescope.md](ui-rescope.md)
-records the review, the choices and what changed. A setting is now a district, a canopy strategy
-(an order of land), a planting level (to the 30% goal, or full build-out) and three sliders with
-three positions: 216 per district, all built ahead. The Settings row of section 2 and section 5
-below are superseded by it. The rest of this file is left as written.
+Later on Dec 8 the project owner locked a new design; [ui-rescope.md](ui-rescope.md) records the
+review, the choices and what changed. A setting is now a district and one of three canopy
+strategies, each including the one before (street trees; streets and public land; to the 30%
+goal). Three sliders with three positions steer only the third: 1 + 1 + 27 = 29 settings per
+district, 87 in all, all built ahead and fully simulated (results `r5`). Planting levels, the four
+earlier strategies and the heat estimate are gone. The Settings, Heat and engine-rules rows of
+section 2 are updated to match, and section 5 is superseded. The rest of this file is left as
+written.
 
 ## 1. What this session holds
 
@@ -36,12 +39,12 @@ Check these against your own record and tell the user where they differ.
 
 | Topic | Decision | Decided | In the code? |
 |---|---|---|---|
-| Settings | 4 strategies × 3 planting levels × 243 priority mixes (five sliders, three positions each) = 2,916 per district, 8,748 in all. Every setting is built ahead and served as stored files | Dec 5 | No. The app has seven sliders 0 to 100 and a free canopy target |
-| Heat | Infrared.city standard UTCI. About 48 simulated configurations per district, 10 more held back per district as a test. A small model estimates the other settings. Results are labelled Simulated or Estimated. No paid engine runs while people use the tool | Dec 5 | No. Heat is synthetic; no key, no request mapping |
+| Settings | Three canopy strategies, each including the one before; three sliders (three positions each) that apply to the third only: 29 per district, 87 in all. Every setting is built ahead and served as stored files. Replaces the Dec 5 count of 2,916 per district (8,748 in all) | Dec 8 (locked) | Yes in the pipeline and config; the app is being brought in line |
+| Heat | Infrared.city standard UTCI. All 29 settings per district plus a baseline are simulated (proposed Dec 8, to settle with the heat budget); no estimated heat, so no Simulated or Estimated label. No paid engine runs while people use the tool | Dec 5, revised Dec 8 | Partly. Every setting is a full run of the stand-in engine; no Infrared.city key or request mapping |
 | Shade on streets | Technion's SI per street and SAI per sidewalk, from the lab's prediction model, for every planting plan. No full simulation runs are planned. Future values are labelled as predictions. The lab is credited wherever SI and SAI appear | Dec 7 (evening) | No. No engine reads the lab's street tables yet |
 | Technion's calculator | Not the public tool. Developing it as an expert tool for planners and officials is a separate workstream | Dec 7 | n/a |
 | Shade off the street | UTH's own shade engine, for the whole 3D model; its figures carry their own names and stay separate from SI and SAI | Dec 7 | Partly. A geometric stand-in exists |
-| UTH shade engine rules | After planting = `1 - (1 - today)(1 - new)`. Hours 8 AM to 5 PM daylight time (the ten hours SAI counts). Figures of record built ahead; the browser draws new-crown shadows | Dec 7 | No. Hours are 9 to 19; hourly shade is stored per setting and drawn on sidewalks only |
+| UTH shade engine rules | After planting = `1 - (1 - today)(1 - new)`. Hours 8 AM to 5 PM daylight time (the ten hours SAI counts). Figures of record built ahead; the browser draws new-crown shadows | Dec 7 | Partly. Hours are 8 to 17; hourly shade is still stored per setting and drawn on sidewalks only |
 | Who runs what | UTH holds the pipeline, the public interface and hosting | Standing | Yes |
 
 ## 3. New information from the lab, Dec 8
