@@ -24,6 +24,7 @@ Related pages:
 - [datasets.md](datasets.md): the dataset registry.
 - [technion-integration.md](technion-integration.md): proposed split of work and exchanges with Technion (draft).
 - [shade-drop-contract.md](shade-drop-contract.md): the file format for the Technion lab.
+- [HANDOFF.md](HANDOFF.md): state of the repo session on Dec 8, 2026, for the session that keeps the Brief and deck.
 - [heat-model.md](heat-model.md): Infrared.city costs, the heat estimates for slider settings and their acceptance test.
 - [known-issues.md](known-issues.md): the review of Dec 7, 2026, with what to fix before sharing the tool.
 
