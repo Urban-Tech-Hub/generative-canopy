@@ -147,7 +147,7 @@ No shade or heat decision since Dec 5 is in the code. The list is in
 [known-issues.md](known-issues.md) ("Behind the decisions") and [heat-model.md](heat-model.md). In
 short: the sliders and planting levels; the hours; an engine that reads the lab's street tables; a
 shade layer over the whole scene with shadows drawn in the browser; the Simulated and Estimated
-labels; and the on-demand route, which is still in the public stack.
+labels; and the on-demand route (since removed from the public stack, Dec 8).
 
 ## 6. Open questions for the user
 
@@ -158,7 +158,7 @@ labels; and the on-demand route, which is still in the public stack.
 2. **The open-space polygon layer.** Which spaces go in, and at what unit: single lots, or lots
    grouped by block and land type?
 3. **Where the street model is evaluated**: in the build (recommended) or in the browser.
-4. **On-demand runs** in the public stack: recommended to remove ([WAITING-ON-YOU.md](WAITING-ON-YOU.md), row 9).
+4. **On-demand runs** in the public stack: removed Dec 8 ([WAITING-ON-YOU.md](WAITING-ON-YOU.md), row 9).
 5. **The Dec 5 suggestion cards** in the Brief are still pending.
 
 ## 7. Rules both sessions should keep

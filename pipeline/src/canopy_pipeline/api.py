@@ -1,14 +1,16 @@
-"""HTTP API, independent of how it is hosted (dev server or Lambda behind CloudFront).
+"""HTTP API of the local dev server (devserver.py). The deployed stack has no API: it serves
+stored results only.
 
     POST /api/scenarios          body: scenario -> 200 {hash, state: ready} if cached,
                                                    202 {hash, state: queued|running} otherwise
+                                 (only with `canopy serve --on-demand`)
     GET  /api/scenarios/<hash>   -> status (404 if unknown)
     GET  /api/health             -> {ok, resultsVersion}
 
 Browsers normally skip the API entirely: they compute the scenario hash themselves and fetch
-results/<hash>/summary.json from CloudFront. The API is only hit on a cache miss.
+results/<hash>/summary.json. The API is only hit on a miss, in development.
 
-The public API can never choose an engine or spend paid API quota: it always launches the
+The API can never choose an engine or spend paid API quota: it always launches the
 "interactive" engines from config/app.json, and allowPaid is false.
 """
 

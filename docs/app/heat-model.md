@@ -151,8 +151,8 @@ Updated Dec 8 for the re-scope ([ui-rescope.md](ui-rescope.md)).
 - [ ] Heat model: shade gained × surface type × open sky, trained on the simulated configurations;
   the held-out test above as a precompute step that writes its results to the methods page.
 - [x] Prebuild every reachable setting and serve them as static files (`canopy prebuild`; the
-  public app only reads stored files). The on-demand route is still in the AWS stack, and
-  `deploy_app.sh` does not run `prebuild` yet.
+  public app only reads stored files). The on-demand route is out of the AWS stack (Dec 8), and
+  `deploy_app.sh results` runs `precompute` and `prebuild`.
 - [x] UI, as re-scoped: the Heat view shows a map of where it gets cooler and one sentence, with
   "about the same" below the measured error. Heat-stress bands, the UTCI label and Simulated or
   Estimated are in About the data, not on every heat view. Degrees are on a made-up scale until

@@ -1,9 +1,8 @@
 """The pipeline for one setting, as four resumable steps that talk through the store.
 
 Every setting is built ahead by an operator (`canopy precompute`, `canopy prebuild`); the public
-tool only reads the files below. Locally run_all() calls the steps in order; in AWS each is a Lambda task in
-the Step Functions state machine (infra/app/template.yaml), so a slow real engine can replace a
-step without touching the others.
+tool only reads the files below. run_all() calls the steps in order (CLI and dev server); keeping
+them separate lets a slow real engine replace a step without touching the others.
 
     results/<hash>/scenario.json   normalized request
     results/<hash>/status.json     queued | running | ready | failed   (no-store)

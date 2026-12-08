@@ -18,7 +18,7 @@ Brief, the pipeline deck and the work plan carry the same choices as proposed ed
 
 | Topic | Product Brief | Decided Dec 8 |
 |---|---|---|
-| Priorities | Five sliders (the five priority components), three positions each, plus named presets | **Three sliders**, three positions each (off, on, counted double): Homes; Schools and care; Bus stops and busy sidewalks. The five components stay inside the method and in About the data. No presets on screen |
+| Priorities | Five sliders (the five priority components), three positions each, plus named presets | **Three sliders**, three positions each (off, on, counted double): Homes; Schools and care; Bus stops and busy sidewalks. Four priority components stay inside the method and in About the data (residents at home, public housing, sensitive uses, time exposed); Homes gathers residents at home and public housing. No presets on screen |
 | Planting level | Three: modest, ambitious, full build-out. The first two were shares still to be set | **Two, both rules**: plant down the list until the district reaches the citywide goal of 30% canopy, or full build-out (every plantable site). No share or tree count is invented |
 | Canopy strategy | Decides which land gets trees first; full build-out is every site the strategy allows | **An order of land.** A strategy plants its own land first, then the rest, so every strategy can reach the goal. Strategies differ in who has to plant on the way there |
 | Main view | Today against planted, with the change map as the default; A/B comparison of two strategies | **Today / Planted / Change**, opening on Planted. No A/B view |
@@ -65,7 +65,7 @@ Two consequences to confirm:
 - Step 05: the six groups.
 - Limits: "Does not predict temperatures" is now "Does not forecast a day's temperature".
 
-**Configuration** (`config/app.json`, schema 3, results `r3`)
+**Configuration** (`config/app.json`, schema 3, results `r4`)
 
 - `priorities` (the three sliders, each gathering some of `priorityComponents`), `plantingLevels`
   (`goal`, `full`), `strategies[].landOrder`, `whoGroups` (six, gathering the ten `whoPlants` land
@@ -98,18 +98,16 @@ Two consequences to confirm:
 
 **Data build** (`scripts/build_app_data.py`)
 
-- Priority components are read from tax lots and place layers: residents at home (the district's
-  top quarter of lots by residential units), hard-to-cool housing (a labeled proxy: building
-  classes A, B and C built before 1970), public housing, sensitive uses and time exposed. All are
-  approximate or synthetic; see [datasets.md](datasets.md).
+- Four priority components are read from tax lots and place layers: residents at home (the
+  district's top quarter of lots by residential units), public housing, sensitive uses and time
+  exposed. All are approximate or synthetic; see [datasets.md](datasets.md).
+- Hard-to-cool housing was removed on Dec 8 because no authority defines it.
 
 ## Still open
 
-1. **The public stack still defines the route that computes a setting on request**
-   ([known-issues.md](known-issues.md), issue 1). With 216 settings per district it is not needed.
-   The app does not call it, and the API now refuses it while `delivery.onDemand` is off in
-   `config/app.json`. Taking the route and its pipeline out of `infra/app/template.yaml` is a
-   decision for the project lead.
+1. **Done Dec 8: the route that computed a setting on request is gone.** The project lead decided
+   to remove it. `infra/app/template.yaml` now serves stored files only, with no API
+   ([known-issues.md](known-issues.md), issue 1).
 2. **Technion's Shade Index and Shade Availability Index are not connected.** The shade headline
    is the tool's own figure, the share of sidewalk in shade, and About the data says so. No engine
    reads the lab's street tables yet ([technion-integration.md](technion-integration.md)).
@@ -118,8 +116,8 @@ Two consequences to confirm:
    46 °C so the interface can be judged. Real values arrive with Infrared.city results.
 5. **Names are placeholders**: the four strategies, their land orders and score weights, and the
    wording of the three sliders and their positions.
-6. **How the three sliders gather the five components** is a first proposal: Homes gathers
-   residents at home, hard-to-cool housing and public housing; Schools and care is sensitive uses;
+6. **How the three sliders gather the four components** is a first proposal: Homes gathers
+   residents at home and public housing; Schools and care is sensitive uses;
    Bus stops and busy sidewalks is time exposed.
 7. **A summary by block or neighborhood** (the Brief's "unit of summary") is not built.
 8. **Which named configurations are simulated** (32 per district proposed above) is for the heat

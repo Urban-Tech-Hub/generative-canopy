@@ -39,17 +39,20 @@ Related pages:
                         https://<random>.cloudfront.net   (unlisted, noindex, no password)
                                         │
                       CloudFront (PriceClass_100, HTTP/2+3, security headers, CSP)
-        ┌──────────────────────┬────────┴─────────────┬───────────────────────────┐
-        │ /  /assets/*         │ /data/*  /results/*  │ /api/*                    │
-        ▼                      ▼                      ▼                           │
-   S3 app bucket          S3 data bucket          HTTP API ─► ApiFunction ────────┘
-   (React build)          (district files,        (throttled)   │  checks x-gc-origin-verify
-                           cached results)                      ▼
-                                 ▲                   Step Functions: Select → Shade → Heat → Summarize
-                                 └──── results/<hash>/ ────────┘      (any failure → MarkFailed)
-                                                                      Heat may call Infrared.city
-   inbox/technion/<drop>/manifest.json ─► EventBridge ─► TechnionIngest (re-baselines a district)
+        ┌──────────────────────┬────────┴─────────────┐
+        │ /  /assets/*         │ /data/*  /results/*  │
+        ▼                      ▼                      │
+   S3 app bucket          S3 data bucket ◄────────────┘
+   (React build)          (district files, prebuilt results)
+                                 ▲
+                                 └── scripts/deploy_app.sh uploads build/app-data from a laptop,
+                                     after canopy precompute and canopy prebuild
+
+   inbox/technion/<drop>/manifest.json ─► EventBridge ─► TechnionIngest (optional, private)
 ```
+
+The stack has no API and computes nothing for visitors. Its one function, TechnionIngest, runs only
+when a Technion drop is uploaded to the bucket's private `inbox/technion/` folder.
 
 **A scenario is identified by its content.** A setting is a district, a strategy, a planting level
 (`goal` or `full`) and the position of each of the three priority sliders (0, 1 or 2). Every input
@@ -65,9 +68,8 @@ which are static, immutable and cached at the edge. Nothing a visitor does start
 a setting has not been built, the app says "This combination has not been built yet." For
 development, `uv run canopy serve --on-demand` lets the local server build a missing setting when
 the app asks for it (`config/app.json → delivery.onDemand`, which must stay false in any deployed
-copy). The public stack in `infra/app` still contains the on-demand route (`/api/scenarios` and the
-Step Functions run in the diagram above). The app no longer calls it and the API refuses it while
-`delivery.onDemand` is false; whether to take it out of the stack is undecided ([known-issues.md](known-issues.md), issue 1).
+copy). The public stack in `infra/app` has no on-demand route: it was removed on Dec 8, 2026
+([known-issues.md](known-issues.md), issue 1).
 
 **From strategy and priorities to planting locations** (`pipeline/src/canopy_pipeline/select.py`):
 
@@ -129,8 +131,8 @@ the hours are in the code so far:
 Still open: resolution in the browser (2 m proposed), the size and shape of new crowns, flat ground
 or terrain.
 
-**Paid calls are fenced.** Only operator-started precompute runs set `allowPaid`, and public POSTs
-never do. Each Infrared call first takes one unit from a monthly ledger (DynamoDB in AWS, a local
+**Paid calls are fenced.** Only operator-started precompute runs set `allowPaid`; the dev server's
+on-demand builds never do. Each Infrared call first takes one unit from a monthly ledger (DynamoDB in AWS, a local
 file otherwise). `infrared.monthlyCallBudget` is 0 by default, which blocks every call. The key is
 read at call time from SSM Parameter Store (`/generative-canopy/infrared/api-key`) and is never
 kept in code, config or results.
@@ -159,11 +161,11 @@ The URL hash carries the full state, so any view can be shared as a link.
 | Staging address | Own random `*.cloudfront.net` distribution in its own stack | Leaves the landing page and its stack alone |
 | Access | Unlisted, no password; `noindex` header and meta tag | Easy to share with partners for review |
 | Data | Real geometry, synthetic results, permanent banner | The UI and pipeline can be judged now; numbers can't |
-| Infrastructure as code | AWS SAM (`infra/app/template.yaml`) | Lambda and Step Functions are first class; one template |
+| Infrastructure as code | AWS SAM (`infra/app/template.yaml`) | One template; SAM builds the image for the optional Technion ingest function |
 | Compute | Every setting built ahead and stored (216 per district). The 32 named configurations per district use the precompute engines; the rest use cheap engines and a heat estimate trained on the named ones. The public tool only reads stored files | Keeps Infrared.city calls inside a budget you set, and no visitor can start a run |
 | Technion shade | Proposed: the tool reads Technion's per-street tables and shade curves and applies them to each setting ([technion-integration.md](technion-integration.md)) | Their model stays theirs; nothing is called live |
 | Frontend | React + TypeScript + Vite + MapLibre + deck.gl | 3D buildings and trees, binary layers, no tile server |
-| Priorities | Three sliders (Homes; Schools and care; Bus stops and busy sidewalks), each Off, On or ×2. They gather the Brief's five priority components (`priorityComponents`) | Keeps the question at the strategy level, and keeps every setting computable ahead of time (Dec 8, [ui-rescope.md](ui-rescope.md)) |
+| Priorities | Three sliders (Homes; Schools and care; Bus stops and busy sidewalks), each Off, On or ×2. They gather four priority components (`priorityComponents`); the Brief's fifth, hard-to-cool housing, was dropped because no authority defines it | Keeps the question at the strategy level, and keeps every setting computable ahead of time (Dec 8, [ui-rescope.md](ui-rescope.md)) |
 | Planting level | Two rules: plant down the ranked list until district canopy reaches the goal, or full build-out (every plantable site). The goal is `districts[].canopyGoal`, 30 % (the citywide goal) until a district figure is found | No share or tree count is invented (Dec 8) |
 | Time | Hourly scrubber, 8 AM to 5 PM on July 21; heat over 1 to 5 p.m. (placeholder) | The ten hours Technion's SAI counts (Dec 7) |
 | Datasets | Registry in `config/datasets.json`, rendered to [datasets.md](datasets.md) and shown in the app | One list to compare against the plan |
@@ -177,16 +179,16 @@ app/                       React app (Vite). src/lib: hashing, sun, data loading
                            src/state: store and URL; src/map: deck.gl layers; src/panels: UI
 pipeline/                  Python package canopy_pipeline (numpy only at runtime)
   src/canopy_pipeline/     scenario, select, shade/, heat/, run (the 4 steps), api, devserver,
-                           aws/handlers (Lambda entry points), store (local folder or S3), cli
+                           aws/handlers (Technion ingest Lambda), store (local folder or S3), cli
   tests/                   pytest; tests/data holds the hash test vectors shared with the app
-  Dockerfile               one arm64 Lambda image for every function
+  Dockerfile               arm64 Lambda image for the Technion ingest function
 config/app.json            districts, strategies, levels, priorities, engines, versions, design day
 config/datasets.json       dataset registry
 infra/app/                 SAM template and samconfig for the tool's stack
 scripts/build_app_data.py  v1.1 package → district files (build/app-data/)
 scripts/fetch_priority_places.py   real priority places from NYC Open Data / data.ny.gov
 scripts/render_datasets.py config/datasets.json → docs/app/datasets.md
-scripts/deploy_app.sh      laptop deploy: inputs, build-data, precompute, stack, data, app
+scripts/deploy_app.sh      laptop deploy: inputs, build-data, results, stack, data, app
 build/app-data/            local store, same layout as the S3 data bucket (gitignored)
 ```
 
@@ -210,13 +212,13 @@ stores about 1.5 to 5 MB uncompressed (Brooklyn 5 is the largest), about 2 GB fo
 
 For frontend work, run `npm run dev` in `app/` next to `uv run canopy serve`. Vite proxies `/api`,
 `/data` and `/results` to port 8787 (or to `CANOPY_DEV_API`). The server only serves stored files.
-Start it with `--on-demand` to have it build a setting that is not stored yet, running the same four
-steps as Step Functions in a background thread (development only).
+Start it with `--on-demand` to have it build a setting that is not stored yet, running the four
+pipeline steps in a background thread (development only).
 
 Tests:
 
 ```bash
-uv run pytest -q pipeline                     # pipeline, handlers, Technion ingest
+uv run pytest -q pipeline                     # pipeline, dev-server API, Technion ingest
 (cd app && npm test && npm run typecheck)     # hashing parity, sun, rasters, URL state
 uv run ruff check pipeline scripts
 uv run python scripts/render_datasets.py --check
@@ -242,11 +244,11 @@ registry or your AWS account, so these steps were written and checked here but n
 **You need:**
 
 - AWS CLI v2, signed in to the account that hosts the landing page (or another), with rights to
-  create CloudFormation, IAM roles, Lambda, ECR, S3, CloudFront, Step Functions, DynamoDB,
-  EventBridge and Budgets resources.
+  create CloudFormation, IAM roles, Lambda, ECR, S3, CloudFront, DynamoDB, EventBridge and
+  Budgets resources.
 - SAM CLI.
-- Docker, running. The image is arm64: native on Apple Silicon; on Intel it needs Docker's
-  QEMU emulation, which is slower but works.
+- Docker, running, for the Technion ingest function's image only. The image is arm64: native on
+  Apple Silicon; on Intel it needs Docker's QEMU emulation, which is slower but works.
 - Node 20 or newer, and uv.
 
 **First deploy** (about 15 minutes; most of it is CloudFront):
@@ -254,32 +256,31 @@ registry or your AWS account, so these steps were written and checked here but n
 ```bash
 git checkout claude/aws-stack-scaffolding-ebsvxh
 uv sync
-ALERT_EMAIL=you@example.org scripts/deploy_app.sh    # inputs → build-data → precompute → stack → data → app
+ALERT_EMAIL=you@example.org scripts/deploy_app.sh    # inputs → build-data → results → stack → data → app
 scripts/deploy_app.sh url                            # the staging address
 ```
 
 `ALERT_EMAIL` is optional. With it, the stack adds a monthly AWS Budget, `MonthlyBudgetUsd`
 (default $25), that emails at 80 % of actual spend and at 100 % of forecast spend.
 
-The `stack` step does the following:
+The `results` step runs `canopy precompute` and then `canopy prebuild`. Both skip settings already
+stored, so a second run is quick. The full first build takes about half an hour.
 
-1. Creates `.app-origin-secret` (gitignored) on the first run. CloudFront sends this secret to the
-   API as a header, so the API answers only through CloudFront. Keep the file: losing it means a
-   new secret and a CloudFront update.
-2. Runs `sam validate --lint`, `sam build` (Docker builds `pipeline/Dockerfile`) and `sam deploy`.
-3. SAM creates the ECR repositories it needs and pushes the image.
+The `stack` step runs `sam validate --lint`, `sam build` (Docker builds `pipeline/Dockerfile`) and
+`sam deploy`. SAM creates the ECR repository and pushes the image.
+
+The `data` step stops before uploading if `build/app-data/data/<v>/config.json` has a different
+`resultsVersion` from `config/app.json` (run `build-data`), or if any of the 648 settings is not
+built (run `results`).
 
 **Later deploys.** Each step can run on its own:
 
 | Changed | Run |
 |---|---|
 | Frontend code | `scripts/deploy_app.sh app` |
-| Pipeline code, template | `scripts/deploy_app.sh stack` |
-| District data (new places, a Technion drop, a new package) | `scripts/deploy_app.sh build-data`, bump `resultsVersion`, then `precompute`, `uv run canopy prebuild`, `data`, `app` |
+| Template, or the ingest code | `scripts/deploy_app.sh stack` |
+| District data (new places, a Technion drop, a new package) | Bump `resultsVersion`, then `scripts/deploy_app.sh build-data`, `results`, `data`, `app` |
 | Only `config/app.json` text (labels, descriptions) | `build-data`, then `data` (the config is served from `data/<v>/config.json`) |
-
-`deploy_app.sh` does not run `prebuild` yet. Run `uv run canopy prebuild` after `precompute` and
-before `data`, or the deployed copy will hold only the named configurations.
 
 **Caching rules** (set by `deploy_app.sh`):
 
@@ -305,15 +306,15 @@ mean to. The app bucket must be empty before the stack can delete it:
 |---|---|
 | CloudFront | Within the always-free tier (1 TB and 10 M requests a month) |
 | S3 | About 110 MB to start: cents |
-| ECR | SAM keeps one repository per function (7), each with the ~0.4 GB image: about $0.30 a month |
-| Lambda + Step Functions | Nothing while the app reads stored files. The on-demand route still in the stack would cost about $0.0003 per setting it builds (around 6 GB-seconds and 7 state transitions) |
-| DynamoDB, logs (30-day retention), HTTP API | Cents |
+| ECR | One repository with the ~0.4 GB ingest image: about $0.04 a month |
+| Lambda | Nothing unless a Technion drop is uploaded to the bucket |
+| DynamoDB, logs (30-day retention) | Cents |
 
 Expect well under $1 a month until real traffic or Infrared.city calls.
 
 ## Operating it
 
-**Versions.** `dataVersion` (`v1`) names the folder of district files. `resultsVersion` (`r3`) is
+**Versions.** `dataVersion` (`v1`) names the folder of district files. `resultsVersion` (`r4`) is
 part of every scenario hash; `schemaVersion` (3) is the shape of `config/app.json`. Bump `resultsVersion` whenever results would change for the same
 inputs: new places, a Technion drop, a new engine, a selection change. Old results then simply
 stop being asked for, because they are immutable and never overwritten. Bump `dataVersion` only
@@ -327,8 +328,8 @@ when the file layout changes.
    uploads, so put the drop under `build/app-data/inbox/technion/<drop-id>/` and run
    `uv run canopy ingest inbox/technion/<drop-id>/`.
 3. Read `_ingest_report.json` in the drop folder.
-4. Set `engines.shade` to `technion-drop`, bump `resultsVersion`, then run `precompute`,
-   `uv run canopy prebuild`, `data` and `app`.
+4. Set `engines.shade` to `technion-drop`, bump `resultsVersion`, then run `deploy_app.sh`
+   `build-data`, `results`, `data` and `app`.
 
 If the lab uploads straight to `s3://<DataBucket>/inbox/technion/<drop-id>/` (manifest last), the
 TechnionIngest function runs on arrival and writes its report there. Download that drop folder
@@ -344,7 +345,7 @@ copies.
 3. Set `engines.heat.precompute` to `infrared`.
 4. Run precompute from the laptop with
    `CANOPY_INFRARED_KEY_PARAM=/generative-canopy/infrared/api-key` and
-   `CANOPY_LEDGER_TABLE=<LedgerTableName>`, so laptop and cloud share one call ledger.
+   `CANOPY_LEDGER_TABLE=<LedgerTableName>`, so every laptop shares one call ledger.
 5. The surrogate retrains on the new runs at the end of precompute; run `uv run canopy prebuild`
    after it, so the other settings get heat estimated from the new runs. Keep `build/app-data` on the
    laptop: its `pipeline-data/work/` folder is the training set (S3 deletes its copy after 30
@@ -356,12 +357,10 @@ place types are placeholders; `_report.json` lists them.
 
 **Logs and failures:**
 
-- Every function logs to `/generative-canopy/generative-canopy-app` (30 days).
-- A failed run sets `results/<hash>/status.json` to `failed`, with the error. The Step Functions
-  console has the execution history. The deployed app does not poll for status; it only reads
-  stored results.
-- The HTTP API (the on-demand route still in the stack) is throttled to 10 requests a second
-  (burst 20). Past that, API Gateway answers 429.
+- The Technion ingest function logs to `/generative-canopy/generative-canopy-app` (30 days).
+- A failed build sets `results/<hash>/status.json` to `failed`, with the error, in the local store.
+  `canopy prebuild` lists failed settings and exits non-zero. The deployed app does not poll for
+  status; it only reads stored results.
 
 ## What is synthetic
 
@@ -369,7 +368,7 @@ The full list is in [datasets.md](datasets.md); in short:
 
 | Item | Today | Real source |
 |---|---|---|
-| Priority components | Approximate or synthetic. Bus stops, subway entrances and older adult centers are synthetic; schools, clinics, libraries, public housing, playgrounds and shopping streets are approximate, from MapPLUTO and Parks (`placeLayers`). Residents at home and hard-to-cool housing are read from tax lots (`lotComponents`; hard-to-cool is a labeled proxy) | `scripts/fetch_priority_places.py` for the place layers |
+| Priority components | Approximate or synthetic. Bus stops, subway entrances and older adult centers are synthetic; schools, clinics, libraries, public housing, playgrounds and shopping streets are approximate, from MapPLUTO and Parks (`placeLayers`). Residents at home is read from tax lots (`lotComponents`) | `scripts/fetch_priority_places.py` for the place layers |
 | Candidate planting sites | Synthetic: spaced along curbs (LION, sidewalks) avoiding today's trees, and inside eligible lots (MapPLUTO) | Forestry Planting Spaces (the fetch script gets them; not yet wired in) and agreed lot rules |
 | Shade | Geometric stand-in | Technion's street tables and shade curves; hourly rasters if shared |
 | Heat | Stand-in plus surrogate | Infrared.city precompute plus surrogate |

@@ -9,7 +9,8 @@ each) goes through four steps, each with a replaceable engine:
     summarize-> totals and who would plant (canopy_pipeline.whoplants)
 
 Every setting is built ahead by an operator and stored; the public tool only displays stored
-results. The same code runs locally (precompute CLI, dev server) and in AWS Lambda / Step Functions.
+results. The steps run locally (precompute and prebuild CLI, dev server); the deployed stack only serves
+the stored files.
 """
 
 __version__ = "0.2.0"

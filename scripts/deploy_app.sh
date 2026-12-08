@@ -1,18 +1,20 @@
 #!/usr/bin/env bash
-# Deploy the planning tool (app/, pipeline/, infra/app/) to its own staging CloudFront address.
+# Deploy the planning tool (app/, infra/app/) to its own staging CloudFront address.
 # Run from a laptop with the AWS CLI, SAM CLI, Docker, Node 20+ and uv. Separate from the
 # landing page (scripts/deploy_site.sh), which it never touches.
 #
 #   scripts/deploy_app.sh             everything below, in order
 #   scripts/deploy_app.sh inputs      the 6 GeoPackages the build needs, from the v1.1 release
 #   scripts/deploy_app.sh build-data  district files from package/ (scripts/build_app_data.py)
-#   scripts/deploy_app.sh precompute  preset scenarios and the heat surrogate, locally
-#   scripts/deploy_app.sh stack       build the Lambda image, create/update the stack
+#   scripts/deploy_app.sh results     canopy precompute, then canopy prebuild (skips stored settings)
+#   scripts/deploy_app.sh stack       create/update the stack (SAM; Docker builds the ingest image)
 #   scripts/deploy_app.sh data        upload data/, pipeline-data/, models/ and results/
 #   scripts/deploy_app.sh app         build and upload the React app
 #   scripts/deploy_app.sh url         print the staging address
 #
-# The staging address is a random *.cloudfront.net name: unlisted, no password, noindex.
+# The stack serves stored files only: every setting must be built before `data` uploads it, and
+# `data` refuses to upload if one is missing. The staging address is a random *.cloudfront.net
+# name: unlisted, no password, noindex.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -58,26 +60,46 @@ build_data() {
   uv run python scripts/build_app_data.py
 }
 
-precompute() {
-  # Preset strategies at default weights, then the heat surrogate trained on them. With the
-  # stand-in engines this is free; with Infrared.City it spends the monthly call budget.
+results() {
+  # The named configurations and the heat surrogate trained on them, then every other setting.
+  # Both skip settings already stored. With the stand-in engines this is free; with
+  # Infrared.City, precompute spends the monthly call budget.
   CANOPY_DATA_DIR="$STORE" uv run canopy precompute
+  CANOPY_DATA_DIR="$STORE" uv run canopy prebuild
+}
+
+# The browser hashes each setting with resultsVersion from the served data/<v>/config.json, so
+# that file must match config/app.json and every setting must be stored under it.
+check_results() {
+  CANOPY_DATA_DIR="$STORE" uv run python - "$STORE/data/$DATA_VERSION/config.json" <<'PY'
+import json, sys
+from canopy_pipeline.cli import all_settings
+from canopy_pipeline.config import load_config
+from canopy_pipeline.run import is_ready
+from canopy_pipeline.scenario import normalize, scenario_hash
+from canopy_pipeline.store import store_from_env
+
+cfg, store = load_config(), store_from_env()
+served = json.load(open(sys.argv[1]))["resultsVersion"]
+if served != cfg["resultsVersion"]:
+    sys.exit(f"{sys.argv[1]} has resultsVersion {served}, config/app.json has {cfg['resultsVersion']}: run build-data")
+todo = all_settings(cfg)
+missing = [sc for sc in todo if not is_ready(store, scenario_hash(normalize(sc, cfg)))]
+if missing:
+    sys.exit(f"{len(missing)} of {len(todo)} settings are not built for {cfg['resultsVersion']}: run results")
+print(f"all {len(todo)} settings built for {cfg['resultsVersion']}")
+PY
 }
 
 stack() {
-  # The origin secret proves to the API that a request came through CloudFront. It is made
-  # once and kept in .app-origin-secret (gitignored); keep it to avoid a CloudFront update.
-  if [[ ! -s .app-origin-secret ]]; then
-    umask 077
-    openssl rand -hex 32 > .app-origin-secret
-  fi
-  local params=(OriginSecret="$(cat .app-origin-secret)")
-  [[ -n "${ALERT_EMAIL:-}" ]] && params+=(AlertEmail="$ALERT_EMAIL")
+  # Docker builds pipeline/Dockerfile for the one function, the optional Technion drop ingest.
+  local params=()
+  [[ -n "${ALERT_EMAIL:-}" ]] && params+=(--parameter-overrides AlertEmail="$ALERT_EMAIL")
   (
     cd infra/app
     sam validate --lint
     sam build
-    sam deploy --parameter-overrides "${params[@]}"
+    sam deploy ${params[@]+"${params[@]}"}  # empty-safe on macOS bash 3.2
   )
   echo "Stack ready: $(out Url)"
 }
@@ -105,6 +127,7 @@ data() {
   bucket=$(out DataBucketName)
   dist=$(out DistributionId)
   [[ -f "$STORE/data/$DATA_VERSION/config.json" ]] || { echo "No $STORE/data/$DATA_VERSION: run build-data first"; exit 1; }
+  check_results
   # served: district files (5 minutes; they change on re-ingest) and results (immutable)
   sync_tree "$STORE/data" "s3://$bucket/data" "public, max-age=300"
   sync_tree "$STORE/results" "s3://$bucket/results" "public, max-age=31536000, immutable"
@@ -138,17 +161,17 @@ app() {
 case "${1:-all}" in
   inputs) inputs ;;
   build-data) build_data ;;
-  precompute) precompute ;;
+  results) results ;;
   stack) stack ;;
   data) data ;;
   app) app ;;
   url) out Url ;;
   all)
     [[ -f "$STORE/data/$DATA_VERSION/config.json" ]] || build_data
-    [[ -d "$STORE/results" ]] || precompute
+    results
     stack
     data
     app
     ;;
-  *) sed -n '2,16p' "$0"; exit 2 ;;
+  *) sed -n '2,17p' "$0"; exit 2 ;;
 esac

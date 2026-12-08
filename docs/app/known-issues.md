@@ -12,11 +12,14 @@
 > - **Issue 5 has changed.** The app no longer polls a run, so one failed status check can no
 >   longer stop it. There is still no retry button: after a failed read, moving any control (or
 >   moving it back) or reloading the page tries again.
-> - **Issues 1 and 16:** the app no longer calls the on-demand route, and the API now refuses
->   `POST /api/scenarios` unless `delivery.onDemand` is on in `config/app.json` (it is off), so no
->   request starts a run (`pipeline/src/canopy_pipeline/aws/handlers.py`). The route and the
->   on-demand pipeline are still defined in the public stack (`infra/app/template.yaml`); taking
->   them out is still recommended.
+> - **Issues 1 and 16 are resolved by removal.** The public stack (`infra/app/template.yaml`) no
+>   longer has an API: the `/api/*` route, its Lambda, the Step Functions pipeline and its
+>   functions are gone. The stack serves stored files only, so no request can start a run. This
+>   also removes issue 14 (no origin secret is left). On-demand building remains for local
+>   development only (`uv run canopy serve --on-demand`).
+> - **Issue 7 is narrower.** No deployed server hashes settings any more. `deploy_app.sh data` now
+>   stops if the served `data/<v>/config.json` has a different `resultsVersion` from
+>   `config/app.json`, or if any setting is not built under it.
 > - **"Behind the decisions"** below is rewritten to what is still behind.
 
 A read-through of the scaffold on this branch: the pipeline and AWS stack, and the web app. Tests
@@ -83,8 +86,6 @@ code checklist is in [heat-model.md](heat-model.md)):
 - **The browser does not draw new-crown shadows.** Hourly shade is still built in the pipeline and
   stored per setting.
 - **Shade is drawn on sidewalks only**, not over the whole 3D scene.
-- **The on-demand route is still in the public stack** (issue 1), although the app no longer calls
-  it.
 
 ## What held up
 

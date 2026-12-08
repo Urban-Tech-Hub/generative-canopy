@@ -1,5 +1,5 @@
 # sam build / sam deploy settings for the planning-tool stack (infra/app/template.yaml).
-# scripts/deploy_app.sh passes the origin secret; run that rather than sam directly.
+# scripts/deploy_app.sh runs sam build and sam deploy with these; run that rather than sam directly.
 version = 0.1
 
 [default.global.parameters]
