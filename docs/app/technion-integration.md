@@ -5,6 +5,15 @@
 draft is built on what the calculator actually publishes (data build of Oct 31, 2026), read from its
 public files on Dec 7.
 
+> **Superseded in part (note added Dec 8, 2026).** Late on Dec 7 the approach changed. Technion's
+> prediction model supplies SI and SAI for **every planting plan** (2,916 per district, 8,748 in
+> all), from the tree layouts UTH's placement engine produces; the engine is deterministic, so each
+> setting has one fixed layout. **No full USAM runs are planned**, and the three-options framing is
+> dropped. Still open, for the Dec 9 call: whether the lab runs the model on UTH's files or shares it
+> for UTH to run. The Product Brief (Shade layer) is the current record. The sections below that
+> describe three options, full runs on about 6 layouts per district, and the hourly-maps request
+> (T7, not yet raised with the lab) have **not been revised yet**.
+
 ## In short
 
 Technion's shade model works **per street**, not per tree. For each street it already publishes
