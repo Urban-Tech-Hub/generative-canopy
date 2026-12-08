@@ -137,7 +137,7 @@ input[type="range"].is-off::-webkit-slider-thumb { background: var(--paper); bor
 .modebar { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .modebar > * { box-shadow: var(--shadow-panel); }
 .tabs { display: flex; background: var(--panel); border-radius: var(--radius); overflow: hidden; }
-.tabs button { border: 0; background: transparent; padding: 8px 13px; cursor: pointer; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); display: inline-flex; gap: 6px; align-items: baseline; }
+.tabs button { border: 0; background: transparent; padding: 8px 13px; white-space: nowrap; cursor: pointer; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); display: inline-flex; gap: 6px; align-items: baseline; }
 .tabs button:hover { color: var(--canopy-text); }
 .tabs button.on { background: var(--text); color: var(--bg); }
 .tabs__n { font-size: 9.5px; opacity: 0.65; }
@@ -185,6 +185,14 @@ input[type="range"].is-off::-webkit-slider-thumb { background: var(--paper); bor
 .deck-tooltip { font: 12px/1.4 var(--font) !important; background: var(--paper) !important; color: var(--text) !important; border-radius: var(--radius); box-shadow: var(--shadow-panel); white-space: pre-line; padding: 6px 9px !important; }
 .maplibregl-ctrl-group, .maplibregl-ctrl-scale { box-shadow: var(--shadow-panel) !important; }
 
+/* Mid widths: slimmer side columns so the step tabs keep to one line */
+@media (min-width: 901px) and (max-width: 1180px) {
+  :root { --left: 256px; --right: 264px; }
+  .tabs button { padding: 8px 9px; letter-spacing: 0.04em; }
+  .tabs__n { display: none; }
+  .banner span { display: none; }
+}
+
 /* Narrow screens: map on top, panels in a scrolling sheet below */
 @media (max-width: 900px) {
   .app { display: flex; flex-direction: column; overflow: auto; }
@@ -194,7 +202,26 @@ input[type="range"].is-off::-webkit-slider-thumb { background: var(--paper); bor
   .hud__top { order: -1; }
   .panel--pick { overflow: visible; max-height: none; }
   .hud__bottom { padding-bottom: 0; }
-  .tabs { flex-wrap: wrap; }
+  .hud__top { align-items: stretch; }
+  .modebar { flex-direction: column; align-items: stretch; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; }
+  .tabs button { justify-content: center; }
+  .banner { justify-content: center; }
   .banner span { display: none; }
+  .hud__bottom-left, .hud__bottom { align-self: stretch; }
+  .hud__bottom > * { flex: 1; }
   .panel--sun { order: 3; }
+}
+
+/* About the data on a phone: wide tables become one block per row */
+@media (max-width: 600px) {
+  .about { width: calc(100vw - 20px); max-height: calc(100vh - 20px); padding: 16px; }
+  .tbl--stack thead { display: none; }
+  .tbl--stack, .tbl--stack tbody, .tbl--stack tr, .tbl--stack td { display: block; }
+  .tbl--stack tr { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .tbl--stack td, .tbl.tbl--stack td { border: 0; padding: 1px 0; }
+  .tbl--stack td:first-child { font-weight: 700; color: var(--text); }
+  .tbl--stack td:first-child .muted { font-weight: 400; }
+  .tbl--stack td[data-label]:empty { display: none; }
+  .tbl--stack td[data-label]::before { content: attr(data-label) ": "; color: var(--text-faint); font-weight: 400; }
 }

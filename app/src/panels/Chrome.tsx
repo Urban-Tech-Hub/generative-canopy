@@ -167,7 +167,8 @@ function PlanDetail({ s }: { s: Summary }) {
 
       <h4>Heat</h4>
       <p>
-        {hd.label}. Averaged {s.heat.window}. This setting:{" "}
+        {hd.label}. Averaged {s.heat.window}
+        {s.heat.window.endsWith(".") ? "" : "."} This setting:{" "}
         <b>{s.heat.basis === "simulated" ? "Simulated" : "Estimated from simulated runs"}</b>.
       </p>
       <table className="tbl tbl--data">
@@ -205,7 +206,7 @@ function PlanDetail({ s }: { s: Summary }) {
       </p>
 
       <h4>Who would plant</h4>
-      <table className="tbl tbl--data">
+      <table className="tbl tbl--data tbl--stack">
         <thead>
           <tr><th>Land</th><th>New trees</th><th>Who controls it</th><th>Who would plant</th><th>Urban Forest Plan actions</th></tr>
         </thead>
@@ -213,10 +214,10 @@ function PlanDetail({ s }: { s: Summary }) {
           {s.whoPlants.map((r) => (
             <tr key={r.id} className={r.trees ? "" : "is-off"}>
               <td><i className="sw" style={{ background: r.color }} />{r.label}</td>
-              <td>{int(r.trees)}</td>
-              <td>{r.controller}</td>
-              <td>{r.whoWouldPlant}</td>
-              <td>{r.ufpActions.join(", ")}</td>
+              <td data-label="New trees">{int(r.trees)}</td>
+              <td data-label="Who controls it">{r.controller}</td>
+              <td data-label="Who would plant">{r.whoWouldPlant}</td>
+              <td data-label="Urban Forest Plan actions">{r.ufpActions.join(", ")}</td>
             </tr>
           ))}
         </tbody>
@@ -267,7 +268,7 @@ export function AboutData() {
 
       <h3>Sources</h3>
       <p className="muted small">Data version {cfg.dataVersion}, results version {cfg.resultsVersion}.</p>
-      <table className="tbl tbl--data">
+      <table className="tbl tbl--data tbl--stack">
         <thead>
           <tr>
             <th>Dataset</th>
@@ -290,8 +291,8 @@ export function AboutData() {
               <td>
                 <span className={`chip chip--${d.status}`}>{STATUS_LABEL[d.status] ?? d.status}</span>
               </td>
-              <td>{d.usedFor.join("; ")}</td>
-              <td className="muted">{d.caveats}</td>
+              <td data-label="Used for">{d.usedFor.join("; ")}</td>
+              <td data-label="Caveats" className="muted">{d.caveats}</td>
             </tr>
           ))}
         </tbody>

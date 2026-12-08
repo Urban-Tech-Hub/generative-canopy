@@ -58,13 +58,19 @@ function nearPriorities(s: Summary, on: Set<string>): { today: number; after: nu
 }
 
 function headline(cfg: AppConfig, s: Summary, mode: Mode, hour: number): Headline {
-  const arrow = (a: string, b: string) => (
-    <>
-      <span className="hl__today">{a}</span>
-      <span className="hl__arrow" aria-hidden="true">→</span>
-      <span>{b}</span>
-    </>
-  );
+  const arrow = (a: string, b: string) =>
+    a === b ? (
+      <>
+        <span>{b}</span>
+        <span className="hl__today">no change</span>
+      </>
+    ) : (
+      <>
+        <span className="hl__today">{a}</span>
+        <span className="hl__arrow" aria-hidden="true">→</span>
+        <span>{b}</span>
+      </>
+    );
   if (mode === "priorities") {
     const on = new Set(Object.entries(s.scenario.priorities).filter(([, v]) => v > 0).map(([k]) => k));
     const near = nearPriorities(s, on);
@@ -87,7 +93,12 @@ function headline(cfg: AppConfig, s: Summary, mode: Mode, hour: number): Headlin
   return {
     label: "Who would plant",
     value: share <= 0 ? "No new trees" : `${some} new trees`,
-    note: share >= 1 ? "are on streets and public land." : "are on streets and public land. The rest need private owners.",
+    note:
+      share <= 0
+        ? "are on streets or public land. All need private owners."
+        : share >= 1
+          ? "are on streets and public land."
+          : "are on streets and public land. The rest need private owners.",
   };
 }
 
