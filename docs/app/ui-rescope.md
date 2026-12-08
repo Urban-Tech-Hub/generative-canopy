@@ -43,8 +43,9 @@ forecast; shade covers 8 AM to 5 PM; individual homeowners are never named.
 Two consequences to confirm:
 
 - **At full build-out the priorities change very little**, because every plantable site gets a
-  tree whatever the sliders say. The same holds across strategies, which now share one full
-  build-out. Full build-out may need one simulated run per district, not sixteen.
+  tree whatever the sliders say. The same holds across strategies, which now reach nearly the same
+  full build-out (spacing and per-lot caps make it differ by a few tenths of a percent with the
+  order). Full build-out may need one simulated run per district, not sixteen.
 - **A strategy that orders all land always reaches the goal where the district can.** In the
   synthetic data all three districts can: full build-out is about 34% in Bronx CD2, 36% in Brooklyn
   CD5 and 31% in Queens CD4. Where full build-out falls short of 30%, the goal level plants every

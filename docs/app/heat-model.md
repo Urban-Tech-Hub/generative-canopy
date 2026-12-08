@@ -52,7 +52,9 @@ cost €0.02 each (the pricing page lists Pro at €6,000 a year; our quote is U
 
 **One full build** is the Brief's 48 configurations per district plus the baseline: 49 × 1,480 ≈
 **72,500 tokens**. The Brief's production share (160,000) then covers about two builds, not two and
-a half. **One round of held-out checks** for the model is 10 runs per district at random slider
+a half. Proposed Dec 8 ([ui-rescope.md](ui-rescope.md)): 32 named configurations per district (4
+strategies × 4 priority settings × 2 levels) plus the baseline, 33 × 1,480 ≈ **48,800 tokens** per
+full build. **One round of held-out checks** for the model is 10 runs per district at random slider
 settings: about **15,000 tokens**.
 
 ## How settings between simulated configurations get heat
@@ -61,7 +63,9 @@ The 48 simulated configurations per district are the model's training data; no s
 runs are needed. For any other slider setting, the model predicts the change in UTCI cell by cell
 from three inputs:
 
-- the shade gained over the 1–6 PM window, from the same fast shade path the sliders use;
+- the shade gained over the afternoon heat window, from the same fast shade path the sliders use
+  (1 to 6 PM when this was written; now 1 to 5 PM, a placeholder until the Infrared.city time
+  period is set);
 - the surface type under the cell;
 - how much open sky the cell sees.
 
@@ -108,13 +112,15 @@ The held-out runs are also exact results for their own settings, so none of the 
 
 ## How estimates are shown
 
-- Heat in UTCI heat-stress bands: moderate (26–32 °C), strong (32–38 °C), very strong (38–46 °C).
-- Numbers rounded to what the acceptance test supports: "about 2 °C cooler at bus stops," never
-  "1.83 °C."
-- A change smaller than the measured error reads "about the same," with no number.
-- Simulated configurations say "Simulated." Other slider settings say "Estimated from simulated
-  runs," with "≈" on the headline number, and one sentence in About the data. Error figures go on
-  the methods page.
+Since Dec 8 ([ui-rescope.md](ui-rescope.md)) the heat step shows a map of where it gets cooler and
+one sentence. The detail below is in About the data.
+
+- On screen: the change in felt heat, rounded to what the acceptance test supports ("about 2 °C
+  cooler", never "1.83 °C"). A change smaller than the measured error reads "about the same," with
+  no number.
+- In About the data: the UTCI label, the heat-stress bands (moderate 26–32 °C, strong 32–38 °C,
+  very strong 38–46 °C), and whether the setting is "Simulated" or "Estimated from simulated runs."
+  Error figures go on the methods page.
 
 ## How many settings there are
 
@@ -124,20 +130,33 @@ shade and the heat estimate for all of them can be computed ahead in hours and s
 tens of GB. Five positions were considered and dropped: 3,125 per strategy and level, about 112,500 in all, is
 still estimable but no longer worth storing in full.
 
+Since Dec 8 ([ui-rescope.md](ui-rescope.md)) boards see three sliders, not five, and two planting
+levels, not three: 4 × 2 × 3³ = **216 settings per district**, 648 in all. All of them are built
+ahead and stored (`uv run canopy precompute`, then `uv run canopy prebuild`).
+
 ## Changes needed in this repository
 
-- [ ] Priority sliders: 3 positions each, not 0–100 in steps of 5.
-- [ ] Priority types: the app has 7 place types (bus stops, subway entrances, schools, older adult
-  centers, public housing, playgrounds, shopping streets); the Brief has 5 components (residents at
-  home, hard-to-cool housing, public housing, sensitive uses, time exposed). Reconcile.
-- [ ] Canopy target: the app has a target slider in 0.5 % steps; the Brief has 3 planting levels
-  (modest, ambitious, full build-out). Reconcile.
+Updated Dec 8 for the re-scope ([ui-rescope.md](ui-rescope.md)).
+
+- [x] Priority sliders: 3 positions each (Off, On, ×2), not 0–100 in steps of 5. There are three
+  sliders, not five.
+- [x] Priority types: the Brief's 5 components (residents at home, hard-to-cool housing, public
+  housing, sensitive uses, time exposed) are in `config/app.json → priorityComponents`, read from
+  place layers and tax lots. The three sliders gather them: Homes; Schools and care; Bus stops and
+  busy sidewalks. Playgrounds and shopping streets are shown as overlays only.
+- [x] Canopy target: replaced by 2 planting levels, both rules: to the 30% citywide goal, or full
+  build-out. Not the Brief's 3 (modest, ambitious, full build-out).
 - [ ] Infrared.city through their Python SDK, from operator-run batches only; the budget guard
   counts tokens per tile (10 for standard UTCI), not calls; `preview_area` before every batch.
 - [ ] Heat model: shade gained × surface type × open sky, trained on the simulated configurations;
   the held-out test above as a precompute step that writes its results to the methods page.
-- [ ] Prebuild every reachable setting and serve them as static files.
-- [ ] UI: heat-stress bands, rounding, "about the same," and the Simulated / Estimated labels.
+- [x] Prebuild every reachable setting and serve them as static files (`canopy prebuild`; the
+  public app only reads stored files). The on-demand route is still in the AWS stack, and
+  `deploy_app.sh` does not run `prebuild` yet.
+- [x] UI, as re-scoped: the Heat view shows a map of where it gets cooler and one sentence, with
+  "about the same" below the measured error. Heat-stress bands, the UTCI label and Simulated or
+  Estimated are in About the data, not on every heat view. Degrees are on a made-up scale until
+  Infrared.city results are in.
 - [ ] Shade from Technion's street tables and curves ([technion-integration.md](technion-integration.md)):
   a new shade engine keyed by their street `oid`, and SAI reported on their 8 AM to 5 PM window.
 

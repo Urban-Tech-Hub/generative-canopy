@@ -1,5 +1,22 @@
 # Known issues: review of Dec 7, 2026
 
+> **Update, Dec 8, 2026.** The interface re-scope ([ui-rescope.md](ui-rescope.md)) changed several
+> items below. The review is kept as written; this note says what holds now.
+>
+> - **Issue 3 is fixed.** Below 900 px the map fits the district with a small padding (24 px), so
+>   the district is framed on phones (`app/src/map/MapView.tsx:108-109`).
+> - **Issue 4 is smaller but not gone.** A setting is now one read of stored files, so the wait is
+>   short, and a failed read shows a message under the headline. While the next setting loads, or
+>   after it fails, the map and the title card still show the previous setting's trees and numbers
+>   under the new strategy name (`app/src/App.tsx`, `app/src/panels/ResultsPanel.tsx`).
+> - **Issue 5 has changed.** The app no longer polls a run, so one failed status check can no
+>   longer stop it. There is still no retry button: after a failed read, moving any control (or
+>   moving it back) or reloading the page tries again.
+> - **Issues 1 and 16:** the app no longer calls the on-demand route, so clicks start no runs. The
+>   route is still in the public stack (`infra/app/template.yaml`), so issue 1 stands until it is
+>   taken out.
+> - **"Behind the decisions"** below is rewritten to what is still behind.
+
 A read-through of the scaffold on this branch: the pipeline and AWS stack, and the web app. Tests
 pass (`pytest` 41, `vitest` 30) and the linters are clean; the issues below are in what the tests do
 not cover. "Run" means the reviewer reproduced it; "read" means it was confirmed in the code only.
@@ -53,18 +70,19 @@ not cover. "Run" means the reviewer reproduced it; "read" means it was confirmed
 
 ## Behind the decisions
 
-The scaffold predates these decisions and has not caught up (the code checklist is in
-[heat-model.md](heat-model.md)):
+Rewritten Dec 8. The sliders, planting levels, hours, prebuilding and the Simulated or Estimated
+labels (in About the data) are now in the code ([ui-rescope.md](ui-rescope.md)). Still behind (the
+code checklist is in [heat-model.md](heat-model.md)):
 
-- There are seven priority sliders running 0 to 100 in steps of 5, and a free canopy target. The
-  decision is five sliders with three positions each and three planting levels, which is what
-  makes all 8,748 settings prebuildable.
-- Shade is the geometric stand-in on a 9 AM to 7 PM day, with hourly shade stored per setting and
-  drawn on sidewalks only. The decisions of Dec 7 are an 8 AM to 5 PM day, Technion's SI and SAI on
-  streets, today's shade from Technion's hourly maps, and new-crown shadows drawn in the browser.
-  There is no engine yet that reads Technion's street tables
+- **No engine reads Technion's Shade Index (SI) and Shade Availability Index (SAI).** These are the
+  BDAR lab at the Technion's measures of shade on streets and sidewalks. The shade headline is the
+  tool's own figure, the share of sidewalk in shade, from the geometric stand-in
   ([technion-integration.md](technion-integration.md)).
-- Heat labels ("Simulated", "Estimated from simulated runs") are not in the interface yet.
+- **The browser does not draw new-crown shadows.** Hourly shade is still built in the pipeline and
+  stored per setting.
+- **Shade is drawn on sidewalks only**, not over the whole 3D scene.
+- **The on-demand route is still in the public stack** (issue 1), although the app no longer calls
+  it.
 
 ## What held up
 

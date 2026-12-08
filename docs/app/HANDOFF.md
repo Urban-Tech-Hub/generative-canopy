@@ -7,6 +7,14 @@ it understands to be decided, what is now out of step, and the changes it asks f
 This repository is public. Nothing here quotes correspondence or covers budgets or contacts; keep it
 that way when editing this file.
 
+## Update, Dec 8: interface re-scope
+
+Later on Dec 8 the interface, config and pipeline were re-scoped; [ui-rescope.md](ui-rescope.md)
+records the review, the choices and what changed. A setting is now a district, a canopy strategy
+(an order of land), a planting level (to the 30% goal, or full build-out) and three sliders with
+three positions: 216 per district, all built ahead. The Settings row of section 2 and section 5
+below are superseded by it. The rest of this file is left as written.
+
 ## 1. What this session holds
 
 - **The repository**, branch `claude/aws-stack-scaffolding-ebsvxh` (no pull request open). Last

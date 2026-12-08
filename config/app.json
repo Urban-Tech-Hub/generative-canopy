@@ -440,5 +440,5 @@
     "_about": "Calls to the Infrared.City API allowed per month. 0 blocks all calls. Only operator-started precompute runs may call it."
   },
   "_plantingLevels": "How far down the strategy's ranked list the engine plants. 'canopyGoal' stops at the first tree that brings district canopy to districts[].canopyGoal.pct (or plants every site if the goal is out of reach); 'all' plants every site. No share or tree count is invented.",
-  "_strategies": "A strategy is an order of land: the engine plants every site in the first group of landOrder before any site in the next, and ranks sites inside a group by score (new sidewalk shade, closeness to the priorities, heat today). Every strategy can plant every site, so they share one full build-out and differ in who has to plant on the way to the canopy goal. Names, orders and score weights are placeholders."
+  "_strategies": "A strategy is an order of land: the engine plants every site in the first group of landOrder before any site in the next, and ranks sites inside a group by score (new sidewalk shade, closeness to the priorities, heat today). Every strategy can plant every site, so their full build-outs are nearly the same and they differ in who has to plant on the way to the canopy goal. Names, orders and score weights are placeholders."
 }
