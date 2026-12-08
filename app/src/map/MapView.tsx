@@ -10,6 +10,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useMemo, useRef } from "react";
 import { COOLER_LUT, HEAT_LUT, SHADE_LUT } from "../lib/colors";
 import { bbox, offsetToLngLat } from "../lib/geom";
+import { prioritiesApply } from "../lib/scenario";
 import { coolerValues, paint, paintGain, paintPriority, sidewalkShade } from "../lib/raster";
 import { usePlaceholderResults, useStore } from "../state/store";
 import { activeComponentMask, buildLayers, newTrees, prepare, tooltip } from "./layers";
@@ -39,7 +40,8 @@ export function MapView() {
   const mode = useStore((s) => s.mode);
   const view = useStore((s) => s.view);
   const hour = useStore((s) => s.hour);
-  const positions = useStore((s) => s.scenario?.priorities);
+  const chosen = useStore((s) => s.scenario?.priorities);
+  const strategy = useStore((s) => s.scenario?.strategy);
 
   // results belong to the district on screen only once both have loaded
   const result = shown && d && shown.summary.district.id === d.meta.id ? shown.arrays : null;
@@ -113,6 +115,13 @@ export function MapView() {
   }, [d]);
 
   const p = useMemo(() => (d ? prepare(cfg, d) : null), [cfg, d]);
+
+  // The priorities lens works for every strategy: where the sliders do not apply, every priority
+  // place is lit, matching the headline (shade near all priority places).
+  const positions = useMemo(
+    () => (strategy && prioritiesApply(cfg, strategy) ? chosen : Object.fromEntries(cfg.priorities.map((pr) => [pr.id, 1]))),
+    [cfg, strategy, chosen],
+  );
 
   const activeTypes = useMemo(
     () => new Set(cfg.priorities.flatMap((pr, i) => ((positions?.[pr.id] ?? 0) > 0 ? [i] : []))),

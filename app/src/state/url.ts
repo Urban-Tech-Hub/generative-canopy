@@ -1,7 +1,9 @@
 // The view lives in the URL hash so any plan can be shared as a link, e.g.
-//   #d=202&s=people-wait&l=goal&p=1.1.1&h=16&m=shade&c=planted&cam=-73.8885,40.8124,16.2,-24,52
-// p lists the priority slider positions in config order; cam is lon,lat,zoom,bearing,pitch.
-// Bad values fall back to defaults.
+//   #d=202&s=goal&p=1.1.1&h=16&m=shade&c=planted&cam=-73.8885,40.8124,16.2,-24,52
+// s is the canopy strategy (streets, public or goal); p lists the priority slider positions in
+// config order, kept even where the strategy does not use them so they come back with "goal";
+// cam is lon,lat,zoom,bearing,pitch. Bad values fall back to defaults; old links with a planting
+// level (l) or a retired strategy open on the defaults.
 
 import { defaultPriorities } from "../lib/scenario";
 import type { AppConfig, ScenarioInput, View } from "../lib/types";
@@ -27,7 +29,6 @@ export function defaults(cfg: AppConfig, district?: string): UrlState {
     scenario: {
       district: d.id,
       strategy: cfg.defaultStrategy,
-      level: cfg.defaultLevel,
       priorities: defaultPriorities(cfg),
     },
     hour: cfg.defaultHour,
@@ -41,7 +42,6 @@ export function encode(s: UrlState, cfg: AppConfig): string {
   const p = new URLSearchParams();
   p.set("d", s.scenario.district);
   p.set("s", s.scenario.strategy);
-  p.set("l", s.scenario.level);
   p.set("p", cfg.priorities.map((t) => s.scenario.priorities[t.id] ?? 0).join("."));
   p.set("h", String(s.hour));
   p.set("m", s.mode);
@@ -56,8 +56,6 @@ export function decode(hash: string, cfg: AppConfig): UrlState {
   const sc = out.scenario;
   const s = p.get("s");
   if (s && cfg.strategies.some((x) => x.id === s)) sc.strategy = s;
-  const l = p.get("l");
-  if (l && cfg.plantingLevels.some((x) => x.id === l)) sc.level = l;
   const pos = p.get("p")?.split(".");
   if (pos && pos.length === cfg.priorities.length && pos.every((v) => /^\d$/.test(v) && Number(v) < cfg.priorityPositions.length)) {
     cfg.priorities.forEach((pr, i) => (sc.priorities[pr.id] = Number(pos[i])));

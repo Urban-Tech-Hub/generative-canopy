@@ -9,16 +9,15 @@ export const HASH_LEN = 16;
 
 export class ScenarioError extends Error {}
 
-type ConfigSubset = Pick<AppConfig, "districts" | "strategies" | "plantingLevels" | "priorities" | "priorityPositions" | "resultsVersion">;
+type ConfigSubset = Pick<AppConfig, "districts" | "strategies" | "priorities" | "priorityPositions" | "resultsVersion">;
 
 export function normalize(raw: Partial<ScenarioInput>, cfg: ConfigSubset): NormalizedScenario {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new ScenarioError("setting must be an object");
   const district = String(raw.district ?? "");
   if (!cfg.districts.some((d) => d.id === district)) throw new ScenarioError(`unknown district ${district}`);
   const strategy = String(raw.strategy ?? "");
-  if (!cfg.strategies.some((s) => s.id === strategy)) throw new ScenarioError(`unknown strategy ${strategy}`);
-  const level = String(raw.level ?? "");
-  if (!cfg.plantingLevels.some((l) => l.id === level)) throw new ScenarioError(`unknown planting level ${level}`);
+  const st = cfg.strategies.find((s) => s.id === strategy);
+  if (!st) throw new ScenarioError(`unknown strategy ${strategy}`);
 
   const ids = cfg.priorities.map((p) => p.id);
   const pin = raw.priorities ?? {};
@@ -34,7 +33,9 @@ export function normalize(raw: Partial<ScenarioInput>, cfg: ConfigSubset): Norma
     }
     priorities[id] = v;
   }
-  return { v: cfg.resultsVersion, district, strategy, level, priorities };
+  // the sliders change nothing in a strategy that plants every site of its land: one setting
+  if (!st.prioritiesApply) for (const id of ids) priorities[id] = 0;
+  return { v: cfg.resultsVersion, district, strategy, priorities };
 }
 
 /** JSON with sorted keys and no whitespace (Python json.dumps(sort_keys=True, separators=(",", ":"))). */
@@ -61,7 +62,12 @@ export function isHash(s: string): boolean {
   return /^[0-9a-f]{16}$/.test(s);
 }
 
-/** The opening slider positions: the first named configuration (its heat is a simulated run). */
+/** Whether the sliders change anything in this strategy (only "To the 30% goal"). */
+export function prioritiesApply(cfg: Pick<AppConfig, "strategies">, strategy: string): boolean {
+  return cfg.strategies.find((s) => s.id === strategy)?.prioritiesApply ?? false;
+}
+
+/** The opening slider positions for "To the 30% goal": the default named configuration. */
 export function defaultPriorities(cfg: Pick<AppConfig, "priorities" | "priorityPresets" | "defaultPreset">): Record<string, number> {
   const preset = cfg.priorityPresets.find((p) => p.id === cfg.defaultPreset) ?? cfg.priorityPresets[0];
   return Object.fromEntries(cfg.priorities.map((p) => [p.id, preset?.positions[p.id] ?? 0]));

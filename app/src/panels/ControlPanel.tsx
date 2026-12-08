@@ -1,16 +1,20 @@
-// District, canopy strategy, planting level and priorities (the mock-up's right-hand panel).
-// Every control applies at once: each combination is a stored result.
+// District, canopy strategy and priorities (the mock-up's right-hand panel). Every control
+// applies at once: each combination is a stored result. The sliders only steer "To the 30% goal";
+// in the other strategies every site of their land gets a tree, so the sliders are shown switched
+// off with the strategy's one-line reason, and the positions set before come back with "goal".
 
 import { useStore } from "../state/store";
 
 export function ControlPanel() {
   const cfg = useStore((s) => s.cfg)!;
   const scenario = useStore((s) => s.scenario)!;
-  const { setDistrict, setStrategy, setLevel, setPriority } = useStore.getState();
+  const { setDistrict, setStrategy, setPriority } = useStore.getState();
   const positions = cfg.priorityPositions;
+  const strategy = cfg.strategies.find((s) => s.id === scenario.strategy);
+  const applies = strategy?.prioritiesApply ?? false;
 
   return (
-    <aside className="panel panel--pick" aria-label="Choose a district, strategy, planting level and priorities">
+    <aside className="panel panel--pick" aria-label="Choose a district, canopy strategy and priorities">
       <p className="label">District</p>
       <div className="seg" role="radiogroup" aria-label="District">
         {cfg.districts.map((d) => (
@@ -44,28 +48,24 @@ export function ControlPanel() {
         ))}
       </ul>
 
-      <p className="label">Planting level</p>
-      <div className="seg" role="radiogroup" aria-label="Planting level">
-        {cfg.plantingLevels.map((l) => (
-          <button
-            key={l.id}
-            role="radio"
-            aria-checked={l.id === scenario.level}
-            className={l.id === scenario.level ? "on" : ""}
-            onClick={() => setLevel(l.id)}
-            title={l.blurb}
-          >
-            {l.label}
-          </button>
-        ))}
-      </div>
-
-      <p className="label">Priorities</p>
-      <div className="sliders">
+      <p className="label" id="priorities-label">Priorities</p>
+      {strategy && (
+        <p className={applies ? "pick__note" : "pick__note pick__note--off"} id="priorities-note">
+          {strategy.prioritiesNote}
+        </p>
+      )}
+      <div
+        className={applies ? "sliders" : "sliders is-disabled"}
+        role="group"
+        aria-labelledby="priorities-label"
+        aria-describedby="priorities-note"
+        aria-disabled={!applies || undefined}
+      >
         {cfg.priorities.map((p) => {
-          const v = scenario.priorities[p.id] ?? 0;
+          const v = applies ? (scenario.priorities[p.id] ?? 0) : 0;
+          const off = v === 0 ? "is-off" : "";
           return (
-            <label key={p.id} className="slide" title={p.blurb}>
+            <label key={p.id} className="slide" title={applies ? p.blurb : undefined}>
               <span>{p.label}</span>
               <input
                 type="range"
@@ -73,11 +73,13 @@ export function ControlPanel() {
                 max={positions.length - 1}
                 step={1}
                 value={v}
-                className={v === 0 ? "is-off" : ""}
+                disabled={!applies}
+                tabIndex={applies ? undefined : -1}
+                className={off}
                 onChange={(e) => setPriority(p.id, Number(e.target.value))}
-                aria-valuetext={positions[v].long}
+                aria-valuetext={applies ? positions[v].long : "Does not apply to this strategy"}
               />
-              <b className={v === 0 ? "is-off" : ""}>{positions[v].label}</b>
+              <b className={off}>{applies ? positions[v].label : "–"}</b>
             </label>
           );
         })}

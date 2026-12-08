@@ -21,21 +21,31 @@ describe("scenario hashing matches the pipeline", () => {
   });
 
   it("fills missing priorities with Off so the hash is total", () => {
-    const sc = normalize({ district: "202", strategy: "people-wait", level: "goal", priorities: { stops_sidewalks: 2 } }, cfg);
+    const sc = normalize({ district: "202", strategy: "goal", priorities: { stops_sidewalks: 2 } }, cfg);
     expect(sc.priorities).toEqual({ homes: 0, schools_care: 0, stops_sidewalks: 2 });
   });
 
+  it("switches every slider off where the priorities do not apply, after checking them", () => {
+    const sc = normalize({ district: "305", strategy: "public", priorities: { homes: 2, schools_care: 1 } }, cfg);
+    expect(sc.priorities).toEqual({ homes: 0, schools_care: 0, stops_sidewalks: 0 });
+  });
+
+  it("has no planting level any more", () => {
+    const sc = normalize({ district: "202", strategy: "goal", level: "goal" } as unknown as Partial<ScenarioInput>, cfg);
+    expect(Object.keys(sc).sort()).toEqual(["district", "priorities", "strategy", "v"]);
+  });
+
   it.each([
-    { district: "999", strategy: "people-wait", level: "goal" },
-    { district: "202", strategy: "nope", level: "goal" },
-    { district: "202", strategy: "people-wait" },
-    { district: "202", strategy: "people-wait", level: "huge" },
-    { district: "202", strategy: "people-wait", level: "goal", priorities: { bogus: 1 } },
-    { district: "202", strategy: "people-wait", level: "goal", priorities: { homes: 3 } },
-    { district: "202", strategy: "people-wait", level: "goal", priorities: { homes: 1.5 } },
-    { district: "202", strategy: "people-wait", level: "goal", priorities: { homes: "1" } },
-    { district: "202", strategy: "people-wait", level: "goal", priorities: { homes: true } },
-    { district: "202", strategy: "people-wait", level: "goal", priorities: [] },
+    { district: "999", strategy: "goal" },
+    { district: "202", strategy: "nope" },
+    { district: "202" },
+    { district: "202", strategy: "streets", priorities: { homes: 3 } },
+    { district: "202", strategy: "goal", priorities: { bogus: 1 } },
+    { district: "202", strategy: "goal", priorities: { homes: 3 } },
+    { district: "202", strategy: "goal", priorities: { homes: 1.5 } },
+    { district: "202", strategy: "goal", priorities: { homes: "1" } },
+    { district: "202", strategy: "goal", priorities: { homes: true } },
+    { district: "202", strategy: "goal", priorities: [] },
   ])("rejects %j", (raw) => {
     expect(() => normalize(raw as unknown as Partial<ScenarioInput>, cfg)).toThrow(ScenarioError);
   });

@@ -3,7 +3,7 @@
 
 import type { ReactNode } from "react";
 import { coolerPhrase, int, pct, pct0 } from "../lib/format";
-import { noTreesNote, priorityCase, whoWords } from "../lib/headlines";
+import { canopyAfter, goalLine, noTreesNote, priorityCase, whoWords } from "../lib/headlines";
 import { formatHour } from "../lib/sun";
 import type { AppConfig, Summary } from "../lib/types";
 import { useResultStatus, useStore } from "../state/store";
@@ -16,6 +16,7 @@ export function TitlePanel() {
   const d = cfg.districts.find((x) => x.id === scenario.district)!;
   const st = cfg.strategies.find((x) => x.id === scenario.strategy)!;
   const s = status.kind === "ready" ? status.results.summary : null;
+  const extra = s ? goalLine(s) : null;
   return (
     <header className="panel panel--title">
       <h1>
@@ -32,8 +33,13 @@ export function TitlePanel() {
         <p className="title__plan">
           <b>{int(s.trees.new)}</b> new trees
           <br />
-          Canopy {pct0(s.canopy.todayPct)} → <b className="canopy">{pct0(s.canopy.afterPct)}</b>
-          {s.level.id !== "full" && !s.level.goalReached && <span> (short of the {pct0(s.level.goalPct)} goal)</span>}
+          Canopy {pct0(s.canopy.todayPct)} → <b className="canopy">{canopyAfter(s)}</b>
+          {extra && (
+            <>
+              <br />
+              <span className="title__goal">{extra}</span>
+            </>
+          )}
         </p>
       )}
       {status.kind === "loading" && (
@@ -79,14 +85,22 @@ function headline(cfg: AppConfig, s: Summary, mode: Mode, hour: number): Headlin
     );
   const noTrees = noTreesNote(s);
   if (mode === "priorities") {
-    const on = new Set(Object.entries(s.scenario.priorities).filter(([, v]) => v > 0).map(([k]) => k));
+    // The lens works for every strategy. Where the sliders do not apply (every site of the land
+    // gets a tree), report shade near all the priority places the summary measures.
+    const applies = s.strategy.prioritiesApply;
+    const on = applies
+      ? new Set(Object.entries(s.scenario.priorities).filter(([, v]) => v > 0).map(([k]) => k))
+      : new Set(s.shade.nearPriority.map((n) => n.id));
     const near = nearPriorities(s, on);
     const which = priorityCase(on.size > 0, near.area);
     if (which === "none-on") return { label: "Priorities", value: "None switched on", note: "Trees go where they add the most sidewalk shade." };
     if (which === "none-near") {
-      return { label: "Priorities", value: "None nearby", note: "No sidewalk in this district is near the priorities switched on." };
+      const where = applies ? "the priorities switched on" : "any priority place";
+      return { label: "Priorities", value: "None nearby", note: `No sidewalk in this district is near ${where}.` };
     }
-    const label = `Sidewalk in shade near your priorities, ${s.shade.window}`;
+    const label = applies
+      ? `Sidewalk in shade near your priorities, ${s.shade.window}`
+      : `Sidewalk in shade near priority places, ${s.shade.window}`;
     if (noTrees) return { label, value: pct(near.today), note: noTrees };
     return { label, value: arrow(pct(near.today), pct(near.after)) };
   }
@@ -106,7 +120,7 @@ function headline(cfg: AppConfig, s: Summary, mode: Mode, hour: number): Headlin
     };
   }
   if (noTrees) return { label: "Who would plant", value: "No new trees", note: noTrees };
-  const w = whoWords(s.whoGroups.publicShare);
+  const w = whoWords(s.whoGroups.publicShare, s.trees.byTier, s.trees.new);
   return { label: "Who would plant", value: w.value, note: w.note };
 }
 

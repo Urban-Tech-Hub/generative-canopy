@@ -23,13 +23,6 @@ export interface PriorityPosition {
   weight: number;
 }
 
-export interface PlantingLevel {
-  id: string;
-  label: string;
-  blurb: string;
-  stop: "canopyGoal" | "all";
-}
-
 export interface PlaceLayer {
   id: string;
   label: string;
@@ -38,13 +31,26 @@ export interface PlaceLayer {
   source?: string;
 }
 
+export type StrategyId = "streets" | "public" | "goal";
+
+/** One of the three canopy strategies; each includes the one before it. */
 export interface Strategy {
-  id: string;
+  id: StrategyId;
   label: string;
   blurb: string;
-  landOrder: string[][];
-  score: { shade: number; priority: number; heat: number };
-  status?: string;
+  whoActs: string;
+  land: string[]; // landTiers ids, a prefix of the fixed order street, public, private
+  stop: "all" | "canopyGoal";
+  prioritiesApply: boolean; // false: the sliders change nothing and are shown switched off
+  prioritiesNote: string;
+}
+
+/** Street sites, public land, private land: the fixed order every strategy plants in. */
+export interface LandTier {
+  id: string;
+  label: string;
+  public: boolean;
+  classes: string[];
 }
 
 export interface LandClass {
@@ -125,8 +131,6 @@ export interface AppConfig {
   heatWindow: { from: number; to: number; label: string };
   defaultHour: number;
   districts: DistrictConfig[];
-  plantingLevels: PlantingLevel[];
-  defaultLevel: string;
   priorities: Priority[];
   priorityComponents: PriorityComponent[];
   priorityPositions: PriorityPosition[];
@@ -138,8 +142,9 @@ export interface AppConfig {
   whoGroups: WhoGroup[];
   ownerNaming: { enabled: boolean; minSites: number };
   treeSizes: { id: string; label?: string; crownDiameterM: number; heightM: number }[];
+  landTiers: LandTier[];
   strategies: Strategy[];
-  defaultStrategy: string;
+  defaultStrategy: StrategyId;
   shadeIndices: { connected: boolean; credit: string; limit: string };
   heatDisplay: {
     index: string;
@@ -191,7 +196,8 @@ export interface DistrictMeta {
     sidewalkM2: number;
     treesToday: number;
     candidates: number;
-    fullBuildByStrategy: Record<string, { trees: number; canopyPct: number }>;
+    candidatesInDistrict?: number;
+    ladder?: LadderRungs & { priorities: Record<string, number>; firstReachedBy: FirstReachedBy };
   };
   canopyGoal: CanopyGoal;
   placeSources?: Record<string, string>; // per place layer: "synthetic: ...", "approximate: ..." or "fetched: ..."
@@ -244,17 +250,50 @@ export interface WhoGroupRow {
   share: number;
 }
 
+export interface LadderRung {
+  trees: number;
+  privateTrees?: number;
+  canopyPct: number;
+  reached: boolean;
+}
+
+export interface LadderRungs {
+  streets: LadderRung;
+  public: LadderRung;
+  goal: LadderRung;
+  full: LadderRung; // every plantable site, private land included: room left beyond the goal
+}
+
+/** Where the canopy goal is first reached: "today", a strategy id, "full", or null if never. */
+export type FirstReachedBy = "today" | StrategyId | "full" | null;
+
+/** The district's three strategies plus every plantable site, for one set of slider positions. */
+export interface Ladder {
+  goalPct: number;
+  firstReachedBy: FirstReachedBy;
+  priorities: Record<string, number>;
+  rungs: LadderRungs;
+}
+
 export interface Summary {
   hash: string;
   scenario: NormalizedScenario;
   synthetic: boolean;
   createdAt: string;
   district: { id: string; name: string };
-  strategy: { id: string; label: string };
-  level: { id: string; label: string; fullTrees: number; goalPct: number; goalReached: boolean };
+  strategy: { id: StrategyId; label: string; prioritiesApply: boolean };
   preset: string | null;
-  trees: { new: number; bySize: Record<string, number> };
+  trees: { new: number; byTier: Record<string, number>; bySize: Record<string, number> };
   canopy: { todayPct: number; afterPct: number; addedM2: number; fullPct: number };
+  goal: {
+    pct: number;
+    reached: boolean;
+    firstReachedBy: FirstReachedBy;
+    publicAloneReaches: boolean;
+    fallsShort: boolean;
+    privateTreesNeeded: number | null;
+  };
+  ladder: Ladder;
   shade: {
     hours: number[];
     window: string;
@@ -268,7 +307,7 @@ export interface Summary {
   };
   heat: {
     window: string;
-    basis: "simulated" | "estimated";
+    basis: "simulated";
     cellM2: number;
     index: string;
     scale: string;
@@ -312,7 +351,6 @@ export interface ResultArrays {
 export interface ScenarioInput {
   district: string;
   strategy: string;
-  level: string;
   priorities: Record<string, number>; // slider id -> position 0, 1 or 2
 }
 

@@ -69,7 +69,7 @@ button { font: inherit; color: inherit; }
 .title__plan b { color: var(--text); }
 .title__plan b:first-child { font-size: 15px; }
 .title__plan b.canopy { color: var(--canopy-text); }
-.title__plan span { color: var(--warn); }
+.title__plan .title__goal { color: var(--text-faint); }
 
 /* One headline for the step on screen */
 .panel--headline { flex: none; }
@@ -85,6 +85,8 @@ button { font: inherit; color: inherit; }
 .tbl th { text-align: left; font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-faint); padding: 4px 4px 4px 0; border-bottom: 1px solid var(--line-strong); }
 .tbl td { padding: 4px 4px 4px 0; border-bottom: 1px solid var(--line); vertical-align: top; font-variant-numeric: tabular-nums; }
 .tbl tr.is-off td { color: var(--text-faint); opacity: 0.6; }
+.tbl--ladder { max-width: 520px; }
+.tbl tr.is-current td { font-weight: 700; color: var(--text); }
 .tbl i.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
 
 i.num { display: inline-block; width: 16px; height: 16px; border-radius: 50%; background: var(--text); color: var(--bg); font: 700 9.5px/16px var(--font); text-align: center; font-style: normal; margin-right: 6px; flex: none; }
@@ -107,7 +109,13 @@ i.num { display: inline-block; width: 16px; height: 16px; border-radius: 50%; ba
 .opts b { display: block; font-size: 13px; color: var(--text); font-weight: 500; }
 .opts span { font-size: 11.5px; color: var(--text-faint); }
 
+.pick__note { margin: -3px 0 6px; font-size: 11.5px; line-height: 1.35; color: var(--text-faint); }
+.pick__note--off { color: var(--text-dim); }
 .sliders { margin-bottom: 2px; }
+.sliders.is-disabled { opacity: 0.45; }
+.sliders.is-disabled .slide, .sliders.is-disabled input[type="range"] { cursor: not-allowed; }
+.sliders.is-disabled input[type="range"]::-webkit-slider-thumb { background: var(--paper); border-color: var(--line-strong); }
+.sliders.is-disabled input[type="range"]::-moz-range-thumb { background: var(--paper); border-color: var(--line-strong); }
 .slide { display: grid; grid-template-columns: minmax(0, 1fr) 64px 24px; align-items: center; gap: 8px; font-size: 12px; margin-top: 5px; cursor: pointer; }
 .slide > span { line-height: 1.25; }
 .slide > b { font-size: 11.5px; color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }

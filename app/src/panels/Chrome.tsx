@@ -3,8 +3,9 @@
 
 import { useEffect, useRef } from "react";
 import { C, COOLER_CSS_GRADIENT, HEAT_CSS_GRADIENT } from "../lib/colors";
-import { engineLabel, inAbout, int, pct, pct1 } from "../lib/format";
-import type { Summary, View } from "../lib/types";
+import { engineLabel, inAbout, int, pct, pct0, pct1 } from "../lib/format";
+import { prioritiesApply } from "../lib/scenario";
+import type { StrategyId, Summary, View } from "../lib/types";
 import { useResultStatus, useStore } from "../state/store";
 import type { Mode } from "../state/url";
 
@@ -50,6 +51,7 @@ export function Legend() {
   const cfg = useStore((s) => s.cfg)!;
   const mode = useStore((s) => s.mode);
   const view = useStore((s) => s.view);
+  const strategy = useStore((s) => s.scenario?.strategy);
   const planted = view !== "today";
   const canopy = (
     <>
@@ -64,7 +66,10 @@ export function Legend() {
           {cfg.priorities.map((p, i) => (
             <li key={p.id}><i className="num">{i + 1}</i>{p.label}</li>
           ))}
-          <li><i style={{ background: C.priority }} />Sidewalk near a priority that is on</li>
+          <li>
+            <i style={{ background: C.priority }} />
+            {strategy && prioritiesApply(cfg, strategy) ? "Sidewalk near a priority that is on" : "Sidewalk near a priority place"}
+          </li>
         </ul>
       )}
       {mode === "shade" && view !== "change" && (
@@ -129,6 +134,13 @@ const STATUS_LABEL: Record<string, string> = {
   candidate: "Candidate",
 };
 
+/** Which slider positions the ladder's goal row was worked out with, when that is not the screen's. */
+function ladderNote(s: Summary): string {
+  if (s.strategy.prioritiesApply) return "";
+  const on = Object.values(s.ladder.priorities).every((v) => v === 1);
+  return on ? " The goal row assumes every priority switched on." : "";
+}
+
 /** The numbers behind the headlines, for the setting on screen. */
 function PlanDetail({ s }: { s: Summary }) {
   const cfg = useStore((st) => st.cfg)!;
@@ -138,9 +150,34 @@ function PlanDetail({ s }: { s: Summary }) {
     <>
       <h3>This plan in detail</h3>
       <p>
-        {s.strategy.label}, {s.level.label.toLowerCase()}, {s.district.name}: <b>{int(s.trees.new)}</b> new trees. Canopy{" "}
-        {pct1(s.canopy.todayPct)} today, {pct1(s.canopy.afterPct)} planted. Full build-out, every plantable site, is{" "}
-        {int(s.level.fullTrees)} trees and {pct1(s.canopy.fullPct)}. The citywide goal is {s.level.goalPct}% by 2040.
+        {s.strategy.label}, {s.district.name}: <b>{int(s.trees.new)}</b> new trees. Canopy {pct1(s.canopy.todayPct)} today,{" "}
+        {pct1(s.canopy.afterPct)} planted. The citywide goal is {pct0(s.goal.pct)} by 2040.
+      </p>
+
+      <h4>The three strategies in this district</h4>
+      <table className="tbl tbl--data tbl--ladder">
+        <thead>
+          <tr><th>Strategy</th><th>New trees</th><th>Canopy</th></tr>
+        </thead>
+        <tbody>
+          {cfg.strategies.map((st) => {
+            const r = s.ladder.rungs[st.id as StrategyId];
+            if (!r) return null;
+            return (
+              <tr key={st.id} className={st.id === s.strategy.id ? "is-current" : ""}>
+                <td>{st.label}</td>
+                <td>{int(r.trees)}</td>
+                <td>{pct1(r.canopyPct)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="muted small">
+        Each strategy includes the one before it.
+        {ladderNote(s)} Planting every plantable site, private land included, would take {int(s.ladder.rungs.full.trees)} trees
+        and reach {pct1(s.canopy.fullPct)} canopy
+        {s.canopy.fullPct > s.ladder.goalPct ? `, ${(s.canopy.fullPct - s.ladder.goalPct).toFixed(1)} points beyond the goal.` : "."}
       </p>
 
       <h4>Shade</h4>
@@ -168,8 +205,7 @@ function PlanDetail({ s }: { s: Summary }) {
       <h4>Heat</h4>
       <p>
         {hd.label}. Averaged {s.heat.window}
-        {s.heat.window.endsWith(".") ? "" : "."} This setting:{" "}
-        <b>{s.heat.basis === "simulated" ? "Simulated" : "Estimated from simulated runs"}</b>.
+        {s.heat.window.endsWith(".") ? "" : "."}
       </p>
       <table className="tbl tbl--data">
         <thead>
@@ -202,7 +238,7 @@ function PlanDetail({ s }: { s: Summary }) {
       </table>
       <p className="muted small">
         A change smaller than {hd.aboutTheSameC} °C reads “about the same”.
-        {s.heat.scale === "standin" ? " The temperature scale is a made-up stand-in until real simulation results arrive." : ""}
+        {s.heat.scale === "standin" ? " The heat figures come from a stand-in engine, on a made-up temperature scale, until Infrared.city results arrive." : ""}
       </p>
 
       <h4>Who would plant</h4>
@@ -260,9 +296,11 @@ export function AboutData() {
       <h3>What every result assumes</h3>
       <p>
         {cfg.assumptions.short} {inAbout(cfg.assumptions.dataYears)} Shade is shown for {cfg.designDay.label}, {hours[0]}:00 to{" "}
-        {hours[hours.length - 1]}:00. No one places or moves trees by hand: a strategy sets which land gets trees first,
-        the priorities set which places come first on that land, and the planting level sets where the list stops.
-        Every combination is worked out ahead of time, so nothing is computed when a control moves.
+        {hours[hours.length - 1]}:00. No one places or moves trees by hand. A strategy sets which land gets trees: street-tree
+        sites, then public land, then private land, each strategy including the one before it. The first two plant every
+        site of their land. “To the 30% goal” then adds private sites, in the order the priorities set, until the
+        district’s canopy reaches 30%. Trees are placed and counted only inside the district line. Every setting is
+        worked out ahead of time, so nothing is computed when a control moves.
       </p>
 
       {open && summary && <PlanDetail s={summary} />}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ResultArrays, ScenarioInput, Summary } from "../lib/types";
 import { currentResults, placeholderResults, resultStatus, settingKey, type RunState } from "./store";
 
-const A: ScenarioInput = { district: "202", strategy: "people-wait", level: "goal", priorities: { homes: 1, schools_care: 1, stops_sidewalks: 1 } };
+const A: ScenarioInput = { district: "202", strategy: "goal", priorities: { homes: 1, schools_care: 1, stops_sidewalks: 1 } };
 const B: ScenarioInput = { ...A, priorities: { ...A.priorities, homes: 0 } };
 const summary = { district: { id: "202", name: "x" } } as Summary;
 const arrays = {} as ResultArrays;

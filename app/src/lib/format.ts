@@ -24,7 +24,6 @@ export function engineLabel(kind: "shade" | "heat", name: string): string {
     geometric: "geometric stand-in (synthetic)",
     "technion-drop": "Technion shade model (dropped files)",
     standin: "stand-in for Infrared.city (synthetic)",
-    surrogate: "estimate from simulated runs",
     infrared: "Infrared.city",
   };
   return labels[name] ?? `${kind} engine “${name}”`;

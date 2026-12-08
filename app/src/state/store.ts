@@ -9,13 +9,13 @@ import { decode, encode, type Mode, type UrlState } from "./url";
 /** The state of reading one setting's results; `key` names the setting it is about. */
 export type RunState = { kind: "loading"; key: string | null } | { kind: "ready"; key: string } | { kind: "error"; key: string; message: string };
 
-/** A setting as one string: district, strategy, level and slider positions, in a fixed order. */
+/** A setting as one string: district, strategy and slider positions, in a fixed order. */
 export function settingKey(sc: ScenarioInput): string {
   const p = Object.keys(sc.priorities)
     .sort()
     .map((k) => `${k}:${sc.priorities[k] ?? 0}`)
     .join(",");
-  return `${sc.district}|${sc.strategy}|${sc.level}|${p}`;
+  return `${sc.district}|${sc.strategy}|${p}`;
 }
 
 export interface Results {
@@ -77,7 +77,6 @@ interface Store {
   init(cfg: AppConfig, hash: string): void;
   setDistrict(id: string): void;
   setStrategy(id: string): void;
-  setLevel(id: string): void;
   setPriority(id: string, position: number): void;
   setHour(h: number): void;
   setMode(m: Mode): void;
@@ -110,16 +109,14 @@ export const useStore = create<Store>((set, get) => ({
   setDistrict(id) {
     const { scenario } = get();
     if (!scenario || id === scenario.district) return;
-    // strategy, level and priorities carry over to the new district
+    // strategy and priorities carry over to the new district
     set({ scenario: { ...scenario, district: id }, district: null, summary: null, arrays: null, resultKey: null, camera: null });
   },
   setStrategy(id) {
+    // slider positions stay as the user left them: they are unused (and shown off) in the
+    // strategies they do not apply to, and come back with "To the 30% goal"
     const { scenario } = get();
     if (scenario) set({ scenario: { ...scenario, strategy: id } });
-  },
-  setLevel(id) {
-    const { scenario } = get();
-    if (scenario) set({ scenario: { ...scenario, level: id } });
   },
   setPriority(id, position) {
     const { scenario } = get();
