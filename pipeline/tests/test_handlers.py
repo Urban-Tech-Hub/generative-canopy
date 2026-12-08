@@ -64,7 +64,7 @@ def test_api_starts_pipeline_and_chain_finishes(lam):
 
 def test_failure_marks_scenario_failed(lam):
     store, jobs = lam
-    h = json.loads(handlers.api_handler(event("POST", "/api/scenarios", scenario(target=7)), None)["body"])["hash"]
+    h = json.loads(handlers.api_handler(event("POST", "/api/scenarios", scenario(level="full")), None)["body"])["hash"]
     run_state_machine(jobs[0], fail_at="shade")
     st = read_status(store, h)
     assert st["state"] == "failed" and "shade blew up" in st["error"]

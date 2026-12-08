@@ -1,7 +1,9 @@
-"""Heat plug-ins: felt heat on a 10 m grid, averaged over the heat window (1-6 p.m.).
+"""Heat plug-ins: felt heat on a 10 m grid, averaged over the heat window (config heatWindow).
 
-Values are relative (0 = coolest, 1 = hottest in the district's baseline range), never
-temperatures, as the landing page promises.
+The Product Brief's heat layer is Infrared.city standard UTCI, shown as the change from today.
+Until that engine is wired the engines here work in relative values (0 = coolest, 1 = hottest
+in the district's baseline range); run.heat_stats spreads them over heatDisplay.standinRangeC
+so the interface can show degrees and heat-stress bands, labelled synthetic.
 
     standin    synthetic stand-in for Infrared.City: a fixed function of sun exposure and
                surface mix, smoothed so relief spreads a little beyond the shade itself

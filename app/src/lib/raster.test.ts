@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SHADE_LUT } from "./colors";
-import { paint, pixelOffsets, sidewalkShade } from "./raster";
+import { coolerValues, paint, paintGain, pixelOffsets, sidewalkShade } from "./raster";
 
 describe("raster textures", () => {
   it("flips grid rows (row 0 = south) into image rows (row 0 = top)", () => {
@@ -24,5 +24,15 @@ describe("raster textures", () => {
     paint(rgba, new Uint32Array([4]), new Uint8Array([255]), SHADE_LUT);
     expect(Array.from(rgba.slice(4))).toEqual([0, 114, 178, 255]); // full shade is the landing page's blue
     expect(Array.from(rgba.slice(0, 4))).toEqual([0, 0, 0, 0]);
+  });
+
+  it("marks sidewalk that gains shade, and scales how much cooler a cell gets", () => {
+    const rgba = new Uint8ClampedArray(8);
+    paintGain(rgba, new Uint32Array([0, 4]), new Uint8Array([10, 10]), new Uint8Array([200, 40]));
+    expect(Array.from(rgba.slice(0, 4))).toEqual([0, 114, 178, 255]); // newly shaded
+    expect(rgba[4]).not.toBe(0); // the rest is drawn too, in gray
+    expect(Array.from(rgba.slice(4, 7))).not.toEqual([0, 114, 178]);
+    // 70 byte units is the full scale: 35 cooler is half way, warmer or equal is zero
+    expect(Array.from(coolerValues(new Uint8Array([100, 100, 100, 200]), new Uint8Array([65, 100, 120, 100]), 70))).toEqual([128, 0, 0, 255]);
   });
 });

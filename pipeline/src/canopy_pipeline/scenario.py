@@ -1,24 +1,29 @@
-"""Scenario normalization and content hashing.
+"""Setting normalization and content hashing.
 
-A scenario's results live at results/<hash>/ and are served as static files by CloudFront, so
-the browser computes the same hash (app/src/lib/scenario.ts) and asks for the file before it
-ever calls the API. Both sides must therefore produce byte-identical canonical JSON:
+A setting is what a board chooses: district, canopy strategy, planting level and the position
+(0, 1 or 2) of each priority slider. Every input is a discrete choice, so every setting can be
+built ahead: 4 strategies x 2 levels x 3^3 priority settings = 216 per district.
 
-* integers only (weights 0-100 on the weight step, target in tenths of a percent);
+A setting's results live at results/<hash>/ and are served as static files, so the browser
+computes the same hash (app/src/lib/scenario.ts) and asks for the file directly. Both sides must
+therefore produce byte-identical canonical JSON:
+
+* strings and integers only (priority positions 0, 1, 2);
 * keys sorted, no whitespace, ASCII.
 
-The hash covers what was asked plus resultsVersion, not which engine answered: a precomputed
-result (from the real heat model) and a surrogate result for the same request share a key, and
-precomputed results are never overwritten. Bump resultsVersion in config/app.json to invalidate.
+The hash covers what was asked plus resultsVersion, not which engine answered: a simulated
+result and an estimated one for the same setting share a key, and stored results are never
+overwritten. Bump resultsVersion in config/app.json to invalidate.
 """
 
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 from typing import Any
 
-from .config import load_config, priority_ids
+from .config import level_ids, load_config, priority_ids
 
 HASH_LEN = 16
 
@@ -28,10 +33,10 @@ class ScenarioError(ValueError):
 
 
 def normalize(raw: dict[str, Any], cfg: dict | None = None) -> dict[str, Any]:
-    """Validate and quantize a scenario request. Raises ScenarioError on bad input."""
+    """Validate a setting. Raises ScenarioError on bad input; nothing is rounded or guessed."""
     cfg = cfg or load_config()
     if not isinstance(raw, dict):
-        raise ScenarioError("scenario must be an object")
+        raise ScenarioError("setting must be an object")
 
     district = str(raw.get("district", ""))
     if district not in {d["id"] for d in cfg["districts"]}:
@@ -39,39 +44,30 @@ def normalize(raw: dict[str, Any], cfg: dict | None = None) -> dict[str, Any]:
     strategy = str(raw.get("strategy", ""))
     if strategy not in {s["id"] for s in cfg["strategies"]}:
         raise ScenarioError(f"unknown strategy {strategy!r}")
+    level = str(raw.get("level", ""))
+    if level not in level_ids(cfg):
+        raise ScenarioError(f"level must be one of {level_ids(cfg)}")
 
-    step = int(cfg["weightStep"])
-    weights_in = raw.get("weights") or {}
-    if not isinstance(weights_in, dict):
-        raise ScenarioError("weights must be an object")
-    unknown = set(weights_in) - set(priority_ids(cfg))
+    pin = raw.get("priorities", {})
+    if not isinstance(pin, dict):
+        raise ScenarioError("priorities must be an object")
+    unknown = set(pin) - set(priority_ids(cfg))
     if unknown:
-        raise ScenarioError(f"unknown priority types {sorted(unknown)}")
-    weights = {}
+        raise ScenarioError(f"unknown priority components {sorted(unknown)}")
+    n = len(cfg["priorityPositions"])
+    priorities = {}
     for pid in priority_ids(cfg):
-        v = weights_in.get(pid, 0)
-        try:
-            v = float(v)
-        except (TypeError, ValueError):
-            raise ScenarioError(f"weight {pid} must be a number") from None
-        v = min(100.0, max(0.0, v))
-        weights[pid] = int(round(v / step) * step)
-
-    try:
-        target = float(raw.get("target"))
-    except (TypeError, ValueError):
-        raise ScenarioError("target (canopy percent) is required") from None
-    if not 0 <= target <= 100:
-        raise ScenarioError("target must be a percentage")
-    tstep = float(cfg["targetStepPct"])
-    target_tenths = round(round(target / tstep) * tstep * 10)
+        v = pin.get(pid, 0)
+        if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v < n:
+            raise ScenarioError(f"priority {pid} must be a position from 0 to {n - 1}")
+        priorities[pid] = v
 
     return {
         "v": cfg["resultsVersion"],
         "district": district,
         "strategy": strategy,
-        "weights": weights,
-        "target": target_tenths,
+        "level": level,
+        "priorities": priorities,
     }
 
 
@@ -87,5 +83,8 @@ def is_hash(s: str) -> bool:
     return len(s) == HASH_LEN and all(c in "0123456789abcdef" for c in s)
 
 
-def target_pct(normalized: dict[str, Any]) -> float:
-    return normalized["target"] / 10.0
+def all_priority_settings(cfg: dict) -> list[dict[str, int]]:
+    """Every combination of slider positions (3^3 = 27 with three sliders)."""
+    ids = priority_ids(cfg)
+    n = len(cfg["priorityPositions"])
+    return [dict(zip(ids, combo, strict=True)) for combo in itertools.product(range(n), repeat=len(ids))]

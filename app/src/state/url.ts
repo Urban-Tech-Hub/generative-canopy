@@ -1,27 +1,25 @@
 // The view lives in the URL hash so any plan can be shared as a link, e.g.
-//   #d=202&s=people-wait&t=30&w=80.60.65.45.50.40.55&h=16&m=shade&c=after&v=3d&cam=-73.8885,40.8124,16.2,-24,52
-// Weights are listed in config order; cam is lon,lat,zoom,bearing,pitch. Bad values fall back
-// to defaults.
+//   #d=202&s=people-wait&l=goal&p=1.1.1&h=16&m=shade&c=planted&cam=-73.8885,40.8124,16.2,-24,52
+// p lists the priority slider positions in config order; cam is lon,lat,zoom,bearing,pitch.
+// Bad values fall back to defaults.
 
-import type { AppConfig, ScenarioInput } from "../lib/types";
+import { defaultPriorities } from "../lib/scenario";
+import type { AppConfig, ScenarioInput, View } from "../lib/types";
 
 export type Mode = "priorities" | "shade" | "heat" | "who";
-export type Compare = "today" | "after";
-export type ViewKind = "3d" | "plan";
-export type Hour = number | "window";
 
 export interface UrlState {
   scenario: ScenarioInput;
-  hour: Hour;
+  hour: number;
   mode: Mode;
-  compare: Compare;
-  view: ViewKind;
+  view: View;
   camera: string | null;
 }
 
 const CAMERA = /^-?\d+(\.\d+)?(,-?\d+(\.\d+)?){4}$/;
 
 const MODES: Mode[] = ["priorities", "shade", "heat", "who"];
+const VIEWS: View[] = ["today", "planted", "change"];
 
 export function defaults(cfg: AppConfig, district?: string): UrlState {
   const d = cfg.districts.find((x) => x.id === district) ?? cfg.districts[0];
@@ -29,13 +27,12 @@ export function defaults(cfg: AppConfig, district?: string): UrlState {
     scenario: {
       district: d.id,
       strategy: cfg.defaultStrategy,
-      weights: Object.fromEntries(cfg.priorityTypes.map((p) => [p.id, p.defaultWeight])),
-      target: d.target.pct,
+      level: cfg.defaultLevel,
+      priorities: defaultPriorities(cfg),
     },
     hour: cfg.defaultHour,
     mode: "shade",
-    compare: "after",
-    view: "3d",
+    view: VIEWS.includes(cfg.defaultView) ? cfg.defaultView : "planted",
     camera: null,
   };
 }
@@ -44,12 +41,11 @@ export function encode(s: UrlState, cfg: AppConfig): string {
   const p = new URLSearchParams();
   p.set("d", s.scenario.district);
   p.set("s", s.scenario.strategy);
-  p.set("t", String(s.scenario.target));
-  p.set("w", cfg.priorityTypes.map((t) => Math.round(s.scenario.weights[t.id] ?? 0)).join("."));
-  p.set("h", s.hour === "window" ? "pm" : String(s.hour));
+  p.set("l", s.scenario.level);
+  p.set("p", cfg.priorities.map((t) => s.scenario.priorities[t.id] ?? 0).join("."));
+  p.set("h", String(s.hour));
   p.set("m", s.mode);
-  p.set("c", s.compare);
-  p.set("v", s.view);
+  p.set("c", s.view);
   if (s.camera) p.set("cam", s.camera);
   return "#" + p.toString();
 }
@@ -60,24 +56,18 @@ export function decode(hash: string, cfg: AppConfig): UrlState {
   const sc = out.scenario;
   const s = p.get("s");
   if (s && cfg.strategies.some((x) => x.id === s)) sc.strategy = s;
-  const t = Number(p.get("t"));
-  if (p.has("t") && Number.isFinite(t) && t >= 0 && t <= 100) sc.target = t;
-  const w = p.get("w")?.split(".");
-  if (w && w.length === cfg.priorityTypes.length) {
-    cfg.priorityTypes.forEach((pt, i) => {
-      const v = Number(w[i]);
-      if (Number.isFinite(v)) sc.weights[pt.id] = Math.min(100, Math.max(0, v));
-    });
+  const l = p.get("l");
+  if (l && cfg.plantingLevels.some((x) => x.id === l)) sc.level = l;
+  const pos = p.get("p")?.split(".");
+  if (pos && pos.length === cfg.priorities.length && pos.every((v) => /^\d$/.test(v) && Number(v) < cfg.priorityPositions.length)) {
+    cfg.priorities.forEach((pr, i) => (sc.priorities[pr.id] = Number(pos[i])));
   }
-  const h = p.get("h");
-  if (h === "pm") out.hour = "window";
-  else if (h && cfg.hours.includes(Number(h))) out.hour = Number(h);
+  const h = Number(p.get("h"));
+  if (p.has("h") && cfg.hours.includes(h)) out.hour = h;
   const m = p.get("m") as Mode | null;
   if (m && MODES.includes(m)) out.mode = m;
-  const c = p.get("c");
-  if (c === "today" || c === "after") out.compare = c;
-  const v = p.get("v");
-  if (v === "3d" || v === "plan") out.view = v;
+  const c = p.get("c") as View | null;
+  if (c && VIEWS.includes(c)) out.view = c;
   const cam = p.get("cam");
   if (cam && CAMERA.test(cam)) out.camera = cam;
   return out;

@@ -16,48 +16,79 @@ from canopy_pipeline.heat.ledger import LocalLedger
 from canopy_pipeline.heat.surrogate import train
 from canopy_pipeline.run import rkey, run_all
 from canopy_pipeline.scenario import normalize, scenario_hash
-from canopy_pipeline.select import select_sites
+from canopy_pipeline.select import select_sites, trees_to_goal
 from canopy_pipeline.store import read_array, read_json
 from canopy_pipeline.whoplants import who_plants
 
 from .conftest import DID, scenario
 
 
-def test_selection_reaches_target(mini, cfg):
+def test_goal_level_is_the_top_of_the_full_build_out(mini, cfg):
     store, _ = mini
     dd = load_district(store, cfg, DID)
-    sel = select_sites(dd, cfg, strategy(cfg, "people-wait"), {"bus_stop": 80}, 5.0)
-    assert sel.reached and sel.canopy_after_pct >= 5.0
-    assert sel.canopy_after_pct < 6.0  # stops once the target is met
+    st = strategy(cfg, "people-wait")
+    goal, full = (select_sites(dd, cfg, st, {"stops_sidewalks": 2}, lv) for lv in ("goal", "full"))
+    assert 0 < len(goal.idx) < len(full.idx) == full.full_trees == goal.full_trees
+    assert (full.idx[: len(goal.idx)] == goal.idx).all()  # the goal level plants the top of the same list
+    # it stops at the first tree that reaches the goal: one tree fewer falls short
+    assert goal.goal_reached and goal.canopy_after_pct >= goal.goal_pct == 30
+    assert trees_to_goal(np.array([5, 9, 14]), 0, 100, 9.5) == 3 and trees_to_goal(np.array([5, 9, 14]), 0, 100, 9) == 2
+    assert trees_to_goal(np.array([5, 9, 14]), 0, 100, 50) == 3  # out of reach: every site
+    assert trees_to_goal(np.array([5, 9, 14]), 40, 100, 30) == 0  # already met: none
+    assert full.canopy_after_pct == full.full_after_pct > goal.canopy_after_pct
 
 
-def test_streets_first_only_plants_streets(mini, cfg):
+def test_goal_out_of_reach_plants_every_site(mini, cfg):
     store, _ = mini
     dd = load_district(store, cfg, DID)
-    sel = select_sites(dd, cfg, strategy(cfg, "streets-first"), {}, 50.0)
-    street = [c["id"] for c in cfg["landClasses"]].index("street")
-    assert len(sel.idx) and (dd.cand["cls"][sel.idx] == street).all()
-    assert not sel.reached  # 50% is beyond what the streets can hold: reported as a shortfall
+    far = {**cfg, "districts": [{**d, "canopyGoal": {**d["canopyGoal"], "pct": 99}} for d in cfg["districts"]]}
+    sel = select_sites(dd, far, strategy(cfg, "streets-first"), {}, "goal")
+    assert len(sel.idx) == sel.full_trees and not sel.goal_reached
+
+
+def test_a_strategy_is_an_order_of_land(mini, cfg):
+    store, _ = mini
+    dd = load_district(store, cfg, DID)
+    classes = [c["id"] for c in cfg["landClasses"]]
+    street = classes.index("street")
+    sel = select_sites(dd, cfg, strategy(cfg, "streets-first"), {}, "full")
+    cls = dd.cand["cls"][sel.idx]
+    n_street = int((cls == street).sum())
+    assert n_street and (cls[:n_street] == street).all()  # every street tree comes before any other land
+    assert (cls != street).any()  # and the strategy goes on to the rest
+    yards = select_sites(dd, cfg, strategy(cfg, "yards-institutions"), {}, "full")
+    assert dd.cand["cls"][yards.idx[0]] == classes.index("home")
+    # every strategy can plant every site, so the full build-outs are about the same size
+    assert abs(len(yards.idx) - len(sel.idx)) < 0.15 * len(sel.idx)
 
 
 def test_selection_keeps_spacing(mini, cfg):
     store, _ = mini
     dd = load_district(store, cfg, DID)
-    sel = select_sites(dd, cfg, strategy(cfg, "people-wait"), {}, 40.0)
+    sel = select_sites(dd, cfg, strategy(cfg, "people-wait"), {}, "full")
     x, y = dd.cand["x"][sel.idx], dd.cand["y"][sel.idx]
     d = np.hypot(x[:, None] - x[None, :], y[:, None] - y[None, :])
     np.fill_diagonal(d, 1e9)
     assert d.min() >= min(cfg["siting"]["spacingM"].values()) - 1e-3
 
 
-def test_priority_weight_pulls_trees_toward_place(mini, cfg):
+def test_priority_position_pulls_trees_toward_place(mini, cfg):
     store, _ = mini
     dd = load_district(store, cfg, DID)
     st = strategy(cfg, "people-wait")
-    near = select_sites(dd, cfg, st, {"bus_stop": 100}, 3.0)
-    none = select_sites(dd, cfg, st, {}, 3.0)
+    near = select_sites(dd, cfg, st, {"stops_sidewalks": 2}, "goal")
+    none = select_sites(dd, cfg, st, {}, "goal")
     dist = lambda s: np.hypot(dd.cand["x"][s.idx] + 40, dd.cand["y"][s.idx] + 40).mean()
     assert dist(near) < dist(none)
+
+
+def test_selection_is_deterministic(mini, cfg):
+    store, _ = mini
+    dd = load_district(store, cfg, DID)
+    st = strategy(cfg, "people-wait")
+    a = select_sites(dd, cfg, st, {"stops_sidewalks": 1, "homes": 2}, "goal")
+    b = select_sites(dd, cfg, st, {"homes": 2, "stops_sidewalks": 1}, "goal")
+    assert (a.idx == b.idx).all()
 
 
 def test_end_to_end_writes_every_result(mini, cfg):
@@ -71,8 +102,19 @@ def test_end_to_end_writes_every_result(mini, cfg):
     sh = summ["shade"]
     assert all(a >= t - 1e-9 for a, t in zip(sh["afterByHour"], sh["todayByHour"], strict=True))  # trees only add shade
     assert sh["windowAfter"] > sh["windowToday"]
-    assert summ["heat"]["meanAfter"] < summ["heat"]["meanToday"]  # more shade, cooler
-    assert summ["engines"]["heat"] == "standin"
+    ht = summ["heat"]
+    assert ht["meanAfterC"] < ht["meanTodayC"] and ht["meanChangeC"] < 0  # more shade, cooler
+    assert ht["newShadeChangeC"] < ht["meanChangeC"]  # most of the relief is where the new shade falls
+    assert abs(sum(ht["bandsToday"].values()) - 1) < 1e-6 and abs(sum(ht["bandsAfter"].values()) - 1) < 1e-6
+    assert summ["engines"]["heat"] == "standin" and ht["basis"] == "simulated"
+    assert summ["level"]["id"] == "goal" and summ["trees"]["new"] < summ["level"]["fullTrees"]
+    assert summ["level"]["goalReached"] and summ["canopy"]["afterPct"] >= summ["level"]["goalPct"]
+    wg = summ["whoGroups"]
+    assert len(wg["groups"]) == 6 and sum(g["trees"] for g in wg["groups"]) == summ["trees"]["new"]
+    assert 0 <= wg["publicShare"] <= 1
+    assert summ["canopy"]["todayPct"] < summ["canopy"]["afterPct"] <= summ["canopy"]["fullPct"]
+    assert summ["preset"] is None  # stops and sidewalks x2 alone is not a named configuration
+    assert [n["id"] for n in sh["nearPriority"]] == [c["id"] for c in cfg["priorities"]]
     dd = load_district(store, cfg, DID)
     after = read_array(store, rkey(h, "shade_after.u8"), np.uint8)
     assert after.size == len(dd.hours) * len(read_array(store, rkey(h, "shade_pos.u32"), np.uint32))
@@ -87,17 +129,17 @@ def test_cached_result_is_not_recomputed_or_overwritten(mini, cfg):
 
 def test_surrogate_trains_and_keeps_untouched_cells(mini, cfg):
     store, _ = mini
-    for t in (3, 6, 9):
-        run_all(store, cfg, scenario(target=t), mode="precompute")
+    for pr in ({"homes": 1}, {"stops_sidewalks": 2}, {"schools_care": 2}):
+        run_all(store, cfg, scenario(priorities=pr), mode="precompute")
     model = train(store, cfg, DID)
     assert model["r2"] > 0.9 and len(model["trainedOn"]) == 3
     dd = load_district(store, cfg, DID)
     eng = get_engine("surrogate", store, cfg)
     base = eng.run(dd, sun_exposure(dd))
     assert np.allclose(base.full, dd.heat["base_value"], atol=1e-5)  # no change in, no change out
-    summ = run_all(store, cfg, scenario(target=4.5), mode="interactive")
-    assert summ["engines"]["heat"] == "surrogate"
-    assert summ["heat"]["meanAfter"] < summ["heat"]["meanToday"]
+    summ = run_all(store, cfg, scenario(priorities={"homes": 2, "stops_sidewalks": 1}), mode="interactive")
+    assert summ["engines"]["heat"] == "surrogate" and summ["heat"]["basis"] == "estimated"
+    assert summ["heat"]["meanAfterC"] < summ["heat"]["meanTodayC"]
 
 
 def test_surrogate_falls_back_when_untrained(mini, cfg):
@@ -159,14 +201,27 @@ def test_api_hash_matches_browser_hash(mini, cfg):
 def test_who_plants_never_names_owners_while_disabled(mini, cfg):
     store, _ = mini
     dd = load_district(store, cfg, DID)
-    sel = select_sites(dd, cfg, strategy(cfg, "public-land"), {}, 20.0)
+    sel = select_sites(dd, cfg, strategy(cfg, "people-wait"), {}, "full")
     rows = who_plants(dd, cfg, sel.idx)
     assert all(r["owners"] == [] for r in rows)
+    assert len(rows) == 10 and all(r["whoWouldPlant"] and r["ufpActions"] for r in rows)  # the Brief's ten land types
     on = {**cfg, "ownerNaming": {"enabled": True, "minSites": 1}}
     rows = {r["id"]: r for r in who_plants(dd, on, sel.idx)}
-    # parks map to "streets and parks", which never names owners; homes never do either
-    assert rows["streets_parks"]["owners"] == [] and rows["homes"]["owners"] == []
+    # streets, Parks properties and 1-2 unit houses never name owners
+    assert rows["streets"]["owners"] == [] and rows["parks"]["owners"] == [] and rows["houses"]["owners"] == []
+    assert rows["houses"]["trees"] > 0 and rows["parks"]["trees"] > 0
     assert sum(r["trees"] for r in rows.values()) == len(sel.idx)
+
+
+def test_named_configurations_and_reachable_settings(cfg):
+    from canopy_pipeline.cli import all_settings, presets
+
+    named = presets(cfg, ["202"])
+    assert len(named) == len(cfg["strategies"]) * len(cfg["priorityPresets"]) * len(cfg["plantingLevels"]) == 32
+    every = all_settings(cfg, ["202"])
+    assert len(every) == 4 * 2 * 3**3 == 216
+    hashes = {scenario_hash(normalize(sc, cfg)) for sc in every}
+    assert len(hashes) == 216 and {scenario_hash(normalize(sc, cfg)) for sc in named} <= hashes
 
 
 def test_standin_heat_is_cooler_with_more_shade(mini, cfg):

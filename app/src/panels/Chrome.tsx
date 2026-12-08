@@ -1,7 +1,10 @@
-// Mode bar, legends, the synthetic-results banner and the data sources dialog.
+// Step tabs, the Today / Planted / Change switch, legends, the synthetic-results banner and
+// About the data, which holds the detail the main screen leaves out.
 
 import { useEffect, useRef } from "react";
-import { C, HEAT_CSS_GRADIENT } from "../lib/colors";
+import { C, COOLER_CSS_GRADIENT, HEAT_CSS_GRADIENT } from "../lib/colors";
+import { engineLabel, int, pct, pct1 } from "../lib/format";
+import type { Summary, View } from "../lib/types";
 import { useStore } from "../state/store";
 import type { Mode } from "../state/url";
 
@@ -9,14 +12,19 @@ const MODES: { id: Mode; label: string }[] = [
   { id: "priorities", label: "Priorities" },
   { id: "shade", label: "Shade" },
   { id: "heat", label: "Heat" },
-  { id: "who", label: "Who plants" },
+  { id: "who", label: "Who would plant" },
+];
+
+const VIEWS: { id: View; label: string }[] = [
+  { id: "today", label: "Today" },
+  { id: "planted", label: "Planted" },
+  { id: "change", label: "Change" },
 ];
 
 export function ModeBar() {
   const mode = useStore((s) => s.mode);
-  const compare = useStore((s) => s.compare);
   const view = useStore((s) => s.view);
-  const { setMode, setCompare, setView } = useStore.getState();
+  const { setMode, setView } = useStore.getState();
   return (
     <nav className="modebar" aria-label="Map view">
       <div className="tabs" role="tablist">
@@ -27,21 +35,12 @@ export function ModeBar() {
           </button>
         ))}
       </div>
-      <div className="seg seg--small" role="radiogroup" aria-label="Compare">
-        <button role="radio" aria-checked={compare === "today"} className={compare === "today" ? "on" : ""} onClick={() => setCompare("today")}>
-          Today
-        </button>
-        <button role="radio" aria-checked={compare === "after"} className={compare === "after" ? "on" : ""} onClick={() => setCompare("after")}>
-          Strategy, at maturity
-        </button>
-      </div>
-      <div className="seg seg--small" role="radiogroup" aria-label="Perspective">
-        <button role="radio" aria-checked={view === "3d"} className={view === "3d" ? "on" : ""} onClick={() => setView("3d")}>
-          3D
-        </button>
-        <button role="radio" aria-checked={view === "plan"} className={view === "plan" ? "on" : ""} onClick={() => setView("plan")}>
-          Plan
-        </button>
+      <div className="seg seg--small" role="radiogroup" aria-label="Show the district today, planted, or what changes">
+        {VIEWS.map((v) => (
+          <button key={v.id} role="radio" aria-checked={view === v.id} className={view === v.id ? "on" : ""} onClick={() => setView(v.id)}>
+            {v.label}
+          </button>
+        ))}
       </div>
     </nav>
   );
@@ -50,39 +49,56 @@ export function ModeBar() {
 export function Legend() {
   const cfg = useStore((s) => s.cfg)!;
   const mode = useStore((s) => s.mode);
-  const compare = useStore((s) => s.compare);
-  const after = compare === "after";
+  const view = useStore((s) => s.view);
+  const planted = view !== "today";
+  const canopy = (
+    <>
+      <li><i className="dot" style={{ background: C.canopyText }} />Today’s canopy</li>
+      {planted && <li><i className="dot" style={{ background: C.canopy }} />New canopy at mature size</li>}
+    </>
+  );
   return (
     <div className="panel panel--legend" aria-label="Legend">
       {mode === "priorities" && (
         <ul className="legend">
-          <li><i className="num">1</i>…<i className="num">7</i>Priority places</li>
-          <li><i style={{ background: C.priority }} />Sidewalks near priority places</li>
-          <li><i className="dot" style={{ background: C.canopyText }} />Today’s canopy</li>
-          {after && <li><i className="dot" style={{ background: C.canopy }} />New canopy</li>}
+          {cfg.priorities.map((p, i) => (
+            <li key={p.id}><i className="num">{i + 1}</i>{p.label}</li>
+          ))}
+          <li><i style={{ background: C.priority }} />Sidewalk near a priority that is on</li>
         </ul>
       )}
-      {mode === "shade" && (
+      {mode === "shade" && view !== "change" && (
         <ul className="legend">
           <li><i style={{ background: C.sun }} />Sidewalk in sun</li>
           <li><i style={{ background: C.shaded }} />Sidewalk in shade</li>
-          <li><i className="dot" style={{ background: C.canopyText }} />Today’s canopy</li>
-          {after && <li><i className="dot" style={{ background: C.canopy }} />New canopy at mature size</li>}
+          {canopy}
         </ul>
       )}
-      {mode === "heat" && (
+      {mode === "shade" && view === "change" && (
+        <ul className="legend">
+          <li><i style={{ background: C.gain }} />Sidewalk that gains shade at this hour</li>
+          {canopy}
+        </ul>
+      )}
+      {mode === "heat" && view !== "change" && (
         <div className="heatscale">
           <span>Cooler</span>
           <i aria-hidden="true" style={{ background: HEAT_CSS_GRADIENT }} />
           <span>Hotter</span>
         </div>
       )}
+      {mode === "heat" && view === "change" && (
+        <div className="heatscale heatscale--cooler">
+          <span>No change</span>
+          <i aria-hidden="true" style={{ background: COOLER_CSS_GRADIENT }} />
+          <span>Cooler</span>
+        </div>
+      )}
       {mode === "who" && (
         <ul className="legend">
-          {cfg.whoPlants.map((w) => (
+          {cfg.whoGroups.map((w) => (
             <li key={w.id}><i style={{ background: w.color }} />{w.label}</li>
           ))}
-          <li><i className="dot" style={{ background: C.todayCanopyMuted }} />Today’s canopy</li>
         </ul>
       )}
     </div>
@@ -113,9 +129,113 @@ const STATUS_LABEL: Record<string, string> = {
   candidate: "Candidate",
 };
 
+/** The numbers behind the headlines, for the setting on screen. */
+function PlanDetail({ s }: { s: Summary }) {
+  const cfg = useStore((st) => st.cfg)!;
+  const hd = cfg.heatDisplay;
+  const c1 = (v: number | null) => (v === null ? "–" : `${v > 0 ? "+" : ""}${v.toFixed(1)} °C`);
+  return (
+    <>
+      <h3>This plan in detail</h3>
+      <p>
+        {s.strategy.label}, {s.level.label.toLowerCase()}, {s.district.name}: <b>{int(s.trees.new)}</b> new trees. Canopy{" "}
+        {pct1(s.canopy.todayPct)} today, {pct1(s.canopy.afterPct)} planted. Full build-out, every plantable site, is{" "}
+        {int(s.level.fullTrees)} trees and {pct1(s.canopy.fullPct)}. The citywide goal is {s.level.goalPct}% by 2040.
+      </p>
+
+      <h4>Shade</h4>
+      <table className="tbl tbl--data">
+        <thead>
+          <tr><th>Sidewalk in shade, {s.shade.window}</th><th>Today</th><th>Planted</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>All sidewalks</td><td>{pct(s.shade.windowToday)}</td><td>{pct(s.shade.windowAfter)}</td></tr>
+          {s.shade.nearPriority.map((n) => (
+            <tr key={n.id}>
+              <td>Near: {n.label.toLowerCase()}</td>
+              <td>{n.today === null ? "–" : pct(n.today)}</td>
+              <td>{n.after === null ? "–" : pct(n.after)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="muted small">
+        These are the tool’s own figures: the share of sidewalk area in shade. On streets and sidewalks the measures of
+        record are the Shade Index and the Shade Availability Index of the {cfg.shadeIndices.credit}
+        {cfg.shadeIndices.connected ? "." : "; they are not connected to this prototype yet."} {cfg.shadeIndices.limit}
+      </p>
+
+      <h4>Heat</h4>
+      <p>
+        {hd.label}. Averaged {s.heat.window}. This setting:{" "}
+        <b>{s.heat.basis === "simulated" ? "Simulated" : "Estimated from simulated runs"}</b>.
+      </p>
+      <table className="tbl tbl--data">
+        <thead>
+          <tr><th>Change in felt temperature</th><th>Planted, compared with today</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Where new shade falls on sidewalks</td><td>{c1(s.heat.newShadeChangeC)}</td></tr>
+          {s.heat.nearPriority.map((n) => (
+            <tr key={n.id}><td>Near: {n.label.toLowerCase()}</td><td>{c1(n.changeC)}</td></tr>
+          ))}
+          <tr><td>District average</td><td>{c1(s.heat.meanChangeC)}</td></tr>
+        </tbody>
+      </table>
+      <table className="tbl tbl--data">
+        <thead>
+          <tr><th>Share of the district by heat stress</th><th>Today</th><th>Planted</th></tr>
+        </thead>
+        <tbody>
+          {hd.bands.map((b) => (
+            <tr key={b.id}>
+              <td>
+                {b.label}
+                {b.fromC !== null && b.toC !== null ? ` (${b.fromC}–${b.toC} °C)` : b.toC !== null ? ` (below ${b.toC} °C)` : ""}
+              </td>
+              <td>{pct(s.heat.bandsToday[b.id] ?? 0)}</td>
+              <td>{pct(s.heat.bandsAfter[b.id] ?? 0)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="muted small">
+        A change smaller than {hd.aboutTheSameC} °C reads “about the same”.
+        {s.heat.scale === "standin" ? " The temperature scale is a made-up stand-in until real simulation results arrive." : ""}
+      </p>
+
+      <h4>Who would plant</h4>
+      <table className="tbl tbl--data">
+        <thead>
+          <tr><th>Land</th><th>New trees</th><th>Who controls it</th><th>Who would plant</th><th>Urban Forest Plan actions</th></tr>
+        </thead>
+        <tbody>
+          {s.whoPlants.map((r) => (
+            <tr key={r.id} className={r.trees ? "" : "is-off"}>
+              <td><i className="sw" style={{ background: r.color }} />{r.label}</td>
+              <td>{int(r.trees)}</td>
+              <td>{r.controller}</td>
+              <td>{r.whoWouldPlant}</td>
+              <td>{r.ufpActions.join(", ")}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="muted small">
+        Owner types and large public or institutional owners only, never individual homeowners.
+        {cfg.ownerNaming.enabled ? "" : " Owner names are hidden while results are synthetic."}
+      </p>
+      <p className="muted small">
+        Engines: shade, {engineLabel("shade", s.engines.shade)}; heat, {engineLabel("heat", s.engines.heat)}.
+      </p>
+    </>
+  );
+}
+
 export function AboutData() {
   const cfg = useStore((s) => s.cfg)!;
   const open = useStore((s) => s.aboutOpen);
+  const summary = useStore((s) => s.summary);
   const setAboutOpen = useStore.getState().setAboutOpen;
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -124,6 +244,7 @@ export function AboutData() {
     if (open && !d.open) d.showModal();
     if (!open && d.open) d.close();
   }, [open]);
+  const hours = cfg.hours;
   return (
     <dialog ref={ref} className="about" onClose={() => setAboutOpen(false)} aria-labelledby="about-title">
       <header>
@@ -132,12 +253,20 @@ export function AboutData() {
           ✕
         </button>
       </header>
-      <p className="about__notice">{cfg.syntheticNotice}</p>
-      <p className="muted small">
-        Data version {cfg.dataVersion}, results version {cfg.resultsVersion}. Design day {cfg.designDay.label},{" "}
-        {cfg.hours[0]}:00 to {cfg.hours[cfg.hours.length - 1]}:00; felt heat averaged {cfg.heatWindow.from}:00 to{" "}
-        {cfg.heatWindow.to}:00.
+      {cfg.synthetic && <p className="about__notice">{cfg.syntheticNotice}</p>}
+
+      <h3>What every result assumes</h3>
+      <p>
+        {cfg.assumptions.short} {cfg.assumptions.dataYears} Shade is shown for {cfg.designDay.label}, {hours[0]}:00 to{" "}
+        {hours[hours.length - 1]}:00. No one places or moves trees by hand: a strategy sets which land gets trees first,
+        the priorities set which places come first on that land, and the planting level sets where the list stops.
+        Every combination is worked out ahead of time, so nothing is computed when a control moves.
       </p>
+
+      {open && summary && <PlanDetail s={summary} />}
+
+      <h3>Sources</h3>
+      <p className="muted small">Data version {cfg.dataVersion}, results version {cfg.resultsVersion}.</p>
       <table className="tbl tbl--data">
         <thead>
           <tr>

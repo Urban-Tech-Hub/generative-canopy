@@ -6,6 +6,7 @@ import { listenToUrl, syncUrl, useStore } from "./state/store";
 import "./styles.css";
 
 const root = createRoot(document.getElementById("root")!);
+const SCHEMA = 3; // config/app.json schemaVersion this build reads
 
 function fail(message: string) {
   root.render(
@@ -23,6 +24,10 @@ if (!document.createElement("canvas").getContext("webgl2")) {
 } else {
   loadConfig()
     .then((cfg) => {
+      if (cfg.schemaVersion !== SCHEMA) {
+        fail(`The stored data is from another version of the tool (schema ${cfg.schemaVersion}, this app reads ${SCHEMA}). Rebuild the district data and the stored results.`);
+        return;
+      }
       useStore.getState().init(cfg, window.location.hash);
       syncUrl();
       listenToUrl();

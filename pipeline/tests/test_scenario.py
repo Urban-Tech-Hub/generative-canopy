@@ -12,28 +12,30 @@ from canopy_pipeline.scenario import (
 VECTORS = Path(__file__).parent / "data" / "scenario_vectors.json"
 
 
-def test_quantizes_weights_and_target(cfg):
-    sc = normalize({"district": "202", "strategy": "people-wait", "weights": {"bus_stop": 82, "school": 63.9}, "target": 27.26}, cfg)
-    assert sc["weights"]["bus_stop"] == 80
-    assert sc["weights"]["school"] == 65
-    assert sc["weights"]["playground"] == 0  # missing types are zero, so the hash is total
-    assert sc["target"] == 275  # tenths of a percent on the 0.5 step
+def test_fills_missing_priorities_with_off(cfg):
+    sc = normalize({"district": "202", "strategy": "people-wait", "level": "goal", "priorities": {"stops_sidewalks": 2}}, cfg)
+    assert sc["priorities"] == {"homes": 0, "schools_care": 0, "stops_sidewalks": 2}
+    assert sc["level"] == "goal"
     assert sc["v"] == cfg["resultsVersion"]
 
 
 def test_equivalent_requests_share_a_hash(cfg):
-    a = normalize({"district": "202", "strategy": "people-wait", "weights": {"bus_stop": 81}, "target": 30}, cfg)
-    b = normalize({"target": 30.1, "weights": {"bus_stop": 79, "school": 0}, "strategy": "people-wait", "district": "202"}, cfg)
+    a = normalize({"district": "202", "strategy": "people-wait", "level": "full", "priorities": {"stops_sidewalks": 1}}, cfg)
+    b = normalize({"priorities": {"homes": 0, "stops_sidewalks": 1}, "level": "full", "strategy": "people-wait", "district": "202"}, cfg)
     assert scenario_hash(a) == scenario_hash(b)
 
 
 @pytest.mark.parametrize("raw", [
-    {"district": "999", "strategy": "people-wait", "target": 30},
-    {"district": "202", "strategy": "nope", "target": 30},
+    {"district": "999", "strategy": "people-wait", "level": "full"},
+    {"district": "202", "strategy": "nope", "level": "full"},
     {"district": "202", "strategy": "people-wait"},
-    {"district": "202", "strategy": "people-wait", "target": 130},
-    {"district": "202", "strategy": "people-wait", "target": 30, "weights": {"bogus": 10}},
-    {"district": "202", "strategy": "people-wait", "target": 30, "weights": {"bus_stop": "x"}},
+    {"district": "202", "strategy": "people-wait", "level": "huge"},
+    {"district": "202", "strategy": "people-wait", "level": "full", "priorities": {"bogus": 1}},
+    {"district": "202", "strategy": "people-wait", "level": "full", "priorities": {"stops_sidewalks": 3}},
+    {"district": "202", "strategy": "people-wait", "level": "full", "priorities": {"stops_sidewalks": 1.5}},
+    {"district": "202", "strategy": "people-wait", "level": "full", "priorities": {"stops_sidewalks": "1"}},
+    {"district": "202", "strategy": "people-wait", "level": "full", "priorities": {"stops_sidewalks": True}},
+    {"district": "202", "strategy": "people-wait", "level": "full", "priorities": []},
     [],
 ])
 def test_rejects_bad_input(cfg, raw):

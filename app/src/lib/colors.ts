@@ -17,7 +17,9 @@ export const C = {
   sun: "#e8b54a", // sidewalk in sun
   sunText: "#7a5209",
   shaded: "#0072b2", // sidewalk in shade
-  priority: "#cc79a7", // sidewalks near priority places
+  priority: "#cc79a7", // sidewalks near the priorities switched on
+  gain: "#0072b2", // sidewalk that gains shade (change view)
+  cooler: "#1f5f9e", // felt heat: cooler (change view)
   todayCanopyMuted: "#cdd3cd", // today's canopy in the who-plants view: pale, so the gray "other" categories stay distinct
   road: "#e2e5e2",
   sidewalk: "#d3d8d3",
@@ -49,7 +51,7 @@ export const SHADE_LUT = lut((s) => {
   return lerp(hex(C.sun), hex(C.shaded), t * t * (3 - 2 * t));
 });
 
-/** Relative felt heat 0..1 on the five-stop scale, slightly transparent like the mock-up. */
+/** Felt heat 0..1 on the five-stop scale, slightly transparent like the mock-up. */
 export const HEAT_LUT = lut((v) => {
   const stops = HEAT_STOPS.map((h) => hex(h, 215));
   const x = v * (stops.length - 1);
@@ -58,3 +60,8 @@ export const HEAT_LUT = lut((v) => {
 });
 
 export const HEAT_CSS_GRADIENT = `linear-gradient(90deg, ${HEAT_STOPS.map((c, i) => `${c} ${i * 25}%`).join(", ")})`;
+
+/** Change in felt heat, 0 = no change (nothing drawn) .. 1 = heatDisplay.changeScaleC cooler. */
+export const COOLER_LUT = lut((t) => (t <= 0 ? [0, 0, 0, 0] : lerp(hex("#c9d6e2", 150), hex(C.cooler, 240), Math.sqrt(t))));
+
+export const COOLER_CSS_GRADIENT = `linear-gradient(90deg, #e6ebe6, #c9d6e2 12%, ${C.cooler})`;

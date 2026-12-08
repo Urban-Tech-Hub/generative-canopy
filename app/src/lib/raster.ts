@@ -73,7 +73,7 @@ export function paint(rgba: Uint8ClampedArray, offsets: Uint32Array, values: Uin
   return rgba;
 }
 
-/** Sidewalks near the chosen priority types in pink, the rest in a quiet gray. */
+/** Sidewalks near the priorities switched on in pink, the rest in a quiet gray. */
 export function paintPriority(rgba: Uint8ClampedArray, offsets: Uint32Array, near: Uint8Array, mask: number): Uint8ClampedArray {
   const on = hex(C.priority);
   const off = hex(C.sidewalk);
@@ -82,4 +82,27 @@ export function paintPriority(rgba: Uint8ClampedArray, offsets: Uint32Array, nea
     rgba.set(c, offsets[i]);
   }
   return rgba;
+}
+
+/** The change view for shade: sidewalk that gains shade at this hour in blue, the rest in gray. */
+export function paintGain(
+  rgba: Uint8ClampedArray,
+  offsets: Uint32Array,
+  today: Uint8Array,
+  planted: Uint8Array,
+  minGain = 64, // a quarter of a cell newly shaded
+): Uint8ClampedArray {
+  const on = hex(C.gain);
+  const off = hex(C.sidewalk);
+  for (let i = 0; i < offsets.length; i++) rgba.set(planted[i] - today[i] >= minGain ? on : off, offsets[i]);
+  return rgba;
+}
+
+/** How much cooler each heat cell gets, 0..255 over `fullScale` byte units (0 where it is not cooler). */
+export function coolerValues(today: Uint8Array, planted: Uint8Array, fullScale: number, out = new Uint8Array(today.length)): Uint8Array {
+  for (let i = 0; i < today.length; i++) {
+    const d = today[i] - planted[i];
+    out[i] = d <= 0 ? 0 : Math.min(255, Math.round((d / fullScale) * 255));
+  }
+  return out;
 }

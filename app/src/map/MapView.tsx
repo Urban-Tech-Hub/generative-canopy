@@ -8,11 +8,11 @@ import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useMemo, useRef } from "react";
-import { HEAT_LUT, SHADE_LUT } from "../lib/colors";
+import { COOLER_LUT, HEAT_LUT, SHADE_LUT } from "../lib/colors";
 import { bbox, offsetToLngLat } from "../lib/geom";
-import { paint, paintPriority, sidewalkShade } from "../lib/raster";
+import { coolerValues, paint, paintGain, paintPriority, sidewalkShade } from "../lib/raster";
 import { useStore } from "../state/store";
-import { buildLayers, newTrees, prepare, tooltip } from "./layers";
+import { activeComponentMask, buildLayers, newTrees, prepare, tooltip } from "./layers";
 
 const STYLE: maplibregl.StyleSpecification = {
   version: 8,
@@ -36,15 +36,14 @@ export function MapView() {
   const arrays = useStore((s) => s.arrays);
   const summary = useStore((s) => s.summary);
   const mode = useStore((s) => s.mode);
-  const compare = useStore((s) => s.compare);
   const view = useStore((s) => s.view);
   const hour = useStore((s) => s.hour);
-  const weights = useStore((s) => s.scenario?.weights);
-  const draftWeights = useStore((s) => s.draft?.weights);
+  const positions = useStore((s) => s.scenario?.priorities);
 
   // results belong to the district on screen only once both have loaded
   const result = arrays && summary && d && summary.district.id === d.meta.id ? arrays : null;
-  const showAfter = compare === "after" && result !== null;
+  const showAfter = view !== "today" && result !== null;
+  const showChange = view === "change" && result !== null;
 
   useEffect(() => {
     const map = new maplibregl.Map({
@@ -106,56 +105,46 @@ export function MapView() {
     const [x0, y0, x1, y1] = bbox(d.meta.boundary);
     const sw = offsetToLngLat(d.meta.origin, x0, y0);
     const ne = offsetToLngLat(d.meta.origin, x1, y1);
-    const is3d = useStore.getState().view === "3d";
-    const cam = map.cameraForBounds([sw, ne], { padding: { top: 60, bottom: 60, left: 280, right: 340 } });
-    if (cam) map.jumpTo({ ...cam, zoom: (cam.zoom ?? 13) + (is3d ? 0.35 : 0), pitch: is3d ? PITCH_3D : 0, bearing: is3d ? BEARING_3D : 0 });
+    const wide = window.innerWidth > 900;
+    const cam = map.cameraForBounds([sw, ne], { padding: wide ? { top: 60, bottom: 60, left: 280, right: 340 } : 24 });
+    if (cam) map.jumpTo({ ...cam, zoom: (cam.zoom ?? 13) + 0.35, pitch: PITCH_3D, bearing: BEARING_3D });
   }, [d]);
-
-  // 3D or plan (not on first render: the URL camera or the district fit decides that)
-  const firstView = useRef(true);
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    if (firstView.current) {
-      firstView.current = false;
-      return;
-    }
-    map.easeTo(view === "3d" ? { pitch: PITCH_3D, bearing: BEARING_3D, duration: 700 } : { pitch: 0, bearing: 0, duration: 700 });
-  }, [view]);
 
   const p = useMemo(() => (d ? prepare(cfg, d) : null), [cfg, d]);
 
-  const windowIdx = useMemo(
-    () => cfg.hours.flatMap((h, i) => (h >= cfg.heatWindow.from && h <= cfg.heatWindow.to ? [i] : [])),
-    [cfg],
+  const activeTypes = useMemo(
+    () => new Set(cfg.priorities.flatMap((pr, i) => ((positions?.[pr.id] ?? 0) > 0 ? [i] : []))),
+    [cfg, positions],
   );
-
-  const activeTypes = useMemo(() => {
-    const w = mode === "priorities" ? draftWeights : weights; // the priorities view previews the sliders
-    return new Set(cfg.priorityTypes.flatMap((pt, i) => ((w?.[pt.id] ?? 0) > 0 ? [i] : [])));
-  }, [cfg, mode, weights, draftWeights]);
 
   const sidewalkImage = useMemo(() => {
     if (!d || !p) return null;
     const g = d.meta.grid2;
     if (mode === "priorities") {
-      const mask = [...activeTypes].reduce((m, i) => m | (1 << i), 0);
-      paintPriority(p.swRgba, p.swOffsets, d.sidewalkNear, mask);
+      paintPriority(p.swRgba, p.swOffsets, d.sidewalkNear, activeComponentMask(cfg, positions ?? {}));
     } else if (mode === "shade") {
-      const hi = hour === "window" ? "window" : cfg.hours.indexOf(hour);
-      const after = showAfter ? { pos: result!.shadePos, values: result!.shadeAfter } : undefined;
-      const values = sidewalkShade(d.shadeBase, d.sidewalk.length, hi, windowIdx, after);
-      paint(p.swRgba, p.swOffsets, values, SHADE_LUT);
+      const hi = Math.max(0, cfg.hours.indexOf(hour));
+      const today = sidewalkShade(d.shadeBase, d.sidewalk.length, hi, [hi]);
+      if (!showAfter) paint(p.swRgba, p.swOffsets, today, SHADE_LUT);
+      else {
+        const planted = sidewalkShade(d.shadeBase, d.sidewalk.length, hi, [hi], { pos: result!.shadePos, values: result!.shadeAfter });
+        if (showChange) paintGain(p.swRgba, p.swOffsets, today, planted);
+        else paint(p.swRgba, p.swOffsets, planted, SHADE_LUT);
+      }
     } else return null;
     return new ImageData(p.swRgba, g.nx, g.ny);
-  }, [cfg, d, p, mode, hour, showAfter, result, windowIdx, activeTypes]);
+  }, [cfg, d, p, mode, hour, showAfter, showChange, result, positions]);
 
   const heatImage = useMemo(() => {
     if (!d || !p || mode !== "heat") return null;
     const g = d.meta.grid10;
-    paint(p.heatRgba, p.heatOffsets, showAfter ? result!.heatAfter : d.heatBase, HEAT_LUT);
+    if (showChange) {
+      const [lo, hi] = cfg.heatDisplay.standinRangeC;
+      const fullScale = (cfg.heatDisplay.changeScaleC / (hi - lo)) * 255;
+      paint(p.heatRgba, p.heatOffsets, coolerValues(d.heatBase, result!.heatAfter, fullScale), COOLER_LUT);
+    } else paint(p.heatRgba, p.heatOffsets, showAfter ? result!.heatAfter : d.heatBase, HEAT_LUT);
     return new ImageData(p.heatRgba, g.nx, g.ny);
-  }, [d, p, mode, showAfter, result]);
+  }, [cfg, d, p, mode, showAfter, showChange, result]);
 
   const fresh = useMemo(() => (result && showAfter ? newTrees(cfg, result) : null), [cfg, result, showAfter]);
 
@@ -167,10 +156,10 @@ export function MapView() {
       return;
     }
     overlay.setProps({
-      layers: buildLayers({ cfg, d, p, mode, compare, view, sidewalkImage, heatImage, fresh, activeTypes }),
+      layers: buildLayers({ cfg, d, p, mode, view, sidewalkImage, heatImage, fresh, activeTypes }),
       getTooltip: tooltip(cfg, d, result) as never,
     });
-  }, [cfg, d, p, mode, compare, view, sidewalkImage, heatImage, fresh, activeTypes, result]);
+  }, [cfg, d, p, mode, view, sidewalkImage, heatImage, fresh, activeTypes, result]);
 
   return <div ref={el} className="map" aria-label="Map of the district" role="region" />;
 }

@@ -1,11 +1,11 @@
 import { useEffect } from "react";
-import { fetchScenario, RunFailed } from "./lib/api";
+import { fetchScenario, NotBuilt, RunFailed } from "./lib/api";
 import { loadDistrict, loadResultArrays } from "./lib/data";
 import { ScenarioError } from "./lib/scenario";
 import { MapView } from "./map/MapView";
 import { AboutData, Banner, Legend, ModeBar } from "./panels/Chrome";
 import { ControlPanel } from "./panels/ControlPanel";
-import { ResultsPanel, TitlePanel } from "./panels/ResultsPanel";
+import { HeadlinePanel, TitlePanel } from "./panels/ResultsPanel";
 import { SunPanel } from "./panels/SunPanel";
 import { useStore } from "./state/store";
 
@@ -27,14 +27,14 @@ export function App() {
     };
   }, [cfg, scenario.district]);
 
-  // The applied scenario's results: static file first, the API only when it is new
+  // The setting's stored results: one static read, nothing is computed
   const key = JSON.stringify(scenario);
   useEffect(() => {
     const ac = new AbortController();
     const { setRun, setResult } = useStore.getState();
-    setRun({ kind: "working", progress: { state: "checking" } });
+    setRun({ kind: "loading" });
     (async () => {
-      const summary = await fetchScenario(cfg, scenario, (progress) => setRun({ kind: "working", progress }), ac.signal);
+      const summary = await fetchScenario(cfg, scenario, ac.signal);
       const arrays = await loadResultArrays(summary.hash, summary.shade.hours.length);
       if (ac.signal.aborted) return;
       setResult(summary, arrays);
@@ -43,7 +43,9 @@ export function App() {
       if (ac.signal.aborted) return;
       console.error(e);
       const message =
-        e instanceof RunFailed || e instanceof ScenarioError ? e.message : "Could not load results. Check the connection and try again.";
+        e instanceof NotBuilt || e instanceof RunFailed || e instanceof ScenarioError
+          ? e.message
+          : "Could not load results. Check the connection and try again.";
       setRun({ kind: "error", message });
     });
     return () => ac.abort();
@@ -56,7 +58,7 @@ export function App() {
       <div className="hud">
         <div className="hud__left">
           <TitlePanel />
-          <ResultsPanel />
+          <HeadlinePanel />
         </div>
         <div className="hud__top">
           <Banner />

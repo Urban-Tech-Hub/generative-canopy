@@ -7,7 +7,7 @@ build/app-data/ (the same layout as the S3 data bucket):
     data/v1/<cd>/meta.json                 frame, grids, sun, district stats
     data/v1/<cd>/{buildings,ground,lots,trees,places}.json   base layers (decimeters, local frame)
     data/v1/<cd>/sidewalk.u32              2 m sidewalk cells (flat index, row 0 = south)
-    data/v1/<cd>/sidewalk_near.u8          bit k set = within reach of priority type k
+    data/v1/<cd>/sidewalk_near.u8          bit k set = within reach of priority component k
     data/v1/<cd>/shade_base.u8             baseline shade [hour][sidewalk cell], 0..255
     data/v1/<cd>/heat_cells.u32, heat_base.u8   10 m heat grid cells and baseline felt heat
     pipeline-data/v1/<cd>/...              what the pipeline needs (see canopy_pipeline.district)
@@ -30,7 +30,7 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 import shapely
-from canopy_pipeline.config import load_config
+from canopy_pipeline.config import load_config, preset_positions
 from canopy_pipeline.district import clear_cache, load_district
 from canopy_pipeline.grid import Grid
 from canopy_pipeline.prep import baseline_shade, heat_at, heat_inputs, shade_gain
@@ -50,6 +50,7 @@ USES = [
     "cd-boundaries", "building-footprints", "planimetric-sidewalk", "planimetric-roadbed",
     "planimetric-public-plazas", "mappluto", "lion", "parks-properties", "forestry-tree-points",
     "tnc-canopy-2021", "bus-stops", "subway-entrances", "schools", "older-adult-centers", "nycha",
+    "health-libraries", "residential-units", "hard-to-cool-housing",
     "playgrounds", "shopping-streets", "planting-spaces", "tree-sizes", "canopy-targets",
 ]
 NOT_SUBWAY = ("AMTRAK", "HELLGATE", "LIRR", "LONG ISLAND", "FREIGHT", "BAY RIDGE", "MONTAUK",
@@ -108,6 +109,23 @@ class Raster:
 
 
 # --- land control --------------------------------------------------------------------------
+def lot_components(cfg, lots: gpd.GeoDataFrame, cls: pd.Series) -> dict[str, np.ndarray]:
+    """Priority components read straight from tax lots (boolean per lot). Approximations of the
+    Brief's per-segment components until the real method (units x household size, percentiles
+    per sidewalk segment) is built."""
+    lc = cfg["lotComponents"]
+    units = pd.to_numeric(lots["UnitsRes"], errors="coerce").fillna(0).values
+    year = pd.to_numeric(lots["YearBuilt"], errors="coerce").fillna(0).values
+    bc = lots["BldgClass"].fillna("").str.upper()
+    res = units > 0
+    cut = np.quantile(units[res], 1 - lc["residentsTopShare"]) if res.any() else np.inf
+    return {
+        "residents": res & (units >= cut),
+        "hard_to_cool": bc.str[:1].isin(["A", "B", "C"]).values & (year > 0) & (year < lc["hardToCoolBuiltBefore"]),
+        "public_housing": (cls == "public_housing").values,
+    }
+
+
 def lot_classes(lots: gpd.GeoDataFrame) -> pd.Series:
     owner = lots["OwnerName"].fillna("").str.upper()
     otype = lots["OwnerType"].fillna("")
@@ -118,7 +136,8 @@ def lot_classes(lots: gpd.GeoDataFrame) -> pd.Series:
     cls[lu.isin(["02", "03"])] = "apartment"
     cls[lu.isin(["04", "05", "10"])] = "commercial"
     cls[lu.isin(["08", "09"])] = "institution"
-    cls[otype.isin(["C", "O"]) & ~lu.isin(["01", "02", "03"])] = "other_public"
+    cls[(otype == "C") & ~lu.isin(["01", "02", "03"])] = "other_public"  # City-owned
+    cls[(otype == "O") & ~lu.isin(["01", "02", "03"])] = "state_federal"  # State, federal, public authorities
     cls[(lu == "09") & (otype == "C") | owner.str.contains("PARKS AND RECREATION")] = "park"
     cls[(bc.str.startswith("W") & otype.isin(["C", "X"])) | owner.str.contains("EDUCATION|SCHOOL CONSTRUCTION")] = "public_school"
     cls[owner.str.contains("HOUSING AUTHORITY")] = "public_housing"
@@ -152,8 +171,8 @@ def points_along(line, every: float, start: float, offset: float = 0.0, alternat
 
 
 def build_places(cfg, lots, cls, lion, parks, aoi, cd_km2, rng):
-    """Priority places by type. Returns {type_id: [geometries]} (points, lines or polygons)."""
-    places = {p["id"]: [] for p in cfg["priorityTypes"]}
+    """Place layers by id. Returns {layer_id: [geometries]} (points, lines or polygons)."""
+    places = {p["id"]: [] for p in cfg["placeLayers"]}
     street = lion[(lion["FeatureTyp"] == "0") & (lion["RW_TYPE"].str.strip() == "1")]
     wide = street[pd.to_numeric(street["StreetWidth_Min"], errors="coerce").fillna(0) >= 50]
     for _, line in merged_lines(wide, "Street"):
@@ -166,6 +185,7 @@ def build_places(cfg, lots, cls, lion, parks, aoi, cd_km2, rng):
             places["subway_entrance"] += points_along(line, 800, 250, offset=14)
     bc = lots["BldgClass"].fillna("")
     places["school"] = list(lots[bc.str.startswith("W")].geometry.values)
+    places["health_library"] = list(lots[bc.str.startswith(("I", "N")) | (bc == "P8")].geometry.values)
     inst = lots[(lots["LandUse"] == "08") & ~bc.str.startswith("W")]
     n = min(len(inst), max(3, round(cd_km2 * 1.0)))
     if n:
@@ -192,7 +212,7 @@ def fetched_places(cfg, crs, aoi) -> tuple[dict, dict]:
     folder = PACKAGE / "places"
     report = json.loads((folder / "_report.json").read_text()) if (folder / "_report.json").exists() else {}
     out, src = {}, {}
-    for p in cfg["priorityTypes"]:
+    for p in cfg["placeLayers"]:
         f = folder / f"{p['id']}.geojson"
         if not f.exists():
             continue
@@ -205,17 +225,21 @@ def fetched_places(cfg, crs, aoi) -> tuple[dict, dict]:
 
 
 def places_json(cfg, places) -> dict:
+    """Pins for the Priorities view: l = place layer, t = the priority component it feeds (-1 for
+    an overlay that feeds none)."""
+    comp = [c["id"] for c in cfg["priorityComponents"]]
     feats = []
-    for k, p in enumerate(cfg["priorityTypes"]):
+    for k, p in enumerate(cfg["placeLayers"]):
+        t = comp.index(p["component"]) if p.get("component") else -1
         for g in places[p["id"]]:
             pin = g.representative_point() if g.geom_type != "Point" else g
-            f = {"t": k, "pin": [round(pin.x * 10), round(pin.y * 10)]}
+            f = {"l": k, "t": t, "pin": [round(pin.x * 10), round(pin.y * 10)]}
             if g.geom_type in ("LineString", "MultiLineString"):
                 f["lines"] = [ring_dm(part.coords) for part in getattr(g, "geoms", [g])]
             elif g.geom_type in ("Polygon", "MultiPolygon"):
                 f["polys"] = polys_dm(g, 0.5)
             feats.append(f)
-    return {"types": [p["id"] for p in cfg["priorityTypes"]], "features": feats}
+    return {"layers": [p["id"] for p in cfg["placeLayers"]], "components": comp, "features": feats}
 
 
 # --- candidate sites ---------------------------------------------------------------------------
@@ -380,18 +404,37 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
             owner_of_lot[i] = owners.index(name)
     lot_idx = R.burn(((g, i) for i, g in enumerate(lots.geometry.values)), fill=-1, dtype="int32")
 
-    # priority places -------------------------------------------------------------------------------
+    # priority places and components ----------------------------------------------------------------
+    # A component reaches a sidewalk from the place layers that feed it (each with its own
+    # radius) and, for the lot-based ones, from the lots that front it.
     places = build_places(cfg, lots, cls, lion, parks, aoi, cd_cells * 4 / 1e6, rng)
-    place_sources = {p["id"]: p.get("source", "") for p in cfg["priorityTypes"]}
+    place_sources = {p["id"]: p.get("source", "") for p in cfg["placeLayers"]}
     fetched, fetched_src = fetched_places(cfg, crs, aoi)
     places.update(fetched)
     place_sources.update(fetched_src)
+    comp_ids = [c["id"] for c in cfg["priorityComponents"]]
+    lot_comp = lot_components(cfg, lots, cls)
+    frontage = float(cfg["lotComponents"]["frontageM"])
+    reach: dict[str, list[tuple[list, float]]] = {c: [] for c in comp_ids}  # component -> [(geometries, radius)]
+    for p in cfg["placeLayers"]:
+        if p.get("component") and places[p["id"]]:
+            reach[p["component"]].append((places[p["id"]], float(p["radiusM"])))
+    for cid, on in lot_comp.items():
+        if cid == "public_housing" and reach[cid]:
+            continue  # the NYCHA place layer already covers it (and may be the fetched, real one)
+        if on.any():
+            reach[cid].append((list(lots.geometry.values[on]), frontage))
     sw_near = np.zeros(len(sw_cells), np.uint8)
-    for k, p in enumerate(cfg["priorityTypes"]):
-        if places[p["id"]]:
-            m = R.mask([shapely.union_all([g.buffer(p["radiusM"]) for g in places[p["id"]]])])
+    for k, cid in enumerate(comp_ids):
+        for geoms, radius in reach[cid]:
+            m = R.mask([shapely.union_all([g.buffer(radius) for g in geoms])])
             sw_near |= (m.reshape(-1)[sw_cells].astype(np.uint8) << k)
+    lot_pc = np.zeros(len(lots), np.uint8)  # bit k = the lot itself belongs to component k
+    for cid, on in lot_comp.items():
+        lot_pc |= (on.astype(np.uint8) << comp_ids.index(cid))
     log(cd, "places " + ", ".join(f"{k} {len(v)}" for k, v in places.items()))
+    log(cd, "components " + ", ".join(
+        f"{cid} {((sw_near >> k) & 1).mean():.0%} of sidewalk" for k, cid in enumerate(comp_ids)))
 
     # candidate planting sites ------------------------------------------------------------------------
     s_xy, s_size = street_candidates(lion, R, sidewalk, bnear, ftrees.geometry.values, trees_xy(trees), trees["r"])
@@ -413,13 +456,13 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
     n = len(cand["x"])
     log(cd, f"candidates {n} ({len(s_xy)} street, {len(l_xy)} lots)")
 
-    # priority proximity per candidate
+    # closeness to each priority component per candidate (1 at the place, 0 at its radius)
     pts = shapely.points(np.stack([cand["x"], cand["y"]], 1))
-    prox = np.zeros((n, len(cfg["priorityTypes"])), np.uint8)
-    for k, p in enumerate(cfg["priorityTypes"]):
-        if places[p["id"]]:
-            _, d = shapely.STRtree(places[p["id"]]).query_nearest(pts, return_distance=True, all_matches=False)
-            prox[:, k] = np.round(np.clip(1 - d / p["radiusM"], 0, 1) * 255)
+    prox = np.zeros((n, len(comp_ids)), np.uint8)
+    for k, cid in enumerate(comp_ids):
+        for geoms, radius in reach[cid]:
+            _, d = shapely.STRtree(geoms).query_nearest(pts, return_distance=True, all_matches=False)
+            prox[:, k] = np.maximum(prox[:, k], np.round(np.clip(1 - d / radius, 0, 1) * 255))
     cand["prox"] = prox
 
     cand["gain"] = shade_gain(grid, cand, base_full, sidewalk, ground, suns, cfg)
@@ -438,10 +481,11 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
         "stats": {
             "canopyPct": round(canopy_pct, 3), "cdCells": cd_cells, "cdAreaM2": cd_cells * grid.cell**2,
             "sidewalkM2": float(len(sw_cells) * grid.cell**2), "treesToday": len(trees["x"]),
-            "candidates": int(n), "maxPctByStrategy": {},
+            "candidates": int(n), "fullBuildByStrategy": {},
         },
-        "target": dmeta["target"],
+        "canopyGoal": dmeta["canopyGoal"],
         "placeSources": place_sources,
+        "componentSources": {c["id"]: c.get("source", "") for c in cfg["priorityComponents"]},
         "boundary": boundary,
         "units": "coordinates are decimeters east/north of origin in the frame given by crs",
     }
@@ -456,9 +500,9 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
     clear_cache()
     dd = load_district(store, cfg, cd)
     for s in cfg["strategies"]:
-        sel = select_sites(dd, cfg, s, {p["id"]: p["defaultWeight"] for p in cfg["priorityTypes"]}, 100.0)
-        meta["stats"]["maxPctByStrategy"][s["id"]] = round(sel.canopy_after_pct, 2)
-        log(cd, f"max canopy with '{s['label']}': {sel.canopy_after_pct:.1f}% ({len(sel.idx)} trees)")
+        sel = select_sites(dd, cfg, s, preset_positions(cfg), "full")
+        meta["stats"]["fullBuildByStrategy"][s["id"]] = {"trees": int(sel.full_trees), "canopyPct": round(sel.full_after_pct, 2)}
+        log(cd, f"full build-out with '{s['label']}': {sel.full_after_pct:.1f}% canopy ({sel.full_trees} trees)")
     write_json(store, pp + "meta.json", meta)
     clear_cache()
 
@@ -477,6 +521,7 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
     write_json(store, dp + "lots.json", {
         "classes": class_ids,
         "c": lot_cls_id.tolist(),
+        "pc": lot_pc.tolist(),
         "p": [polys_dm(g, 0.8) for g in lots.geometry.values],
     })
     write_json(store, dp + "trees.json", {

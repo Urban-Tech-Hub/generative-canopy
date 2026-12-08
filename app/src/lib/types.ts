@@ -1,11 +1,40 @@
 // Shapes of the files the pipeline writes (scripts/build_app_data.py and canopy_pipeline.run).
 // Coordinates in district files are integer decimeters east/north of the district origin.
 
-export interface PriorityType {
+/** One of the three sliders a board sees; it gathers one or more priority components. */
+export interface Priority {
+  id: string;
+  label: string;
+  blurb: string;
+  components: string[];
+}
+
+/** One of the Product Brief's five priority components (used inside the method and in About the data). */
+export interface PriorityComponent {
+  id: string;
+  label: string;
+  blurb: string;
+  source?: string;
+}
+
+export interface PriorityPosition {
+  label: string; // "Off", "On", "×2"
+  long: string;
+  weight: number;
+}
+
+export interface PlantingLevel {
+  id: string;
+  label: string;
+  blurb: string;
+  stop: "canopyGoal" | "all";
+}
+
+export interface PlaceLayer {
   id: string;
   label: string;
   radiusM: number;
-  defaultWeight: number;
+  component: string | null;
   source?: string;
 }
 
@@ -13,7 +42,7 @@ export interface Strategy {
   id: string;
   label: string;
   blurb: string;
-  eligible: Record<string, number>;
+  landOrder: string[][];
   score: { shade: number; priority: number; heat: number };
   status?: string;
 }
@@ -24,14 +53,32 @@ export interface LandClass {
   whoPlants: string;
 }
 
+/** One of the Brief's ten land types. */
 export interface WhoPlantsCategory {
   id: string;
   label: string;
   color: string;
   controller: string;
-  programs: string[];
+  whoWouldPlant: string;
+  ufpActions: string[];
   nameOwners: boolean;
-  placeholder?: string;
+}
+
+/** One of the six groups the map and its legend show. */
+export interface WhoGroup {
+  id: string;
+  label: string;
+  color: string;
+  public: boolean;
+  members: string[];
+}
+
+export interface CanopyGoal {
+  pct: number;
+  label: string;
+  source: string;
+  districtSpecific: boolean;
+  note?: string;
 }
 
 export interface DistrictConfig {
@@ -40,7 +87,14 @@ export interface DistrictConfig {
   short: string;
   name: string;
   neighborhoods: string;
-  target: { pct: number; source: string; districtSpecific: boolean; note?: string };
+  canopyGoal: CanopyGoal;
+}
+
+export interface HeatBand {
+  id: string;
+  label: string;
+  fromC: number | null;
+  toC: number | null;
 }
 
 export interface Dataset {
@@ -63,23 +117,44 @@ export interface AppConfig {
   resultsVersion: string;
   synthetic: boolean;
   syntheticNotice: string;
+  assumptions: { short: string; dataYears: string };
+  delivery: { onDemand: boolean };
+  defaultView: View;
   designDay: { date: string; timezone: string; utcOffsetHours: number; label: string };
   hours: number[];
-  heatWindow: { from: number; to: number };
+  heatWindow: { from: number; to: number; label: string };
   defaultHour: number;
   districts: DistrictConfig[];
-  priorityTypes: PriorityType[];
-  weightStep: number;
-  targetStepPct: number;
+  plantingLevels: PlantingLevel[];
+  defaultLevel: string;
+  priorities: Priority[];
+  priorityComponents: PriorityComponent[];
+  priorityPositions: PriorityPosition[];
+  priorityPresets: { id: string; label: string; positions: Record<string, number> }[];
+  defaultPreset: string;
+  placeLayers: PlaceLayer[];
   landClasses: LandClass[];
   whoPlants: WhoPlantsCategory[];
+  whoGroups: WhoGroup[];
   ownerNaming: { enabled: boolean; minSites: number };
   treeSizes: { id: string; label?: string; crownDiameterM: number; heightM: number }[];
   strategies: Strategy[];
   defaultStrategy: string;
+  shadeIndices: { connected: boolean; credit: string; limit: string };
+  heatDisplay: {
+    index: string;
+    label: string;
+    standinRangeC: [number, number];
+    bands: HeatBand[];
+    aboutTheSameC: number;
+    changeScaleC: number;
+  };
   engines: Record<string, Record<string, string>>;
   datasets: Dataset[];
 }
+
+/** What the map shows: the district today, with the planted trees at maturity, or what changes. */
+export type View = "today" | "planted" | "change";
 
 export interface GridDef {
   x0: number;
@@ -116,16 +191,18 @@ export interface DistrictMeta {
     sidewalkM2: number;
     treesToday: number;
     candidates: number;
-    maxPctByStrategy: Record<string, number>;
+    fullBuildByStrategy: Record<string, { trees: number; canopyPct: number }>;
   };
-  target: { pct: number; source: string; districtSpecific: boolean; note?: string };
-  placeSources?: Record<string, string>; // per priority type: "synthetic: ...", "approximate: ..." or "fetched: ..."
+  canopyGoal: CanopyGoal;
+  placeSources?: Record<string, string>; // per place layer: "synthetic: ...", "approximate: ..." or "fetched: ..."
+  componentSources?: Record<string, string>;
   boundary: MultiPolygonDm;
   baseline?: { source?: string; model?: Record<string, string> };
 }
 
 export interface PlaceFeature {
-  t: number; // index into priorityTypes
+  l: number; // index into places.layers
+  t: number; // index into places.components, or -1 for a layer shown as an overlay only
   pin: [number, number];
   lines?: number[][];
   polys?: MultiPolygonDm;
@@ -136,14 +213,14 @@ export interface DistrictData {
   meta: DistrictMeta;
   buildings: { h: number[]; p: MultiPolygonDm[] };
   ground: { road: MultiPolygonDm[]; sidewalk: MultiPolygonDm[]; plaza: MultiPolygonDm[]; park: MultiPolygonDm[] };
-  lots: { classes: string[]; c: number[]; p: MultiPolygonDm[] };
+  lots: { classes: string[]; c: number[]; p: MultiPolygonDm[]; pc?: number[] };
   trees: { x: number[]; y: number[]; h: number[]; r: number[] };
-  places: { types: string[]; features: PlaceFeature[] };
+  places: { layers: string[]; components: string[]; features: PlaceFeature[] };
   sidewalk: Uint32Array; // flat 2 m grid cells, row 0 = south
-  sidewalkNear: Uint8Array; // bit k = within reach of priority type k
+  sidewalkNear: Uint8Array; // bit k = within reach of priority component k
   shadeBase: Uint8Array; // [hour][sidewalk cell] 0..255
   heatCells: Uint32Array; // flat 10 m grid cells
-  heatBase: Uint8Array; // relative felt heat per heat cell 0..255
+  heatBase: Uint8Array; // felt heat per heat cell, 0..255 over heatDisplay.standinRangeC
 }
 
 export interface WhoPlantsRow {
@@ -151,10 +228,20 @@ export interface WhoPlantsRow {
   label: string;
   color: string;
   controller: string;
-  programs: string[];
+  whoWouldPlant: string;
+  ufpActions: string[];
   trees: number;
   share: number;
   owners: { name: string; trees: number }[];
+}
+
+export interface WhoGroupRow {
+  id: string;
+  label: string;
+  color: string;
+  public: boolean;
+  trees: number;
+  share: number;
 }
 
 export interface Summary {
@@ -164,38 +251,41 @@ export interface Summary {
   createdAt: string;
   district: { id: string; name: string };
   strategy: { id: string; label: string };
+  level: { id: string; label: string; fullTrees: number; goalPct: number; goalReached: boolean };
+  preset: string | null;
   trees: { new: number; bySize: Record<string, number> };
-  canopy: {
-    todayPct: number;
-    afterPct: number;
-    targetPct: number;
-    reached: boolean;
-    addedM2: number;
-    neededM2: number;
-    maxPct: number;
-  };
+  canopy: { todayPct: number; afterPct: number; addedM2: number; fullPct: number };
   shade: {
     hours: number[];
+    window: string;
     sidewalkM2: number;
     todayByHour: number[];
     afterByHour: number[];
     windowToday: number;
     windowAfter: number;
     newlyShadedM2ByHour: number[];
-    nearPriority: { id: string; label: string; sidewalkM2: number; today: number; after: number }[];
+    nearPriority: { id: string; label: string; sidewalkM2: number; today: number | null; after: number | null }[];
   };
   heat: {
     window: string;
-    meanToday: number;
-    meanAfter: number;
-    shareCooler: number;
-    hottestFifthToday: number;
-    hottestFifthAfter: number;
+    basis: "simulated" | "estimated";
     cellM2: number;
+    index: string;
+    scale: string;
+    rangeC: [number, number];
+    meanTodayC: number;
+    meanAfterC: number;
+    meanChangeC: number;
+    newShadeChangeC: number | null;
+    nearPriority: { id: string; label: string; changeC: number | null }[];
+    bandsToday: Record<string, number>;
+    bandsAfter: Record<string, number>;
+    shareCooler: number;
   };
   whoPlants: WhoPlantsRow[];
-  engines: { shade: string; heat: string; heatNote?: string };
-  timings?: Record<string, number>;
+  whoGroups: { groups: WhoGroupRow[]; publicShare: number };
+  engines: { select: string; shade: string; heat: string; heatNote?: string };
+  timings?: Record<string, unknown>;
 }
 
 export interface Sites {
@@ -210,25 +300,22 @@ export interface Sites {
   heightM: number[];
 }
 
-/** A scenario's map layers, decoded. */
+/** A setting's map layers, decoded. */
 export interface ResultArrays {
   sites: Sites;
   shadePos: Uint32Array; // positions into the sidewalk list whose shade changes
   shadeAfter: Uint8Array; // [hour][shadePos] 0..255
-  heatAfter: Uint8Array; // per heat cell 0..255
+  heatAfter: Uint8Array; // per heat cell, 0..255 over heatDisplay.standinRangeC
 }
 
+/** A setting: what a board chooses. Every part is a discrete choice, so every setting is stored. */
 export interface ScenarioInput {
   district: string;
   strategy: string;
-  weights: Record<string, number>;
-  target: number; // canopy percent
+  level: string;
+  priorities: Record<string, number>; // slider id -> position 0, 1 or 2
 }
 
-export interface NormalizedScenario {
+export interface NormalizedScenario extends ScenarioInput {
   v: string;
-  district: string;
-  strategy: string;
-  weights: Record<string, number>;
-  target: number; // tenths of a percent
 }

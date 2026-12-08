@@ -72,43 +72,61 @@
     {
       "id": "bus-stops", "name": "Bus stops", "provider": "MTA (GTFS or bus stop shapefile)",
       "source": "candidate: MTA Bus Stops, data.ny.gov 2ucp-7wg5 (ID from the data.gov catalog; verify). Fetch with scripts/fetch_priority_places.py", "vintage": "", "license": "",
-      "status": "synthetic", "usedFor": ["priority place: bus stops"], "appFiles": ["places.json"],
+      "status": "synthetic", "usedFor": ["priority component: time exposed (bus stops)"], "appFiles": ["places.json"],
       "caveats": "Placeholder points along wide streets every ~300 m. Needs the real stops: blocked from the cloud session.", "planRef": ""
     },
     {
       "id": "subway-entrances", "name": "Subway entrances", "provider": "MTA / NYC Open Data",
       "source": "candidate: MTA Subway Entrances and Exits, data.ny.gov i9wp-a4ja (verify). Fetch with scripts/fetch_priority_places.py", "vintage": "", "license": "",
-      "status": "synthetic", "usedFor": ["priority place: subway entrances"], "appFiles": ["places.json"],
+      "status": "synthetic", "usedFor": ["priority component: time exposed (subway entrances)"], "appFiles": ["places.json"],
       "caveats": "Placeholder points along LION subway lines every ~800 m.", "planRef": ""
     },
     {
       "id": "schools", "name": "School locations", "provider": "NYC Public Schools (LCGMS) or DCP facilities database",
       "source": "MapPLUTO building class W* for now; candidate: School Point Locations, NYC Open Data jfju-ynrr (verify), via scripts/fetch_priority_places.py", "vintage": "", "license": "",
-      "status": "approximate", "usedFor": ["priority place: schools"], "appFiles": ["places.json"],
+      "status": "approximate", "usedFor": ["priority component: sensitive uses (schools)"], "appFiles": ["places.json"],
       "caveats": "Building class W includes private and higher-ed buildings.", "planRef": ""
     },
     {
       "id": "older-adult-centers", "name": "Older adult centers", "provider": "NYC Aging (DFTA) providers",
       "source": "candidate: NYC Aging contracted providers, NYC Open Data cqc8-am9x, older adult center rows (verify; may hold addresses only). Fetch with scripts/fetch_priority_places.py", "vintage": "", "license": "",
-      "status": "synthetic", "usedFor": ["priority place: older adult centers"], "appFiles": ["places.json"],
+      "status": "synthetic", "usedFor": ["priority component: sensitive uses (older adult centers)"], "appFiles": ["places.json"],
       "caveats": "Placeholder: a seeded random sample of institutional lots.", "planRef": ""
     },
     {
       "id": "nycha", "name": "Public housing developments", "provider": "NYCHA",
       "source": "MapPLUTO lots owned by NYC Housing Authority for now; candidate: NYCHA Public Housing Developments, NYC Open Data phvi-damg (verify), via scripts/fetch_priority_places.py", "vintage": "", "license": "",
-      "status": "approximate", "usedFor": ["priority place: public housing", "land control: public housing"], "appFiles": ["places.json", "lots.json"],
+      "status": "approximate", "usedFor": ["priority component: public housing", "land control: NYCHA campuses"], "appFiles": ["places.json", "lots.json"],
       "caveats": "Misses NYCHA land held under other owner names (e.g. some PACT/RAD conversions).", "planRef": ""
+    },
+    {
+      "id": "health-libraries", "name": "Clinics, hospitals and libraries", "provider": "NYC DCP (MapPLUTO for now)",
+      "source": "MapPLUTO building classes I (hospitals and health), N (homes for the aged and others) and P8 (libraries); to be replaced by the DCP Facilities Database (child care, senior centers, nursing homes, hospitals, clinics, shelters, libraries)", "vintage": "", "license": "",
+      "status": "approximate", "usedFor": ["priority component: sensitive uses"], "appFiles": ["places.json"],
+      "caveats": "Lots, not entrances, and no capacities. The Brief counts entrances within 50 m from the Facilities Database.", "planRef": ""
+    },
+    {
+      "id": "residential-units", "name": "Residents at home", "provider": "derived from NYC DCP MapPLUTO",
+      "source": "MapPLUTO UnitsRes: lots in each district's top quarter by residential units", "vintage": "", "license": "",
+      "status": "approximate", "usedFor": ["priority component: residents at home"], "appFiles": ["lots.json", "sidewalk_near.u8"],
+      "caveats": "The Brief's method is units summed over the lots fronting each sidewalk segment, times the district's average household size, as a percentile. This cut is a stand-in until Technion's sidewalk segments are in.", "planRef": ""
+    },
+    {
+      "id": "hard-to-cool-housing", "name": "Hard-to-cool housing", "provider": "derived from NYC DCP MapPLUTO",
+      "source": "MapPLUTO building classes A, B and C (one- and two-family homes and walk-ups) built before 1970", "vintage": "", "license": "",
+      "status": "approximate", "usedFor": ["priority component: hard-to-cool housing"], "appFiles": ["lots.json", "sidewalk_near.u8"],
+      "caveats": "A labeled proxy: the Housing and Vacancy Survey supports this only at sub-borough scale.", "planRef": ""
     },
     {
       "id": "playgrounds", "name": "Playgrounds", "provider": "NYC Parks",
       "source": "parks_properties typecategory Playground / Jointly Operated Playground", "vintage": "", "license": "",
-      "status": "approximate", "usedFor": ["priority place: playgrounds"], "appFiles": ["places.json"],
+      "status": "approximate", "usedFor": ["overlay in the Priorities view (feeds no priority component)"], "appFiles": ["places.json"],
       "caveats": "Schoolyards to Playgrounds sites and NYCHA play areas are not included.", "planRef": ""
     },
     {
       "id": "shopping-streets", "name": "Shopping streets", "provider": "derived",
       "source": "LION segments fronted by retail lots in MapPLUTO", "vintage": "", "license": "",
-      "status": "approximate", "usedFor": ["priority place: shopping streets"], "appFiles": ["places.json"],
+      "status": "approximate", "usedFor": ["overlay in the Priorities view (feeds no priority component)"], "appFiles": ["places.json"],
       "caveats": "Alternatives to discuss: DCP commercial overlays, SBS business improvement districts, storefront registry.", "planRef": ""
     },
     {

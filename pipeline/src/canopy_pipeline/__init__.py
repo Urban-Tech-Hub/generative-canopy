@@ -1,14 +1,15 @@
-"""Generative Canopy scenario pipeline.
+"""Generative Canopy pipeline.
 
-A scenario (district, planting strategy, priority-place weights, canopy target) goes through
-four steps, each a plug-in point:
+A setting (district, canopy strategy, planting level, three priority sliders with three positions
+each) goes through four steps, each with a replaceable engine:
 
     select   -> where the strategy would plant (canopy_pipeline.select)
-    shade    -> hourly shade on sidewalks before/after (canopy_pipeline.shade)
-    heat     -> felt heat on a 10 m grid, 1-6 p.m. (canopy_pipeline.heat)
-    summarize-> totals and who would have to plant (canopy_pipeline.whoplants)
+    shade    -> hourly shade on sidewalks before/after, 8 AM to 5 PM (canopy_pipeline.shade)
+    heat     -> felt heat on a 10 m grid over the afternoon (canopy_pipeline.heat)
+    summarize-> totals and who would plant (canopy_pipeline.whoplants)
 
-The same code runs locally (dev server, precompute CLI) and in AWS Lambda / Step Functions.
+Every setting is built ahead by an operator and stored; the public tool only displays stored
+results. The same code runs locally (precompute CLI, dev server) and in AWS Lambda / Step Functions.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

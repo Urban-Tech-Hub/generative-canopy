@@ -1,9 +1,11 @@
 """Command line: `uv run canopy <command>` (store = CANOPY_BUCKET or CANOPY_DATA_DIR).
 
-    serve        local dev server (stand-in for CloudFront + API + Step Functions)
-    precompute   run every preset scenario with the precompute engines, then train surrogates
-    train        retrain the heat surrogate from precomputed results
-    run          run one scenario and print its summary
+    serve        local dev server (stand-in for CloudFront; --on-demand also builds missing settings)
+    precompute   build the named configurations (strategy x preset x level) with the precompute
+                 engines, whose heat counts as simulated, then train the heat estimate
+    prebuild     build every other setting (all slider positions) with the estimate engines
+    train        retrain the heat estimate from the simulated configurations
+    run          build one setting and print its summary
     ingest       ingest a Technion shade drop folder already in the store
     technion-kit write what the Technion lab needs to compute shade for a district
 """
@@ -14,19 +16,36 @@ import argparse
 import json
 import time
 
-from .config import load_config
+from .config import load_config, preset_positions
+from .scenario import all_priority_settings
 
 
 def presets(cfg: dict, districts: list[str] | None = None) -> list[dict]:
-    """The scenarios worth having before anyone asks: each strategy at the default priorities
-    and the district's target. The browser's first view of each district hits one of these."""
-    weights = {p["id"]: p["defaultWeight"] for p in cfg["priorityTypes"]}
+    """The named configurations: every strategy x named priority setting x planting level (32 per
+    district with 4 x 4 x 2). These are the ones a heat engine simulates; the browser's first
+    view of each district is one of them."""
     out = []
     for d in cfg["districts"]:
         if districts and d["id"] not in districts:
             continue
         for s in cfg["strategies"]:
-            out.append({"district": d["id"], "strategy": s["id"], "weights": weights, "target": d["target"]["pct"]})
+            for pre in cfg["priorityPresets"]:
+                for lv in cfg["plantingLevels"]:
+                    out.append({"district": d["id"], "strategy": s["id"], "level": lv["id"],
+                                "priorities": preset_positions(cfg, pre["id"])})
+    return out
+
+
+def all_settings(cfg: dict, districts: list[str] | None = None) -> list[dict]:
+    """Every setting a board can reach: 4 x 2 x 3^3 = 216 per district."""
+    out = []
+    for d in cfg["districts"]:
+        if districts and d["id"] not in districts:
+            continue
+        for s in cfg["strategies"]:
+            for pr in all_priority_settings(cfg):
+                for lv in cfg["plantingLevels"]:
+                    out.append({"district": d["id"], "strategy": s["id"], "level": lv["id"], "priorities": pr})
     return out
 
 
@@ -37,14 +56,20 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--port", type=int, default=8787)
     s.add_argument("--data", default=None, help="store folder (default build/app-data)")
     s.add_argument("--app", default=None, help="also serve a built app (app/dist)")
+    s.add_argument("--on-demand", action="store_true",
+                   help="development only: build a setting that is not stored yet when the app asks for it")
     p = sub.add_parser("precompute")
     p.add_argument("--district", nargs="*")
     p.add_argument("--force", action="store_true")
     p.add_argument("--no-train", action="store_true")
+    b = sub.add_parser("prebuild")
+    b.add_argument("--district", nargs="*")
+    b.add_argument("--limit", type=int, default=None, help="stop after this many new settings")
     t = sub.add_parser("train")
     t.add_argument("--district", nargs="*")
     r = sub.add_parser("run")
-    r.add_argument("scenario", help='JSON, e.g. \'{"district":"202","strategy":"people-wait","target":30}\'')
+    r.add_argument("scenario", help='JSON, e.g. \'{"district":"202","strategy":"people-wait","level":"goal"}\' '
+                                    "(priorities default to the Balanced preset)")
     r.add_argument("--mode", default="interactive", choices=["interactive", "precompute"])
     r.add_argument("--force", action="store_true")
     i = sub.add_parser("ingest")
@@ -65,7 +90,7 @@ def main(argv: list[str] | None = None) -> None:
     if a.cmd == "serve":
         from .devserver import serve
 
-        serve(str(store.root), a.port, a.app)
+        serve(str(store.root), a.port, a.app, on_demand=a.on_demand)
     elif a.cmd == "precompute":
         from .run import run_all
 
@@ -74,12 +99,29 @@ def main(argv: list[str] | None = None) -> None:
             summ = run_all(store, cfg, sc, mode="precompute", force=a.force)
             c = summ["canopy"]
             print(
-                f"{sc['district']} {sc['strategy']:<20} {summ['hash']}  trees {summ['trees']['new']:>6}  "
-                f"canopy {c['todayPct']:.1f}% -> {c['afterPct']:.1f}% (target {c['targetPct']}%)  "
+                f"{sc['district']} {sc['strategy']:<20} {summ['preset'] or '':<16} {sc['level']:<5} {summ['hash']}  "
+                f"trees {summ['trees']['new']:>6}  canopy {c['todayPct']:.1f}% -> {c['afterPct']:.1f}%  "
                 f"{time.perf_counter() - t0:.1f}s"
             )
         if not a.no_train:
             a.cmd = "train"
+    elif a.cmd == "prebuild":
+        from .run import is_ready, prepare, run_all
+
+        todo = all_settings(cfg, a.district)
+        built = 0
+        t0 = time.perf_counter()
+        for sc in todo:
+            h, _sc, _job = prepare(store, cfg, sc, mode="interactive")
+            if is_ready(store, h):
+                continue
+            run_all(store, cfg, sc, mode="interactive")
+            built += 1
+            if built % 50 == 0:
+                print(f"{built} settings built, {time.perf_counter() - t0:.0f}s", flush=True)
+            if a.limit and built >= a.limit:
+                break
+        print(f"prebuild: {built} new settings of {len(todo)} reachable")
     if a.cmd == "train":
         from .heat.surrogate import train
 
@@ -91,8 +133,10 @@ def main(argv: list[str] | None = None) -> None:
     elif a.cmd == "run":
         from .run import run_all
 
-        summ = run_all(store, cfg, json.loads(a.scenario), mode=a.mode, force=a.force)
-        print(json.dumps({k: summ[k] for k in ("hash", "trees", "canopy", "engines", "timings")}, indent=1))
+        raw = json.loads(a.scenario)
+        raw.setdefault("priorities", preset_positions(cfg))
+        summ = run_all(store, cfg, raw, mode=a.mode, force=a.force)
+        print(json.dumps({k: summ[k] for k in ("hash", "level", "trees", "canopy", "engines", "timings")}, indent=1))
     elif a.cmd == "ingest":
         from .shade.technion import ingest_drop
 

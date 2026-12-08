@@ -1,180 +1,69 @@
 [
  {
-  "resultsVersion": "r1",
+  "resultsVersion": "r3",
   "input": {
    "district": "202",
    "strategy": "people-wait",
-   "weights": {
-    "bus_stop": 80,
-    "subway_entrance": 60,
-    "school": 65,
-    "older_adult_center": 45,
-    "public_housing": 50,
-    "playground": 40,
-    "shopping_street": 55
-   },
-   "target": 30
+   "level": "goal",
+   "priorities": {
+    "homes": 1,
+    "schools_care": 1,
+    "stops_sidewalks": 1
+   }
   },
-  "canonical": "{\"district\":\"202\",\"strategy\":\"people-wait\",\"target\":300,\"v\":\"r1\",\"weights\":{\"bus_stop\":80,\"older_adult_center\":45,\"playground\":40,\"public_housing\":50,\"school\":65,\"shopping_street\":55,\"subway_entrance\":60}}",
-  "hash": "490fc7b6cd3248e5"
+  "canonical": "{\"district\":\"202\",\"level\":\"goal\",\"priorities\":{\"homes\":1,\"schools_care\":1,\"stops_sidewalks\":1},\"strategy\":\"people-wait\",\"v\":\"r3\"}",
+  "hash": "d692ba79d276fd3c"
  },
  {
-  "resultsVersion": "r1",
+  "resultsVersion": "r3",
   "input": {
    "district": "305",
    "strategy": "streets-first",
-   "weights": {
-    "bus_stop": 82,
-    "school": 63.9
-   },
-   "target": 27.26
+   "level": "goal",
+   "priorities": {
+    "stops_sidewalks": 2
+   }
   },
-  "canonical": "{\"district\":\"305\",\"strategy\":\"streets-first\",\"target\":275,\"v\":\"r1\",\"weights\":{\"bus_stop\":80,\"older_adult_center\":0,\"playground\":0,\"public_housing\":0,\"school\":65,\"shopping_street\":0,\"subway_entrance\":0}}",
-  "hash": "d4a327cb8f4243a2"
+  "canonical": "{\"district\":\"305\",\"level\":\"goal\",\"priorities\":{\"homes\":0,\"schools_care\":0,\"stops_sidewalks\":2},\"strategy\":\"streets-first\",\"v\":\"r3\"}",
+  "hash": "dfb73fbacccddadf"
  },
  {
-  "resultsVersion": "r1",
+  "resultsVersion": "r3",
   "input": {
    "district": "404",
+   "strategy": "public-land",
+   "level": "full"
+  },
+  "canonical": "{\"district\":\"404\",\"level\":\"full\",\"priorities\":{\"homes\":0,\"schools_care\":0,\"stops_sidewalks\":0},\"strategy\":\"public-land\",\"v\":\"r3\"}",
+  "hash": "f877bd29da0c06b4"
+ },
+ {
+  "resultsVersion": "r3",
+  "input": {
+   "priorities": {
+    "schools_care": 0,
+    "stops_sidewalks": 0,
+    "homes": 2
+   },
+   "level": "full",
    "strategy": "yards-institutions",
-   "weights": {},
-   "target": 12.75
+   "district": "202"
   },
-  "canonical": "{\"district\":\"404\",\"strategy\":\"yards-institutions\",\"target\":130,\"v\":\"r1\",\"weights\":{\"bus_stop\":0,\"older_adult_center\":0,\"playground\":0,\"public_housing\":0,\"school\":0,\"shopping_street\":0,\"subway_entrance\":0}}",
-  "hash": "6ab140dc5c0c8f59"
+  "canonical": "{\"district\":\"202\",\"level\":\"full\",\"priorities\":{\"homes\":2,\"schools_care\":0,\"stops_sidewalks\":0},\"strategy\":\"yards-institutions\",\"v\":\"r3\"}",
+  "hash": "500a83acc635cb00"
  },
  {
-  "resultsVersion": "r1",
-  "input": {
-   "district": "202",
-   "strategy": "public-land",
-   "weights": {
-    "playground": 100,
-    "older_adult_center": 2.4
-   },
-   "target": 0
-  },
-  "canonical": "{\"district\":\"202\",\"strategy\":\"public-land\",\"target\":0,\"v\":\"r1\",\"weights\":{\"bus_stop\":0,\"older_adult_center\":0,\"playground\":100,\"public_housing\":0,\"school\":0,\"shopping_street\":0,\"subway_entrance\":0}}",
-  "hash": "505f908ae40127c3"
- },
- {
-  "resultsVersion": "r2-test",
+  "resultsVersion": "r9",
   "input": {
    "district": "202",
    "strategy": "people-wait",
-   "weights": {
-    "bus_stop": 80,
-    "subway_entrance": 60,
-    "school": 65,
-    "older_adult_center": 45,
-    "public_housing": 50,
-    "playground": 40,
-    "shopping_street": 55
-   },
-   "target": 30
+   "level": "goal",
+   "priorities": {
+    "schools_care": 2,
+    "stops_sidewalks": 2
+   }
   },
-  "canonical": "{\"district\":\"202\",\"strategy\":\"people-wait\",\"target\":300,\"v\":\"r2-test\",\"weights\":{\"bus_stop\":80,\"older_adult_center\":45,\"playground\":40,\"public_housing\":50,\"school\":65,\"shopping_street\":55,\"subway_entrance\":60}}",
-  "hash": "8c315a87c4045c56"
- },
- {
-  "resultsVersion": "r2-test",
-  "input": {
-   "district": "305",
-   "strategy": "streets-first",
-   "weights": {
-    "bus_stop": 82,
-    "school": 63.9
-   },
-   "target": 27.26
-  },
-  "canonical": "{\"district\":\"305\",\"strategy\":\"streets-first\",\"target\":275,\"v\":\"r2-test\",\"weights\":{\"bus_stop\":80,\"older_adult_center\":0,\"playground\":0,\"public_housing\":0,\"school\":65,\"shopping_street\":0,\"subway_entrance\":0}}",
-  "hash": "9594992921cfd4ce"
- },
- {
-  "resultsVersion": "r2-test",
-  "input": {
-   "district": "404",
-   "strategy": "yards-institutions",
-   "weights": {},
-   "target": 12.75
-  },
-  "canonical": "{\"district\":\"404\",\"strategy\":\"yards-institutions\",\"target\":130,\"v\":\"r2-test\",\"weights\":{\"bus_stop\":0,\"older_adult_center\":0,\"playground\":0,\"public_housing\":0,\"school\":0,\"shopping_street\":0,\"subway_entrance\":0}}",
-  "hash": "96a0592c3c3fed31"
- },
- {
-  "resultsVersion": "r2-test",
-  "input": {
-   "district": "202",
-   "strategy": "public-land",
-   "weights": {
-    "playground": 100,
-    "older_adult_center": 2.4
-   },
-   "target": 0
-  },
-  "canonical": "{\"district\":\"202\",\"strategy\":\"public-land\",\"target\":0,\"v\":\"r2-test\",\"weights\":{\"bus_stop\":0,\"older_adult_center\":0,\"playground\":100,\"public_housing\":0,\"school\":0,\"shopping_street\":0,\"subway_entrance\":0}}",
-  "hash": "b218057c9353bc7c"
- },
- {
-  "note": "ties round half to even, as Python does",
-  "input": {
-   "district": "305",
-   "strategy": "people-wait",
-   "weights": {
-    "bus_stop": 62.5,
-    "school": 67.5,
-    "playground": 97.5
-   },
-   "target": 12.25
-  },
-  "resultsVersion": "r1",
-  "canonical": "{\"district\":\"305\",\"strategy\":\"people-wait\",\"target\":120,\"v\":\"r1\",\"weights\":{\"bus_stop\":60,\"older_adult_center\":0,\"playground\":100,\"public_housing\":0,\"school\":70,\"shopping_street\":0,\"subway_entrance\":0}}",
-  "hash": "0e6f42c4468ffb40"
- },
- {
-  "note": "ties round half to even, as Python does",
-  "input": {
-   "district": "305",
-   "strategy": "people-wait",
-   "weights": {
-    "bus_stop": 62.5,
-    "school": 67.5,
-    "playground": 97.5
-   },
-   "target": 12.25
-  },
-  "resultsVersion": "test-2",
-  "canonical": "{\"district\":\"305\",\"strategy\":\"people-wait\",\"target\":120,\"v\":\"test-2\",\"weights\":{\"bus_stop\":60,\"older_adult_center\":0,\"playground\":100,\"public_housing\":0,\"school\":70,\"shopping_street\":0,\"subway_entrance\":0}}",
-  "hash": "acac6194dd18c1a1"
- },
- {
-  "note": "ties round half to even, as Python does",
-  "input": {
-   "district": "404",
-   "strategy": "public-land",
-   "weights": {
-    "subway_entrance": 2.5,
-    "public_housing": 7.5
-   },
-   "target": 12.75
-  },
-  "resultsVersion": "r1",
-  "canonical": "{\"district\":\"404\",\"strategy\":\"public-land\",\"target\":130,\"v\":\"r1\",\"weights\":{\"bus_stop\":0,\"older_adult_center\":0,\"playground\":0,\"public_housing\":10,\"school\":0,\"shopping_street\":0,\"subway_entrance\":0}}",
-  "hash": "ebe09c1a39ceaf7a"
- },
- {
-  "note": "ties round half to even, as Python does",
-  "input": {
-   "district": "404",
-   "strategy": "public-land",
-   "weights": {
-    "subway_entrance": 2.5,
-    "public_housing": 7.5
-   },
-   "target": 12.75
-  },
-  "resultsVersion": "test-2",
-  "canonical": "{\"district\":\"404\",\"strategy\":\"public-land\",\"target\":130,\"v\":\"test-2\",\"weights\":{\"bus_stop\":0,\"older_adult_center\":0,\"playground\":0,\"public_housing\":10,\"school\":0,\"shopping_street\":0,\"subway_entrance\":0}}",
-  "hash": "c18df3916d128768"
+  "canonical": "{\"district\":\"202\",\"level\":\"goal\",\"priorities\":{\"homes\":0,\"schools_care\":2,\"stops_sidewalks\":2},\"strategy\":\"people-wait\",\"v\":\"r9\"}",
+  "hash": "6631abef73bd7138"
  }
 ]

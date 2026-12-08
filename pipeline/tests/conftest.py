@@ -64,12 +64,14 @@ def make_mini(store: LocalStore, cfg: dict) -> dict:
     }
     cand["owner"] = np.where(cand["cls"] == classes.index("park"), 0, -1).astype(np.int32)
     n = len(cand["x"])
-    prox = np.zeros((n, len(cfg["priorityTypes"])), np.uint8)
-    prox[:, 0] = np.clip(255 - np.hypot(cand["x"] + 40, cand["y"] + 40) * 3, 0, 255)  # a "bus stop" at (-40,-40)
+    comps = [c["id"] for c in cfg["priorityComponents"]]
+    prox = np.zeros((n, len(comps)), np.uint8)
+    te = comps.index("time_exposed")
+    prox[:, te] = np.clip(255 - np.hypot(cand["x"] + 40, cand["y"] + 40) * 3, 0, 255)  # a "bus stop" at (-40,-40)
     cand["prox"] = prox
     cand["gain"] = shade_gain(grid, cand, base_full, sidewalk, ground, suns, cfg)
     cand["heat"] = heat_at(grid, heat, cand["x"], cand["y"])
-    sw_near = (np.hypot(X.reshape(-1)[sw_cells] + 40, Y.reshape(-1)[sw_cells] + 40) < 60).astype(np.uint8)
+    sw_near = ((np.hypot(X.reshape(-1)[sw_cells] + 40, Y.reshape(-1)[sw_cells] + 40) < 60).astype(np.uint8) << te).astype(np.uint8)
 
     v = cfg["dataVersion"]
     pp, dp = f"pipeline-data/{v}/{DID}/", f"data/{v}/{DID}/"
@@ -81,9 +83,9 @@ def make_mini(store: LocalStore, cfg: dict) -> dict:
         "stats": {
             "canopyPct": 100 * canopy.sum() / canopy.size, "cdCells": int(canopy.size),
             "cdAreaM2": canopy.size * 4.0, "sidewalkM2": len(sw_cells) * 4.0, "treesToday": 1,
-            "candidates": n, "maxPctByStrategy": {s["id"]: 50.0 for s in cfg["strategies"]},
+            "candidates": n, "fullBuildByStrategy": {s["id"]: {"trees": 100, "canopyPct": 50.0} for s in cfg["strategies"]},
         },
-        "target": {"pct": 30}, "boundary": [],
+        "canopyGoal": {"pct": 30}, "boundary": [],
     }
     write_npz(store, pp + "grid.npz", ground=ground.astype(np.uint8), cd=in_aoi.astype(np.uint8),
               canopy=canopy.astype(np.uint8), sw_cells=sw_cells, sw_near=sw_near, base_sw=base_sw, base_win=base_win)
@@ -111,6 +113,6 @@ def mini(tmp_path, cfg):
 
 
 def scenario(**kw):
-    base = {"district": DID, "strategy": "people-wait", "weights": {"bus_stop": 80}, "target": 5}
+    base = {"district": DID, "strategy": "people-wait", "level": "goal", "priorities": {"stops_sidewalks": 2}}
     base.update(kw)
     return base

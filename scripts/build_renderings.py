@@ -44,13 +44,15 @@ BW, ST, DEPTH = 140, 20, 78
 ROW_Y = {-2: -176, -1: -78, 0: 30, 1: 128, 2: 226, 3: 324}  # avenue is y 0..30
 SIZES = {"s": (5.5, 7.0), "m": (8.5, 11.0), "l": (12.0, 15.5)}  # crown width, height
 
+# Who would plant: the six groups of the tool's map and legend (config/app.json, whoGroups).
+# The block's church and its shops and market share one group, institutions and businesses.
 OWNERS = {
-    "street": "#0072B2",
-    "nycha": "#E69F00",
-    "school": "#CC79A7",
-    "home": "#009E73",
-    "inst": "#D55E00",
-    "comm": "#56B4E9",
+    "street": "#0072B2",  # streets and sidewalks
+    "park": "#882255",  # parks
+    "nycha": "#E69F00",  # public housing
+    "school": "#CC79A7",  # schools and other public sites
+    "home": "#009E73",  # homes and apartment buildings
+    "inst": "#D55E00",  # institutions and businesses
 }
 
 
@@ -189,7 +191,7 @@ def commercial(sc, rng, x0, x1, yf, facing):
                 sc.bldg.append((lx0, yf - dep, lx1, yf, h, ww))
                 lot, ty = box(lx0, yf - 39, lx1, yf), yf - dep - 6
                 sc.line("lotl", (lx1, yf - 39), (lx1, yf - dep))
-            sc.lots.append((lot, "comm"))
+            sc.lots.append((lot, "inst"))
             if rng.random() < 0.14:
                 sc.tree(rng, (lx0 + lx1) / 2, ty, "s", "n", "comm")
             prev = (h, dep)
@@ -290,7 +292,7 @@ def block_nycha(sc, rng, x0, y0, x1, y1):
 
 def block_market(sc, rng, x0, y0, x1, y1):
     blk = box(x0, y0, x1, y1)
-    sc.lots.append((blk, "comm"))
+    sc.lots.append((blk, "inst"))
     sc.ground.append((blk, "asph"))
     sc.bldg.append((x0 + 6, y0 + 6, x0 + 74, y0 + 46, 7, True))
     for k in range(44):
@@ -305,7 +307,7 @@ def block_market(sc, rng, x0, y0, x1, y1):
 
 def block_park(sc, rng, x0, y0, x1, y1):
     blk = box(x0, y0, x1, y1)
-    sc.lots.append((blk, "street"))
+    sc.lots.append((blk, "park"))
     sc.ground.append((blk, "lawn"))
     pad = box(x0 + 78, y0 + 36, x0 + 132, y1 - 8)
     sc.ground.append((pad, "pad"))
@@ -321,7 +323,7 @@ def block_park(sc, rng, x0, y0, x1, y1):
         avoid,
         11,
         9,
-        "street",
+        "park",
         [0, 0.4, 0.6],
         [0.1, 0.5, 0.4],
         10,
@@ -360,16 +362,18 @@ def build_scene() -> Scene:
             else:
                 rowhouses(sc, rng, x0, x1, y0, "S")
                 rowhouses(sc, rng, x0, x1, y1, "N")
-    # priority places: (number, x, y, height of the pin's foot)
+    # priority places: (priority number, x, y, height of the pin's foot). The numbers are the
+    # tool's three priority sliders (config/app.json, priorities), so several pins share one:
+    #   1 homes, 2 schools and care, 3 bus stops and busy sidewalks
     sc.places = [
-        (1, 58, 27, 0),  # bus stop
-        (1, 236, 3, 0),
-        (2, 137, 27.5, 0),  # subway entrance
-        (3, 215, 43, 17),  # school
-        (4, 44, 138, 11),  # older adult center
-        (5, 214, 146, 0),  # public housing
-        (6, 247, -16, 0),  # playground
-        (7, 100, 27.5, 0),  # shopping street
+        (1, 100, 97, 10),  # a row of homes
+        (1, 44, 138, 11),  # older walk-up houses
+        (1, 214, 146, 0),  # public housing campus
+        (2, 215, 43, 17),  # school
+        (2, 30, 27.5, 0),  # older adult center, in a storefront
+        (3, 58, 27, 0),  # bus stop
+        (3, 236, 3, 0),  # bus stop
+        (3, 137, 27.5, 0),  # subway entrance
     ]
     return sc
 
@@ -442,8 +446,8 @@ def chunks(b):
             yield a0, b0, a1, b1, h, j == 0, i == 0 and ww
 
 
-# afternoon sun on July 21 in New York, 1 pm to 6 pm: (azimuth relative to 4 pm, elevation)
-AFTERNOON = [(-73, 71), (-33, 66), (-13, 57), (0, 47.2), (10, 36), (19, 25)]
+# afternoon sun on July 21 in New York, 1 pm to 5 pm: (azimuth relative to 4 pm, elevation)
+AFTERNOON = [(-73, 71), (-33, 66), (-13, 57), (0, 47.2), (10, 36)]
 
 
 def sun(rel_az_deg, elev_deg):
@@ -476,17 +480,19 @@ def bldg_shadow(b, sv=(SHX, SHY, K)):
     ).convex_hull
 
 
-HEAT_RAMP = ["#3a6fa8", "#8ab6d6", "#f3e3a3", "#f2a766", "#d6542b"]  # cooler -> hotter
+# Felt heat is drawn as the change from today, on a scale from no change to cooler.
+# Colors only: no values are implied.
+CHANGE_RAMP = ["#eceeea", "#8ab6d6", "#3a6fa8"]  # no change -> cooler
 
 
-def ramp(v):
-    v = min(1.0, max(0.0, v)) * (len(HEAT_RAMP) - 1)
-    i = min(int(v), len(HEAT_RAMP) - 2)
-    return mix(HEAT_RAMP[i], HEAT_RAMP[i + 1], v - i)
+def change_ramp(v):
+    v = min(1.0, max(0.0, v)) * (len(CHANGE_RAMP) - 1)
+    i = min(int(v), len(CHANGE_RAMP) - 2)
+    return mix(CHANGE_RAMP[i], CHANGE_RAMP[i + 1], v - i)
 
 
 def heat_grid(sc, area, trees, bldgs, cell=10.0):
-    """A mock of a 10 m felt-heat grid, as a thermal-comfort model would report it.
+    """A mock grid of felt heat, as a thermal-comfort model would report it.
 
     Illustrative weights, not physics: the share of each cell in shade averaged over
     the afternoon dominates; shade in the neighbouring cells (cooler surfaces giving
@@ -602,10 +608,14 @@ def render(sc, name, center, size, mode="canopy", new=True, label=""):
     bldgs = [b for b in sc.bldg if near.intersects(box(*b[:4]))]
     sh_b = unary_union([bldg_shadow(b) for b in bldgs])
     sh_t = unary_union([tree_shadow(t) for t in trees])
-    if mode == "heat":
-        for cell, heat in heat_grid(sc, area, trees, bldgs):
+    if mode == "heat-change":
+        # the same grid with and without the new trees; only the difference is drawn
+        today = [t for t in trees if t["status"] == "e"]
+        before = heat_grid(sc, area, today, bldgs)
+        after = heat_grid(sc, area, trees, bldgs)
+        for (cell, h0), (_, h1) in zip(before, after):
             el.append(
-                f'<path class="hg" fill="{ramp((heat - 0.12) / 0.88)}" '
+                f'<path class="hg" fill="{change_ramp((h0 - h1) / 0.5)}" '
                 f'd="{ring_d(view, cell.exterior.coords)}"/>'
             )
     elif mode == "shade":
@@ -618,7 +628,7 @@ def render(sc, name, center, size, mode="canopy", new=True, label=""):
         add("sht", sh_t.difference(sh_b))
     if mode == "priority":
         reach = [Point(x, y).buffer(42) for _, x, y, _ in sc.places]
-        reach.append(box(-40, -6, 340, 36))  # the shopping street itself
+        reach.append(box(-40, -6, 340, 36))  # busy sidewalks along the avenue (time exposed)
         add("prio", walks.intersection(unary_union(reach)))
 
     objs = []
@@ -768,12 +778,10 @@ def main():
            f"{block}; most sidewalks are in full sun.")  # fmt: skip
     render(sc, "shade-strategy", (150, 70), (1500, 1150), "shade", True,
            f"{block}; with new trees at mature size, most sidewalks are in shade.")  # fmt: skip
-    render(sc, "heat-today", (150, 70), (1500, 1150), "heat", False,
-           f"{block}, under a 10 m grid colored by afternoon felt heat: most cells are hot.")  # fmt: skip
-    render(sc, "heat-strategy", (150, 70), (1500, 1150), "heat", True,
-           f"{block}, under a 10 m grid colored by afternoon felt heat: with new trees at mature size, many more cells are cooler.")  # fmt: skip
+    render(sc, "heat-change", (150, 84), (2200, 1400), "heat-change", True,
+           f"{block}, under a grid colored by how much cooler each cell feels with new trees at mature size: most of the change is close to the trees.")  # fmt: skip
     render(sc, "priority-places", (150, 84), (2200, 1400), "priority", False,
-           f"{block}; numbered pins mark priority places and nearby sidewalks.")  # fmt: skip
+           f"{block}; pins numbered one to three by priority mark places, and the sidewalks near them are highlighted.")  # fmt: skip
     render(sc, "who-plants", (150, 84), (2200, 1400), "owners", True,
            f"{block}; land and new trees are colored by who controls the land.")  # fmt: skip
     locator()

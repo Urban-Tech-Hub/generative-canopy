@@ -6,7 +6,7 @@ A drop is a folder under inbox/technion/<drop-id>/ with manifest.json uploaded l
       "contract": "gc-shade-drop/0",
       "district": "202",
       "designDay": "2026-07-21",
-      "hours": [9, 10, ..., 19],
+      "hours": [8, 9, ..., 17],
       "model": {"name": "...", "version": "..."},
       "baseline": {"format": "geotiff" | "npy", "files": {"9": "baseline_h09.tif", ...}},
       "stamps": {"file": "stamps.npz"}            (optional)

@@ -1,15 +1,13 @@
-// Getting a scenario's results: static first, compute only when needed.
+// Getting a setting's results. Every setting is built ahead and stored, so this is one static
+// read: hash the setting in the browser (same canonical form as the pipeline) and GET
+// results/<hash>/summary.json. Nothing a board does starts a computation.
 //
-//   1. hash the scenario in the browser (same canonical form as the pipeline);
-//   2. GET results/<hash>/summary.json from CloudFront: precomputed and earlier runs end here;
-//   3. otherwise POST /api/scenarios, which starts the pipeline (or finds it already running),
-//      and poll /api/scenarios/<hash> until it is ready, then read the static files.
+// Development only: when the local server runs with --on-demand it sets delivery.onDemand, and
+// a setting that is not stored yet is built on request and polled for.
 
 import { getJson, loadSummary, NotFound } from "./data";
 import { normalize, scenarioHash } from "./scenario";
 import type { AppConfig, ScenarioInput, Summary } from "./types";
-
-export type Progress = { state: "checking" | "queued" | "running" | "loading"; step?: string };
 
 interface ApiStatus {
   hash: string;
@@ -18,6 +16,7 @@ interface ApiStatus {
   error?: string;
 }
 
+export class NotBuilt extends Error {}
 export class RunFailed extends Error {}
 
 const sleep = (ms: number, signal?: AbortSignal) =>
@@ -29,20 +28,14 @@ const sleep = (ms: number, signal?: AbortSignal) =>
     });
   });
 
-export async function fetchScenario(
-  cfg: AppConfig,
-  input: ScenarioInput,
-  onProgress: (p: Progress) => void,
-  signal?: AbortSignal,
-): Promise<Summary> {
-  const sc = normalize(input, cfg);
-  const hash = await scenarioHash(sc);
-  onProgress({ state: "checking" });
+export async function fetchScenario(cfg: AppConfig, input: ScenarioInput, signal?: AbortSignal): Promise<Summary> {
+  const hash = await scenarioHash(normalize(input, cfg));
   try {
     return await loadSummary(hash);
   } catch (e) {
     if (!(e instanceof NotFound)) throw e;
   }
+  if (!cfg.delivery?.onDemand) throw new NotBuilt("This combination has not been built yet.");
 
   const r = await fetch(new URL("api/scenarios", document.baseURI), {
     method: "POST",
@@ -50,23 +43,15 @@ export async function fetchScenario(
     body: JSON.stringify(input),
     signal,
   });
-  const body = (await r.json().catch(() => ({}))) as Partial<ApiStatus> & { error?: string };
-  if (r.status === 429) throw new RunFailed("The planner is busy. Try again in a minute.");
-  if (!r.ok) throw new RunFailed(body.error ?? `The planner could not start (HTTP ${r.status}).`);
-  if (body.hash && body.hash !== hash) console.warn(`scenario hash differs: browser ${hash}, server ${body.hash}`);
-  const h = body.hash ?? hash;
-
-  let st = body as ApiStatus;
+  let st = (await r.json().catch(() => ({}))) as Partial<ApiStatus>;
+  if (!r.ok) throw new RunFailed(st.error ?? `The development server could not build this setting (HTTP ${r.status}).`);
+  const h = st.hash ?? hash;
   const started = Date.now();
-  let delay = 700;
   while (st.state !== "ready") {
-    if (st.state === "failed") throw new RunFailed(st.error ?? "The planner failed on this scenario.");
-    onProgress({ state: st.state === "running" ? "running" : "queued", step: st.step });
-    if (Date.now() - started > 180_000) throw new RunFailed("The planner is taking too long. Try again later.");
-    await sleep(delay, signal);
-    delay = Math.min(delay * 1.3, 3000);
+    if (st.state === "failed") throw new RunFailed(st.error ?? "The build failed on this setting.");
+    if (Date.now() - started > 180_000) throw new RunFailed("The build is taking too long.");
+    await sleep(800, signal);
     st = await getJson<ApiStatus>(`api/scenarios/${h}`, { cache: "no-store", signal });
   }
-  onProgress({ state: "loading" });
   return loadSummary(h, { cache: "no-cache" }); // skip any earlier miss the browser kept
 }

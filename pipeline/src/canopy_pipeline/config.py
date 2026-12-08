@@ -44,7 +44,52 @@ def land_class_ids(cfg: dict) -> list[str]:
 
 
 def priority_ids(cfg: dict) -> list[str]:
-    return [p["id"] for p in cfg["priorityTypes"]]
+    """The priority sliders a board sees, in config order."""
+    return [p["id"] for p in cfg["priorities"]]
+
+
+def component_ids(cfg: dict) -> list[str]:
+    """The Brief's five priority components, in config order (bit k and column k in the district data)."""
+    return [p["id"] for p in cfg["priorityComponents"]]
+
+
+def slider_components(cfg: dict) -> list[list[int]]:
+    """For each slider, the indices of the components it gathers."""
+    comp = component_ids(cfg)
+    return [[comp.index(c) for c in p["components"]] for p in cfg["priorities"]]
+
+
+def priority_weights(cfg: dict, positions: dict[str, int]) -> list[float]:
+    """Slider positions (0, 1, 2) -> scoring weights, in slider order."""
+    w = [float(p["weight"]) for p in cfg["priorityPositions"]]
+    return [w[int(positions.get(pid, 0))] for pid in priority_ids(cfg)]
+
+
+def level_ids(cfg: dict) -> list[str]:
+    return [lv["id"] for lv in cfg["plantingLevels"]]
+
+
+def planting_level(cfg: dict, level_id: str) -> dict:
+    for lv in cfg["plantingLevels"]:
+        if lv["id"] == level_id:
+            return lv
+    raise KeyError(f"unknown planting level {level_id!r}")
+
+
+def preset_positions(cfg: dict, preset_id: str | None = None) -> dict[str, int]:
+    pid = preset_id or cfg["defaultPreset"]
+    for p in cfg["priorityPresets"]:
+        if p["id"] == pid:
+            return {k: int(p["positions"].get(k, 0)) for k in priority_ids(cfg)}
+    raise KeyError(f"unknown priority preset {pid!r}")
+
+
+def preset_of(cfg: dict, positions: dict[str, int]) -> str | None:
+    """Id of the named preset these positions match, if any."""
+    for p in cfg["priorityPresets"]:
+        if all(int(p["positions"].get(k, 0)) == int(positions.get(k, 0)) for k in priority_ids(cfg)):
+            return p["id"]
+    return None
 
 
 def size_ids(cfg: dict) -> list[str]:

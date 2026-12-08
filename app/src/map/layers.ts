@@ -10,8 +10,8 @@ import { BitmapLayer, LineLayer, PathLayer, ScatterplotLayer, SolidPolygonLayer,
 import { C, hex, type RGBA } from "../lib/colors";
 import { gridBounds, linePath, outlinePaths, polygons, type PolyRecord } from "../lib/geom";
 import { pixelOffsets } from "../lib/raster";
-import type { AppConfig, DistrictData, ResultArrays } from "../lib/types";
-import type { Compare, Mode, ViewKind } from "../state/url";
+import type { AppConfig, DistrictData, ResultArrays, View } from "../lib/types";
+import type { Mode } from "../state/url";
 
 const FLAT = { depthCompare: "always", depthWriteEnabled: false } as const;
 
@@ -23,7 +23,7 @@ export interface Prepared {
   lots: PolyRecord<{ who: number }>[];
   boundary: [number, number][][];
   trees: { n: number; pos3d: Float32Array; pos2d: Float32Array; radius: Float32Array; trunk: Float32Array };
-  pins: { t: number; x: number; y: number }[];
+  pins: { t: number; l: number; x: number; y: number }[]; // t = priority slider index, l = place layer index
   placeLines: { t: number; path: [number, number][] }[];
   placePolys: PolyRecord<{ t: number }>[];
   swOffsets: Uint32Array;
@@ -36,12 +36,35 @@ export interface Prepared {
 
 const prepared = new WeakMap<DistrictData, Prepared>();
 
+/** Index of the who-plants group (the six on the map) for each land class id. */
+function groupOfLandClass(cfg: AppConfig): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const lc of cfg.landClasses) out.set(lc.id, cfg.whoGroups.findIndex((g) => g.members.includes(lc.whoPlants)));
+  return out;
+}
+
+/** For each priority component (bit k in the district data), the slider that gathers it, or -1. */
+export function sliderOfComponent(cfg: AppConfig, components: string[]): number[] {
+  return components.map((c) => cfg.priorities.findIndex((p) => p.components.includes(c)));
+}
+
+/** Bit mask over priority components for the sliders that are switched on. */
+export function activeComponentMask(cfg: AppConfig, positions: Record<string, number>): number {
+  let mask = 0;
+  cfg.priorityComponents.forEach((c, k) => {
+    const slider = cfg.priorities.find((p) => p.components.includes(c.id));
+    if (slider && (positions[slider.id] ?? 0) > 0) mask |= 1 << k;
+  });
+  return mask;
+}
+
 export function prepare(cfg: AppConfig, d: DistrictData): Prepared {
   let p = prepared.get(d);
   if (p) return p;
   const m = d.meta;
-  const whoIdx = new Map(cfg.whoPlants.map((w, i) => [w.id, i]));
-  const lotWho = d.lots.classes.map((cls) => whoIdx.get(cfg.landClasses.find((l) => l.id === cls)?.whoPlants ?? "") ?? -1);
+  const group = groupOfLandClass(cfg);
+  const lotWho = d.lots.classes.map((cls) => group.get(cls) ?? -1);
+  const slider = sliderOfComponent(cfg, d.places.components);
 
   const n = d.trees.x.length;
   const pos3d = new Float32Array(n * 3);
@@ -62,9 +85,11 @@ export function prepare(cfg: AppConfig, d: DistrictData): Prepared {
   const placeLines: Prepared["placeLines"] = [];
   const placeFeatures: { t: number; mp: number[][][] }[] = [];
   for (const f of d.places.features) {
-    pins.push({ t: f.t, x: f.pin[0] / 10, y: f.pin[1] / 10 });
-    for (const l of f.lines ?? []) placeLines.push({ t: f.t, path: linePath(l) });
-    if (f.polys) placeFeatures.push({ t: f.t, mp: f.polys });
+    const t = f.t >= 0 ? slider[f.t] : -1;
+    if (t < 0) continue; // overlay-only layers are left off the map to keep it calm
+    pins.push({ t, l: f.l, x: f.pin[0] / 10, y: f.pin[1] / 10 });
+    for (const l of f.lines ?? []) placeLines.push({ t, path: linePath(l) });
+    if (f.polys) placeFeatures.push({ t, mp: f.polys });
   }
 
   p = {
@@ -115,10 +140,8 @@ export function newTrees(cfg: AppConfig, r: ResultArrays): NewTrees {
   const radius = new Float32Array(n);
   const trunk = new Float32Array(n * 6);
   const whoColor = new Uint8Array(n * 4);
-  const clsColor = s.classes.map((cls) => {
-    const who = cfg.landClasses.find((l) => l.id === cls)?.whoPlants;
-    return hex(cfg.whoPlants.find((w) => w.id === who)?.color ?? "#8a8f8a", 235);
-  });
+  const group = groupOfLandClass(cfg);
+  const clsColor = s.classes.map((cls) => hex(cfg.whoGroups[group.get(cls) ?? -1]?.color ?? "#8a8f8a", 235));
   for (let i = 0; i < n; i++) {
     const x = s.x[i] / 10, y = s.y[i] / 10;
     const rr = s.crownDiameterM[s.size[i]] / 2;
@@ -139,17 +162,15 @@ export interface LayerContext {
   d: DistrictData;
   p: Prepared;
   mode: Mode;
-  compare: Compare;
-  view: ViewKind;
+  view: View;
   sidewalkImage: ImageData | null;
   heatImage: ImageData | null;
   fresh: NewTrees | null; // null while results load, or when showing today
-  activeTypes: Set<number>; // priority types with weight > 0
+  activeTypes: Set<number>; // priority sliders that are switched on
 }
 
 export function buildLayers(ctx: LayerContext): Layer[] {
-  const { cfg, p, mode, view, fresh } = ctx;
-  const is3d = view === "3d";
+  const { cfg, p, mode, fresh } = ctx;
   const coords = { coordinateSystem: COORDINATE_SYSTEM.METER_OFFSETS, coordinateOrigin: p.origin };
   const layers: Layer[] = [];
 
@@ -174,9 +195,9 @@ export function buildLayers(ctx: LayerContext): Layer[] {
         data: p.lots,
         getPolygon: (r) => r.polygon as never,
         positionFormat: "XY",
-        getFillColor: (r) => (r.props.who >= 0 ? hex(cfg.whoPlants[r.props.who].color, 70) : [0, 0, 0, 0]),
+        getFillColor: (r) => (r.props.who >= 0 ? hex(cfg.whoGroups[r.props.who].color, 70) : [0, 0, 0, 0]),
         parameters: FLAT,
-        updateTriggers: { getFillColor: cfg.whoPlants.map((w) => w.color).join() },
+        updateTriggers: { getFillColor: cfg.whoGroups.map((w) => w.color).join() },
       }),
     );
   }
@@ -261,21 +282,21 @@ export function buildLayers(ctx: LayerContext): Layer[] {
       data: p.buildings,
       getPolygon: (r) => r.polygon as never,
       positionFormat: "XY",
-      extruded: is3d,
+      extruded: true,
       getElevation: (r) => r.props.h,
-      getFillColor: is3d ? hex(C.building) : hex("#c3c9c3"),
+      getFillColor: hex(C.building),
       material: { ambient: 0.55, diffuse: 0.55, shininess: 8, specularColor: [40, 40, 40] },
       pickable: true,
-      ...(is3d ? {} : { parameters: FLAT }),
     }),
   );
 
   // Today's canopy, then the new trees at mature size
   const todayColor = mode === "who" ? hex(C.todayCanopyMuted, 190) : hex(C.canopyText, 225);
-  layers.push(...treeLayers("trees-today", coords, p.trees, todayColor, null, is3d));
+  layers.push(...treeLayers("trees-today", coords, p.trees, todayColor, null));
   if (fresh) {
-    const color = mode === "who" ? null : hex(C.canopy, 240);
-    layers.push(...treeLayers("trees-new", coords, fresh, color ?? [0, 0, 0, 0], color ? null : fresh.whoColor, is3d));
+    // in a change view the new crowns step back so what changes under them can be read
+    const color = mode === "who" ? null : hex(C.canopy, ctx.view === "change" && mode !== "priorities" ? 70 : 240);
+    layers.push(...treeLayers("trees-new", coords, fresh, color ?? [0, 0, 0, 0], color ? null : fresh.whoColor));
   }
 
   if (mode === "priorities") {
@@ -308,7 +329,7 @@ export function buildLayers(ctx: LayerContext): Layer[] {
         getColor: (r) => [246, 248, 246, ctx.activeTypes.has(r.t) ? 255 : 120],
         fontFamily: '"Helvetica Neue", Arial, Helvetica, sans-serif',
         fontWeight: 700,
-        characterSet: "1234567",
+        characterSet: "123456789",
         parameters: { depthCompare: "always" },
         updateTriggers: { getColor: [...ctx.activeTypes].join() },
       }),
@@ -323,10 +344,9 @@ function treeLayers(
   t: { n: number; pos3d: Float32Array; pos2d: Float32Array; radius: Float32Array; trunk: Float32Array },
   color: RGBA,
   colors: Uint8Array | null,
-  is3d: boolean,
 ): Layer[] {
   const out: Layer[] = [];
-  if (is3d) {
+  {
     out.push(
       new LineLayer({
         id: `${id}-trunks`,
@@ -351,7 +371,7 @@ function treeLayers(
       data: {
         length: t.n,
         attributes: {
-          getPosition: { value: is3d ? t.pos3d : t.pos2d, size: 3 },
+          getPosition: { value: t.pos3d, size: 3 },
           getRadius: { value: t.radius, size: 1 },
           ...(colors ? { getFillColor: { value: colors, size: 4, normalized: true } } : {}),
         },
@@ -359,13 +379,12 @@ function treeLayers(
       ...(colors ? {} : { getFillColor: color }),
       radiusUnits: "meters",
       stroked: true,
-      getLineColor: [255, 255, 255, is3d ? 90 : 140],
+      getLineColor: [255, 255, 255, colors || color[3] > 200 ? 90 : 0],
       lineWidthUnits: "pixels",
       getLineWidth: 0.6,
-      billboard: is3d,
+      billboard: true,
       pickable: true,
       updateTriggers: { getFillColor: colors ? "who" : color.join() },
-      ...(is3d ? {} : { parameters: FLAT }),
     }),
   );
   return out;
@@ -381,7 +400,7 @@ export function tooltip(cfg: AppConfig, d: DistrictData | null, r: ResultArrays 
       const who = cfg.whoPlants.find((w) => w.id === cls?.whoPlants);
       const size = cfg.treeSizes[s.size[index]];
       return {
-        text: `New tree (synthetic placement)\n${size?.label ?? s.sizes[s.size[index]]}: ${size?.crownDiameterM} m crown at maturity\n${cls?.label ?? ""}\nWho plants: ${who?.label ?? ""}`,
+        text: `New tree${cfg.synthetic ? " (synthetic placement)" : ""}\n${size?.label ?? s.sizes[s.size[index]]}: ${size?.crownDiameterM} m crown at maturity\n${cls?.label ?? ""}\nWho would plant: ${who?.whoWouldPlant ?? ""}`,
       };
     }
     if (id === "trees-today" && d) {
@@ -391,10 +410,12 @@ export function tooltip(cfg: AppConfig, d: DistrictData | null, r: ResultArrays 
       return { text: `Building, about ${Math.round((object as PolyRecord<{ h: number }>).props.h)} m tall` };
     }
     if (id === "pins" && object) {
-      const pt = cfg.priorityTypes[(object as { t: number }).t];
-      const source = d?.meta.placeSources?.[pt.id] ?? pt.source ?? "";
+      const o = object as { t: number; l: number };
+      const layer = cfg.placeLayers.find((x) => x.id === d?.places.layers[o.l]);
+      if (!layer) return null;
+      const source = d?.meta.placeSources?.[layer.id] ?? layer.source ?? "";
       const kind = source.startsWith("fetched") ? "" : source.startsWith("synthetic") ? " (synthetic location)" : " (approximate location)";
-      return { text: `${pt.label}${kind}` };
+      return { text: `${layer.label}${kind}\nPriority: ${cfg.priorities[o.t]?.label ?? ""}` };
     }
     return null;
   };

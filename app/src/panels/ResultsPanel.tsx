@@ -1,16 +1,20 @@
-// What the strategy changes, for the view that is showing (mock-up steps 02-05).
+// The title card and one headline for the step that is showing (mock-up steps 02-05).
+// Everything else a reader may want is in About the data.
 
-import { useMemo } from "react";
-import { acres, engineLabel, int, pct, pct1 } from "../lib/format";
-import type { Summary } from "../lib/types";
+import type { ReactNode } from "react";
+import { coolerPhrase, int, inTen, pct, pct0 } from "../lib/format";
+import { formatHour } from "../lib/sun";
+import type { AppConfig, Summary } from "../lib/types";
 import { useStore } from "../state/store";
-import { BeforeAfter, ShadeByHour, WhoPlantsBars } from "./charts";
+import type { Mode } from "../state/url";
 
 export function TitlePanel() {
   const cfg = useStore((s) => s.cfg)!;
   const scenario = useStore((s) => s.scenario)!;
+  const summary = useStore((s) => s.summary);
   const d = cfg.districts.find((x) => x.id === scenario.district)!;
   const st = cfg.strategies.find((x) => x.id === scenario.strategy)!;
+  const s = summary && summary.district.id === scenario.district ? summary : null;
   return (
     <header className="panel panel--title">
       <h1>
@@ -23,179 +27,101 @@ export function TitlePanel() {
         <br />
         <span>{d.neighborhoods}</span>
       </p>
+      {s && (
+        <p className="title__plan">
+          <b>{int(s.trees.new)}</b> new trees
+          <br />
+          Canopy {pct0(s.canopy.todayPct)} → <b className="canopy">{pct0(s.canopy.afterPct)}</b>
+          {s.level.id !== "full" && !s.level.goalReached && <span> (short of the {pct0(s.level.goalPct)} goal)</span>}
+        </p>
+      )}
     </header>
   );
 }
 
-export function ResultsPanel() {
+interface Headline {
+  label: string;
+  value: ReactNode;
+  note?: string;
+}
+
+/** Average shade over the afternoon near the priorities switched on, weighted by sidewalk area. */
+function nearPriorities(s: Summary, on: Set<string>): { today: number; after: number } | null {
+  let area = 0, today = 0, after = 0;
+  for (const n of s.shade.nearPriority) {
+    if (!on.has(n.id) || n.today === null || n.after === null) continue;
+    area += n.sidewalkM2;
+    today += n.today * n.sidewalkM2;
+    after += n.after * n.sidewalkM2;
+  }
+  return area > 0 ? { today: today / area, after: after / area } : null;
+}
+
+function headline(cfg: AppConfig, s: Summary, mode: Mode, hour: number): Headline {
+  const arrow = (a: string, b: string) => (
+    <>
+      <span className="hl__today">{a}</span>
+      <span className="hl__arrow" aria-hidden="true">→</span>
+      <span>{b}</span>
+    </>
+  );
+  if (mode === "priorities") {
+    const on = new Set(Object.entries(s.scenario.priorities).filter(([, v]) => v > 0).map(([k]) => k));
+    const near = nearPriorities(s, on);
+    if (!near) return { label: "Priorities", value: "None switched on", note: "Trees go where they add the most sidewalk shade." };
+    return { label: `Sidewalk in shade near your priorities, ${s.shade.window}`, value: arrow(pct(near.today), pct(near.after)) };
+  }
+  if (mode === "shade") {
+    const i = Math.max(0, s.shade.hours.indexOf(hour));
+    return { label: `Sidewalk in shade at ${formatHour(s.shade.hours[i])}`, value: arrow(pct(s.shade.todayByHour[i]), pct(s.shade.afterByHour[i])) };
+  }
+  if (mode === "heat") {
+    return {
+      label: "Felt temperature on a hot July afternoon",
+      value: coolerPhrase(s.heat.newShadeChangeC, cfg.heatDisplay.aboutTheSameC),
+      note: "Where new shade falls on sidewalks.",
+    };
+  }
+  const share = s.whoGroups.publicShare;
+  const some = inTen(share);
+  return {
+    label: "Who would plant",
+    value: share <= 0 ? "No new trees" : `${some} new trees`,
+    note: share >= 1 ? "are on streets and public land." : "are on streets and public land. The rest need private owners.",
+  };
+}
+
+export function HeadlinePanel() {
   const cfg = useStore((s) => s.cfg)!;
   const summary = useStore((s) => s.summary);
   const mode = useStore((s) => s.mode);
-  const compare = useStore((s) => s.compare);
+  const hour = useStore((s) => s.hour);
   const run = useStore((s) => s.run);
-  const district = useStore((s) => s.district);
   const scenario = useStore((s) => s.scenario)!;
+  const setAboutOpen = useStore.getState().setAboutOpen;
 
   if (!summary || summary.district.id !== scenario.district) {
     return (
-      <section className="panel panel--results" aria-busy="true">
-        <p className="muted">{run.kind === "error" ? run.message : district ? "Placing trees…" : "Loading the district…"}</p>
+      <section className="panel panel--headline" aria-busy={run.kind === "loading"}>
+        <p className={run.kind === "error" ? "status status--error" : "muted"} role={run.kind === "error" ? "alert" : "status"}>
+          {run.kind === "error" ? run.message : "Loading…"}
+        </p>
       </section>
     );
   }
-  const after = compare === "after";
+  const h = headline(cfg, summary, mode, hour);
   return (
-    <section className="panel panel--results" aria-label="What the strategy changes">
-      <Headline s={summary} />
-      {mode === "priorities" && <Priorities />}
-      {mode === "shade" && <Shade s={summary} after={after} />}
-      {mode === "heat" && <Heat s={summary} after={after} />}
-      {mode === "who" && <Who s={summary} />}
-      <p className="engines">
-        Shade: {engineLabel("shade", summary.engines.shade)}. Heat: {engineLabel("heat", summary.engines.heat)}
-        {summary.engines.heatNote && summary.engines.heat !== "standin" ? ` (${summary.engines.heatNote})` : ""}.{" "}
-        {cfg.synthetic && <b>Synthetic results.</b>}
+    <section className="panel panel--headline" aria-label="What the strategy changes" aria-live="polite">
+      <p className="label">{h.label}</p>
+      <p className="hl">{h.value}</p>
+      {h.note && <p className="hl__note">{h.note}</p>}
+      {run.kind === "error" && <p className="status status--error" role="alert">{run.message}</p>}
+      <p className="assume">
+        {cfg.assumptions.short}{" "}
+        <button className="linkish" onClick={() => setAboutOpen(true)}>
+          Details and sources
+        </button>
       </p>
     </section>
-  );
-}
-
-function Headline({ s }: { s: Summary }) {
-  const c = s.canopy;
-  return (
-    <div className="headline">
-      <p className="headline__trees">
-        <b>{int(s.trees.new)}</b> new trees
-      </p>
-      <p className="headline__canopy">
-        Canopy <b>{pct1(c.todayPct)}</b> → <b className="canopy">{pct1(c.afterPct)}</b> of the district
-      </p>
-      {c.reached ? (
-        <p className="ok">Reaches the {pct1(c.targetPct)} target ({acres(c.addedM2)} of new canopy).</p>
-      ) : (
-        <p className="warn">
-          Falls short of the {pct1(c.targetPct)} target: this strategy runs out of room at about {pct1(c.afterPct)}.
-          Try a strategy that plants on more kinds of land.
-        </p>
-      )}
-    </div>
-  );
-}
-
-function Priorities() {
-  const cfg = useStore((st) => st.cfg)!;
-  const draft = useStore((st) => st.draft)!;
-  const district = useStore((st) => st.district);
-  const counts = useMemo(() => {
-    const out = new Map<number, number>();
-    for (const f of district?.places.features ?? []) out.set(f.t, (out.get(f.t) ?? 0) + 1);
-    return out;
-  }, [district]);
-  return (
-    <div className="block">
-      <p className="label">Sidewalks near priority places</p>
-      <p className="muted small">
-        Pins mark priority places; pink sidewalks are within reach of the ones weighted above zero. Moving a slider
-        changes this view at once; press <i>Place trees</i> to re-plan. Shade near each type is in the Shade view.
-      </p>
-      <table className="tbl">
-        <thead>
-          <tr>
-            <th>Place</th>
-            <th>Weight</th>
-            <th>Sites</th>
-          </tr>
-        </thead>
-        <tbody>
-          {cfg.priorityTypes.map((p, i) => {
-            const source = district?.meta.placeSources?.[p.id] ?? p.source ?? "";
-            return (
-              <tr key={p.id} className={(draft.weights[p.id] ?? 0) > 0 ? "" : "is-off"}>
-                <td>
-                  <i className="num" aria-hidden="true">{i + 1}</i>
-                  {p.label}
-                  {!source.startsWith("fetched") && <sup title={source}>*</sup>}
-                </td>
-                <td>{draft.weights[p.id] ?? 0}</td>
-                <td>{counts.get(i) ?? 0}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <p className="muted small">* Synthetic or approximate locations until the real layers are fetched (hover for the source).</p>
-    </div>
-  );
-}
-
-function Shade({ s, after }: { s: Summary; after: boolean }) {
-  const cfg = useStore((st) => st.cfg)!;
-  const hour = useStore((st) => st.hour);
-  const setHour = useStore.getState().setHour;
-  const sh = s.shade;
-  const i = hour === "window" ? -1 : sh.hours.indexOf(hour);
-  const today = i >= 0 ? sh.todayByHour[i] : sh.windowToday;
-  const aft = i >= 0 ? sh.afterByHour[i] : sh.windowAfter;
-  return (
-    <div className="block">
-      <BeforeAfter label={i >= 0 ? "Sidewalk in shade at this hour" : "Sidewalk in shade, 1–6 PM"} today={today} after={after ? aft : null} fmt={(x) => pct(x)} />
-      <ShadeByHour
-        hours={sh.hours}
-        today={sh.todayByHour}
-        after={after ? sh.afterByHour : null}
-        current={hour}
-        windowHours={[cfg.heatWindow.from, cfg.heatWindow.to]}
-        onPick={(h) => setHour(h)}
-      />
-      {after && (
-        <>
-          <p className="label">Near priority places, 1–6 PM</p>
-          <ul className="near">
-            {sh.nearPriority.map((n) => (
-              <li key={n.id}>
-                <span>{n.label}</span>
-                <span className="near__v">
-                  {pct(n.today)} → <b>{pct(n.after)}</b>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </div>
-  );
-}
-
-function Heat({ s, after }: { s: Summary; after: boolean }) {
-  const h = s.heat;
-  return (
-    <div className="block">
-      <BeforeAfter
-        label="Area in today's hottest fifth"
-        today={h.hottestFifthToday}
-        after={after ? h.hottestFifthAfter : null}
-        fmt={(x) => pct(x)}
-      />
-      {after && (
-        <p className="muted small">
-          {pct(h.shareCooler)} of the district's 10 m cells feel cooler, averaged {h.window}. Felt heat is shown on a
-          relative scale, cooler to hotter, not as temperatures.
-        </p>
-      )}
-    </div>
-  );
-}
-
-function Who({ s }: { s: Summary }) {
-  const cfg = useStore((st) => st.cfg)!;
-  return (
-    <div className="block">
-      <p className="label">Who would plant</p>
-      <WhoPlantsBars rows={s.whoPlants} showOwners={cfg.ownerNaming.enabled} />
-      <p className="muted small">
-        Owner types and large public or institutional owners only, never individual homeowners.
-        {cfg.ownerNaming.enabled ? "" : " Owner names are hidden while results are synthetic."}
-      </p>
-    </div>
   );
 }

@@ -1,10 +1,13 @@
-"""Local stand-in for CloudFront + API Gateway + Step Functions, for development.
+"""Local stand-in for CloudFront, for development.
 
-Serves the store folder (build/app-data) at /data/ and /results/ like CloudFront, and the API
-at /api/ like API Gateway, running pipeline steps in a background thread like Step Functions.
-The Vite dev server proxies to it (app/vite.config.ts).
+Serves the store folder (build/app-data) at /data/ and /results/ like CloudFront. The public
+tool only displays stored results, so by default a setting that has not been built is simply
+missing. With --on-demand (development only) the server tells the app it may ask for a missing
+setting and builds it in a background thread, so every slider position can be tried without
+prebuilding all 216 settings per district. The Vite dev server proxies to it
+(app/vite.config.ts).
 
-    uv run canopy serve --port 8787
+    uv run canopy serve --port 8787 [--on-demand]
 """
 
 from __future__ import annotations
@@ -38,7 +41,9 @@ def _job(store, cfg, job):
         raise
 
 
-def make_handler(store: LocalStore, cfg: dict, app_dir: Path | None):
+def make_handler(store: LocalStore, cfg: dict, app_dir: Path | None, on_demand: bool = False):
+    config_path = f"/data/{cfg['dataVersion']}/config.json"
+
     class Handler(SimpleHTTPRequestHandler):
         def log_message(self, fmt, *args):  # quieter
             if "/api/" in (self.path or ""):
@@ -73,7 +78,13 @@ def make_handler(store: LocalStore, cfg: dict, app_dir: Path | None):
             if p == "/api/health":
                 return self._json(*api.health(cfg))
             if p.startswith("/api/scenarios/"):
+                if not on_demand:
+                    return self._json(404, {"error": "not found"})
                 return self._json(*api.get_scenario(store, p.rsplit("/", 1)[-1]))
+            if on_demand and p == config_path:
+                served = json.loads(store._p(p.lstrip("/")).read_text())
+                served["delivery"] = {**served.get("delivery", {}), "onDemand": True}
+                return self._json(200, served)
             if p.startswith(("/data/", "/results/")):
                 try:
                     return self._file(store._p(p.lstrip("/")))
@@ -86,7 +97,7 @@ def make_handler(store: LocalStore, cfg: dict, app_dir: Path | None):
 
         def do_POST(self):
             p = urlparse(self.path).path
-            if p != "/api/scenarios":
+            if p != "/api/scenarios" or not on_demand:
                 return self._json(404, {"error": "not found"})
             n = int(self.headers.get("Content-Length") or 0)
             body = self.rfile.read(min(n, api.MAX_BODY + 1))
@@ -96,11 +107,12 @@ def make_handler(store: LocalStore, cfg: dict, app_dir: Path | None):
     return Handler
 
 
-def serve(data_dir: str, port: int = 8787, app_dir: str | None = None) -> None:
+def serve(data_dir: str, port: int = 8787, app_dir: str | None = None, on_demand: bool = False) -> None:
     store = LocalStore(data_dir)
     cfg = load_config()
-    srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(store, cfg, Path(app_dir) if app_dir else None))
-    print(f"canopy dev server on http://127.0.0.1:{port}  (data: {data_dir})")
+    srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(store, cfg, Path(app_dir) if app_dir else None, on_demand))
+    mode = "builds missing settings on request (development only)" if on_demand else "stored results only"
+    print(f"canopy dev server on http://127.0.0.1:{port}  (data: {data_dir}; {mode})")
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
     try:
