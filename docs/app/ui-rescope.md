@@ -105,10 +105,11 @@ Two consequences to confirm:
 
 ## Still open
 
-1. **The public stack still has the route that computes a setting on request**
+1. **The public stack still defines the route that computes a setting on request**
    ([known-issues.md](known-issues.md), issue 1). With 216 settings per district it is not needed.
-   The app no longer calls it unless a development server asks it to. Taking it out of
-   `infra/app/template.yaml` is a decision for the project lead.
+   The app does not call it, and the API now refuses it while `delivery.onDemand` is off in
+   `config/app.json`. Taking the route and its pipeline out of `infra/app/template.yaml` is a
+   decision for the project lead.
 2. **Technion's Shade Index and Shade Availability Index are not connected.** The shade headline
    is the tool's own figure, the share of sidewalk in shade, and About the data says so. No engine
    reads the lab's street tables yet ([technion-integration.md](technion-integration.md)).

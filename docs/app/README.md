@@ -66,8 +66,8 @@ a setting has not been built, the app says "This combination has not been built 
 development, `uv run canopy serve --on-demand` lets the local server build a missing setting when
 the app asks for it (`config/app.json → delivery.onDemand`, which must stay false in any deployed
 copy). The public stack in `infra/app` still contains the on-demand route (`/api/scenarios` and the
-Step Functions run in the diagram above). The app no longer calls it; whether to take it out is
-undecided ([known-issues.md](known-issues.md), issue 1).
+Step Functions run in the diagram above). The app no longer calls it and the API refuses it while
+`delivery.onDemand` is false; whether to take it out of the stack is undecided ([known-issues.md](known-issues.md), issue 1).
 
 **From strategy and priorities to planting locations** (`pipeline/src/canopy_pipeline/select.py`):
 

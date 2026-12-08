@@ -5,16 +5,18 @@
 >
 > - **Issue 3 is fixed.** Below 900 px the map fits the district with a small padding (24 px), so
 >   the district is framed on phones (`app/src/map/MapView.tsx:108-109`).
-> - **Issue 4 is smaller but not gone.** A setting is now one read of stored files, so the wait is
->   short, and a failed read shows a message under the headline. While the next setting loads, or
->   after it fails, the map and the title card still show the previous setting's trees and numbers
->   under the new strategy name (`app/src/App.tsx`, `app/src/panels/ResultsPanel.tsx`).
+> - **Issue 4 is fixed.** Results are shown only for the setting they belong to
+>   (`app/src/state/store.ts`). While the next setting loads, the title and headline say
+>   "Loading…" and the map keeps the previous trees; after a failed read the old trees and numbers
+>   are gone and one message says why.
 > - **Issue 5 has changed.** The app no longer polls a run, so one failed status check can no
 >   longer stop it. There is still no retry button: after a failed read, moving any control (or
 >   moving it back) or reloading the page tries again.
-> - **Issues 1 and 16:** the app no longer calls the on-demand route, so clicks start no runs. The
->   route is still in the public stack (`infra/app/template.yaml`), so issue 1 stands until it is
->   taken out.
+> - **Issues 1 and 16:** the app no longer calls the on-demand route, and the API now refuses
+>   `POST /api/scenarios` unless `delivery.onDemand` is on in `config/app.json` (it is off), so no
+>   request starts a run (`pipeline/src/canopy_pipeline/aws/handlers.py`). The route and the
+>   on-demand pipeline are still defined in the public stack (`infra/app/template.yaml`); taking
+>   them out is still recommended.
 > - **"Behind the decisions"** below is rewritten to what is still behind.
 
 A read-through of the scaffold on this branch: the pipeline and AWS stack, and the web app. Tests
