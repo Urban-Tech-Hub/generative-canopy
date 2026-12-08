@@ -1,6 +1,6 @@
 # Handoff: state of the repo session, Dec 8, 2026
 
-Written by the session that built this repository's planning-tool scaffold, for the session that
+Written by the session that built this repository's planning-tool scaffold (archived Dec 8, 2026), for the session that
 keeps the Product Brief, the work plan and the pipeline deck. It says what this session holds, what
 it understands to be decided, what is now out of step, and the changes it asks for.
 
@@ -129,9 +129,9 @@ These still describe three options and about 6 full runs per district:
 | [known-issues.md](known-issues.md) | "Behind the decisions", second bullet |
 | [shade-drop-contract.md](shade-drop-contract.md) | The Dec 7 update note (depends on question 1 in section 6) |
 
-This session planned to revise these after the Dec 9 call. If you edit them instead, commit to
-`claude/aws-stack-scaffolding-ebsvxh` and tell the user, so this session pulls before its next
-change.
+This session was archived on Dec 8, 2026, at the user's request, before making these revisions.
+They are open for whoever works in the repository next, after the Dec 9 call. Commit to
+`claude/aws-stack-scaffolding-ebsvxh`. The session can be unarchived if its context is needed.
 
 ## 5. Code that has not caught up
 
