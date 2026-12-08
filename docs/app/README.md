@@ -254,7 +254,7 @@ registry or your AWS account, so these steps were written and checked here but n
 **First deploy** (about 15 minutes; most of it is CloudFront):
 
 ```bash
-git checkout claude/aws-stack-scaffolding-ebsvxh
+git checkout claude/intelligent-edison-nskesr
 uv sync
 ALERT_EMAIL=you@example.org scripts/deploy_app.sh    # inputs → build-data → results → stack → data → app
 scripts/deploy_app.sh url                            # the staging address
