@@ -3,50 +3,83 @@
 
 import type { ReactNode } from "react";
 import { coolerPhrase, int, pct, pct0 } from "../lib/format";
-import { canopyAfter, goalLine, noTreesNote, priorityCase, whoWords } from "../lib/headlines";
+import { allOfThem, canopyAfter, goalLine, noTreesNote, privateLine, whoWords } from "../lib/headlines";
+import { switchedOn } from "../lib/scenario";
 import { formatHour } from "../lib/sun";
 import type { AppConfig, Summary } from "../lib/types";
 import { useResultStatus, useStore } from "../state/store";
 import type { Mode } from "../state/url";
+import { ViewStats } from "./ViewStats";
+
+/**
+ * The yardstick: canopy today, what this combination adds, how far every switch together would
+ * go, and the citywide goal as a mark on the same scale.
+ */
+function Yardstick({ s }: { s: Summary }) {
+  const top = Math.max(40, Math.ceil((Math.max(s.canopy.allPct, s.goal.pct) + 2) / 5) * 5);
+  const at = (p: number) => `${Math.min(100, (p / top) * 100)}%`;
+  const label = `Canopy ${pct0(s.canopy.todayPct)} today, ${canopyAfter(s)} planted, ${pct0(s.canopy.allPct)} with ${allOfThem(Object.keys(s.parts.switches).length).toLowerCase()}; the citywide goal is ${pct0(s.goal.pct)}.`;
+  return (
+    <div className="yard" role="img" aria-label={label}>
+      <div className="yard__bar">
+        <i className="yard__all" style={{ width: at(s.canopy.allPct) }} />
+        <i className="yard__after" style={{ width: at(s.canopy.afterPct) }} />
+        <i className="yard__today" style={{ width: at(s.canopy.todayPct) }} />
+        <i className="yard__goal" style={{ left: at(s.goal.pct) }} />
+      </div>
+      <div className="yard__scale" aria-hidden="true">
+        <span>0</span>
+        <span className="yard__goal-label" style={{ left: at(s.goal.pct) }}>{pct0(s.goal.pct)} goal</span>
+      </div>
+    </div>
+  );
+}
 
 export function TitlePanel() {
   const cfg = useStore((s) => s.cfg)!;
   const scenario = useStore((s) => s.scenario)!;
   const status = useResultStatus();
   const d = cfg.districts.find((x) => x.id === scenario.district)!;
-  const st = cfg.strategies.find((x) => x.id === scenario.strategy)!;
+  const on = switchedOn(cfg.strategies, scenario.strategies);
   const s = status.kind === "ready" ? status.results.summary : null;
-  const extra = s ? goalLine(s) : null;
+  const extra = s ? privateLine(s) : null;
   return (
     <header className="panel panel--title">
       <h1>
         Generative <span>Canopy</span>
       </h1>
-      <p className="label">Current strategy</p>
-      <strong>{st.label}</strong>
+      <p className="label">Planting on</p>
+      <strong className="title__on">{on.length ? on.map((x) => x.label).join(" + ") : "Nothing: the district today"}</strong>
       <p className="title__district">
         {d.name}
         <br />
         <span>{d.neighborhoods}</span>
       </p>
       {s && (
-        <p className="title__plan">
-          <b>{int(s.trees.new)}</b> new trees
-          <br />
-          Canopy {pct0(s.canopy.todayPct)} → <b className="canopy">{canopyAfter(s)}</b>
-          {extra && (
-            <>
-              <br />
-              <span className="title__goal">{extra}</span>
-            </>
-          )}
-        </p>
+        <div className="title__plan">
+          <p>
+            <b>{int(s.trees.new)}</b> new trees
+            <br />
+            Canopy {pct0(s.canopy.todayPct)} → <b className="canopy">{canopyAfter(s)}</b>
+          </p>
+          <Yardstick s={s} />
+          <p className="title__goal">
+            {goalLine(s)}
+            {extra && (
+              <>
+                <br />
+                {extra}
+              </>
+            )}
+          </p>
+        </div>
       )}
       {status.kind === "loading" && (
         <p className="title__plan muted" role="status">
           Loading…
         </p>
       )}
+      {status.kind === "ready" && <ViewStats summary={status.results.summary} arrays={status.results.arrays} />}
     </header>
   );
 }
@@ -55,18 +88,6 @@ interface Headline {
   label: string;
   value: ReactNode;
   note?: string;
-}
-
-/** Average shade over the afternoon near the priorities switched on, weighted by sidewalk area. */
-function nearPriorities(s: Summary, on: Set<string>): { area: number; today: number; after: number } {
-  let area = 0, today = 0, after = 0;
-  for (const n of s.shade.nearPriority) {
-    if (!on.has(n.id) || n.today === null || n.after === null) continue;
-    area += n.sidewalkM2;
-    today += n.today * n.sidewalkM2;
-    after += n.after * n.sidewalkM2;
-  }
-  return area > 0 ? { area, today: today / area, after: after / area } : { area: 0, today: 0, after: 0 };
 }
 
 function headline(cfg: AppConfig, s: Summary, mode: Mode, hour: number): Headline {
@@ -85,24 +106,14 @@ function headline(cfg: AppConfig, s: Summary, mode: Mode, hour: number): Headlin
     );
   const noTrees = noTreesNote(s);
   if (mode === "priorities") {
-    // The lens works for every strategy. Where the sliders do not apply (every site of the land
-    // gets a tree), report shade near all the priority places the summary measures.
-    const applies = s.strategy.prioritiesApply;
-    const on = applies
-      ? new Set(Object.entries(s.scenario.priorities).filter(([, v]) => v > 0).map(([k]) => k))
-      : new Set(s.shade.nearPriority.map((n) => n.id));
-    const near = nearPriorities(s, on);
-    const which = priorityCase(on.size > 0, near.area);
-    if (which === "none-on") return { label: "Priorities", value: "None switched on", note: "Trees go where they add the most sidewalk shade." };
-    if (which === "none-near") {
-      const where = applies ? "the priorities switched on" : "any priority place";
-      return { label: "Priorities", value: "None nearby", note: `No sidewalk in this district is near ${where}.` };
+    // The same priorities for everyone: sidewalk near any priority place, all of them together.
+    const near = s.shade.nearAnyPriority;
+    if (near.sidewalkM2 <= 0 || near.today === null || near.after === null) {
+      return { label: "Priorities", value: "None nearby", note: "No sidewalk in this district is near a priority place." };
     }
-    const label = applies
-      ? `Sidewalk in shade near your priorities, ${s.shade.window}`
-      : `Sidewalk in shade near priority places, ${s.shade.window}`;
+    const label = `Sidewalk in shade near priority places, ${s.shade.window}`;
     if (noTrees) return { label, value: pct(near.today), note: noTrees };
-    return { label, value: arrow(pct(near.today), pct(near.after)) };
+    return { label, value: arrow(pct(near.today), pct(near.after)), note: "Homes, schools and care, bus stops and busy sidewalks." };
   }
   if (mode === "shade") {
     const i = Math.max(0, s.shade.hours.indexOf(hour));
@@ -143,7 +154,7 @@ export function HeadlinePanel() {
   }
   const h = headline(cfg, status.results.summary, mode, hour);
   return (
-    <section className="panel panel--headline" aria-label="What the strategy changes" aria-live="polite">
+    <section className="panel panel--headline" aria-label="What this planting changes" aria-live="polite">
       <p className="label">{h.label}</p>
       <p className="hl">{h.value}</p>
       {h.note && <p className="hl__note">{h.note}</p>}

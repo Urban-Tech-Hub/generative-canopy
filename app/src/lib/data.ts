@@ -1,7 +1,7 @@
 // Loads the static files CloudFront serves under data/ and results/. URLs are relative to the
 // page, so the app works at the root of its distribution or under any path prefix.
 
-import type { AppConfig, DistrictData, ResultArrays, Sites, Summary } from "./types";
+import type { AppConfig, CityContext, DistrictData, ResultArrays, Sites, Summary } from "./types";
 
 export class NotFound extends Error {}
 
@@ -47,7 +47,7 @@ export function loadDistrict(cfg: AppConfig, id: string): Promise<DistrictData> 
   if (!p) {
     const base = `data/${cfg.dataVersion}/${id}/`;
     p = (async () => {
-      const [meta, buildings, ground, lots, trees, places, sidewalk, sidewalkNear, shadeBase, heatCells, heatBase] =
+      const [meta, buildings, ground, lots, trees, places, sidewalk, sidewalkNear, shadeBase, heatCells, heatBase, context] =
         await Promise.all([
           getJson<DistrictData["meta"]>(base + "meta.json"),
           getJson<DistrictData["buildings"]>(base + "buildings.json"),
@@ -60,11 +60,13 @@ export function loadDistrict(cfg: AppConfig, id: string): Promise<DistrictData> 
           u8(base + "shade_base.u8"),
           u32(base + "heat_cells.u32"),
           u8(base + "heat_base.u8"),
+          // the surrounding city is scenery: a store built without it still works
+          getJson<CityContext>(base + "context.json").catch(() => null),
         ]);
       const nh = meta.sun.length;
       if (shadeBase.length !== nh * sidewalk.length) throw new Error(`shade_base.u8 does not match ${nh} hours x ${sidewalk.length} cells`);
       if (heatBase.length !== heatCells.length) throw new Error("heat_base.u8 does not match heat_cells.u32");
-      return { meta, buildings, ground, lots, trees, places, sidewalk, sidewalkNear, shadeBase, heatCells, heatBase };
+      return { meta, buildings, ground, lots, trees, places, context, sidewalk, sidewalkNear, shadeBase, heatCells, heatBase };
     })();
     p.catch(() => districtCache.delete(key));
     districtCache.set(key, p);

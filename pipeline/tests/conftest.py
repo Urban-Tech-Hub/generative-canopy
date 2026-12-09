@@ -14,6 +14,7 @@ from canopy_pipeline.store import LocalStore, write_array, write_json, write_npz
 from canopy_pipeline.sun import design_day_positions
 
 DID = "202"  # reuse a configured district id
+ALL_ON = {"street": 1, "public": 1, "private": 1, "paved": 1}
 
 
 def make_mini(store: LocalStore, cfg: dict) -> dict:
@@ -46,7 +47,7 @@ def make_mini(store: LocalStore, cfg: dict) -> dict:
     base_win = base_full[[hours.index(h) for h in win]]
     heat = heat_inputs(grid, ground, road, sidewalk, park | canopy, in_aoi, base_win, seed=1)
 
-    # candidates: street sites on sidewalks, and park / home lot sites
+    # candidates: street sites on sidewalks, and park / home lot sites, some of them on pavement
     classes = [c["id"] for c in cfg["landClasses"]]
     rng = np.random.default_rng(3)
     sw_idx = rng.choice(len(sw_cells), 260, replace=False)
@@ -65,6 +66,8 @@ def make_mini(store: LocalStore, cfg: dict) -> dict:
         "lot": np.concatenate([np.full(len(sx), -1), lot]).astype(np.int32),
     }
     cand["owner"] = np.where(cand["cls"] == classes.index("park"), 0, -1).astype(np.int32)
+    # the south half of the lots is paved: those sites belong to the paved tier, park or home
+    cand["paved"] = np.concatenate([np.zeros(len(sx), bool), ly < -20]).astype(np.uint8)
     n = len(cand["x"])
     comps = [c["id"] for c in cfg["priorityComponents"]]
     prox = np.zeros((n, len(comps)), np.uint8)
@@ -85,7 +88,7 @@ def make_mini(store: LocalStore, cfg: dict) -> dict:
         "stats": {
             "canopyPct": 100 * canopy.sum() / canopy.size, "cdCells": int(canopy.size),
             "cdAreaM2": canopy.size * 4.0, "sidewalkM2": len(sw_cells) * 4.0, "treesToday": 1,
-            "candidates": n, "candidatesInDistrict": n, "ladder": {},
+            "candidates": n, "candidatesInDistrict": n, "parts": {},
         },
         "canopyGoal": {"pct": 30}, "boundary": [],
     }
@@ -125,6 +128,6 @@ def mini(tmp_path, cfg):
 
 
 def scenario(**kw):
-    base = {"district": DID, "strategy": "goal", "priorities": {"stops_sidewalks": 2}}
+    base = {"district": DID, "strategies": dict(ALL_ON)}
     base.update(kw)
     return base

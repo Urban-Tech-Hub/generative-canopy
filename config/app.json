@@ -1,11 +1,11 @@
 {
-  "_about": "Configuration for the Generative Canopy tool, shared by the data build (scripts/build_app_data.py), the pipeline (pipeline/) and the web app (app/), which receives it as data/v1/config.json. A setting is a district, one of three canopy strategies (each includes the one before it) and, for the last strategy only, three priority sliders with three positions each: 1 + 1 + 27 = 29 settings per district, 87 in all, every one built ahead, fully simulated and stored (design locked Dec 8, 2026). Everything marked placeholder is a stand-in until sizes and programs are settled this winter. Changing anything that affects results requires bumping resultsVersion so stored settings are not reused.",
+  "_about": "Configuration for the Generative Canopy tool, shared by the data build (scripts/build_app_data.py), the pipeline (pipeline/) and the web app (app/), which receives it as data/v1/config.json. A setting is a district and three switches, one per kind of land (street trees, public land, backyards and businesses); each switch plants every site of that kind, so a combination is its switches added together: 2 x 2 x 2 = 8 settings per district (the eighth, nothing switched on, is the district today), 24 in all, every one built ahead, fully simulated and stored (design agreed Dec 8, 2026). The citywide 30% canopy goal is a yardstick the tool measures each combination against, not a strategy. The priorities are the same for everyone, set by the priority-place layers: they are a lens (shade near priority places, and the order the tool suggests starting in), never a control, so they are not part of a setting. Everything marked placeholder is a stand-in until sizes and programs are settled this winter. Changing anything that affects results requires bumping resultsVersion so stored settings are not reused.",
   "defaultView": "planted",
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "dataVersion": "v1",
-  "resultsVersion": "r5",
+  "resultsVersion": "r8",
   "synthetic": true,
-  "syntheticNotice": "Synthetic results. Buildings, sidewalks, today's trees and land use are real (NYC open data and TNC/UVM 2021 canopy). Priority places, tree placements, shade and felt heat are placeholders, not model output and not planting proposals. Felt-heat figures in degrees use a made-up scale until Infrared.city results are in.",
+  "syntheticNotice": "Synthetic results. Buildings, sidewalks, today's trees and land use are real (NYC open data and TNC/UVM 2021 canopy). Tree sites are real ground: NYC Parks' empty street-tree spaces and TNC's plantable ground (Practical Canopy 2026), spaced 30 to 35 feet apart, not planting proposals. Priority places, shade and felt heat are placeholders, not model output. Felt-heat figures in degrees use a made-up scale until Infrared.city results are in.",
   "assumptions": {
     "_about": "Stated on every output (Product Brief, How the tool works).",
     "short": "Trees at typical mature size, assumed to survive. Today's climate and buildings. Not a forecast.",
@@ -37,7 +37,7 @@
         "label": "Citywide goal, 30% by 2040",
         "source": "NYC Urban Forest Plan (2026)",
         "districtSpecific": false,
-        "note": "Where the 'To the 30% goal' strategy stops. No district-level figure confirmed yet; replace if the plan sets one."
+        "note": "A yardstick: the tool shows how far each combination of switches gets toward it. The plan sets no figure for a community district (checked Dec 8, 2026)."
       }
     },
     {
@@ -51,7 +51,7 @@
         "label": "Citywide goal, 30% by 2040",
         "source": "NYC Urban Forest Plan (2026)",
         "districtSpecific": false,
-        "note": "Where the 'To the 30% goal' strategy stops. No district-level figure confirmed yet; replace if the plan sets one."
+        "note": "A yardstick: the tool shows how far each combination of switches gets toward it. The plan sets no figure for a community district (checked Dec 8, 2026)."
       }
     },
     {
@@ -65,7 +65,7 @@
         "label": "Citywide goal, 30% by 2040",
         "source": "NYC Urban Forest Plan (2026)",
         "districtSpecific": false,
-        "note": "Where the 'To the 30% goal' strategy stops. No district-level figure confirmed yet; replace if the plan sets one."
+        "note": "A yardstick: the tool shows how far each combination of switches gets toward it. The plan sets no figure for a community district (checked Dec 8, 2026)."
       }
     }
   ],
@@ -89,7 +89,7 @@
       "components": ["time_exposed"]
     }
   ],
-  "_priorities": "The three sliders a board sees. Each gathers one or more of the four priority components (priorityComponents, used inside the method and in About the data); a site counts for a slider by its closest member component. The Product Brief's fifth, hard-to-cool housing, was removed on Dec 8, 2026: no authority or dataset defines it.",
+  "_priorities": "The priorities, the same for every board (decided Dec 8, 2026): there is no control for them. They are a lens, not a lever: every site of a switched-on kind of land gets a tree whatever the priorities, so they only define the headline figure of the Priorities step (sidewalk in shade near priority places, all three together), the three figures behind it in About the data, and the order the tool suggests starting in (startOrder). Each gathers one or more of the four priority components (priorityComponents); a site counts for a priority by its closest member component. The Product Brief's fifth, hard-to-cool housing, was removed on Dec 8, 2026: no authority or dataset defines it. Until Dec 8, 2026 these were three-position sliders that ordered private planting toward a 30% stop; with no budget or timeline in the model, an order changes nothing once every site is planted.",
   "priorityComponents": [
     {
       "id": "residents",
@@ -111,24 +111,15 @@
       "source": "synthetic: bus stops and subway entrances placed along streets and subway lines"
     }
   ],
-  "priorityPositions": [
-    { "label": "Off", "long": "Not counted", "weight": 0 },
-    { "label": "On", "long": "Counted", "weight": 1 },
-    { "label": "×2", "long": "Counted double", "weight": 2 }
-  ],
-  "_priorityPositions": "Three positions per slider (decided Dec 5, 2026): off, on, counted double.",
-  "priorityPresets": [
-    { "id": "balanced", "label": "Balanced", "positions": {"homes": 1, "schools_care": 1, "stops_sidewalks": 1} },
-    { "id": "homes", "label": "Homes first", "positions": {"homes": 2, "schools_care": 1, "stops_sidewalks": 1} },
-    { "id": "schools-care", "label": "Schools and care first", "positions": {"homes": 1, "schools_care": 2, "stops_sidewalks": 1} },
-    { "id": "stops-sidewalks", "label": "Stops and sidewalks first", "positions": {"homes": 1, "schools_care": 1, "stops_sidewalks": 2} }
-  ],
-  "_priorityPresets": "Not shown on screen. Named slider settings: defaultPreset is where the sliders open in the 'goal' strategy, and the slider positions behind the goal and full-capacity figures that the 'streets' and 'public' summaries report (summary.ladder). Every setting is simulated, so presets no longer decide which heat results are simulated.",
-  "defaultPreset": "balanced",
+  "startOrder": {
+    "_about": "Where to start: the new trees of a setting ranked by selection.score, then cut into equal bands; sites.json carries each tree's band (start). An order, not a schedule: the tool models no budget and no years.",
+    "bands": ["First quarter", "Second quarter", "Third quarter", "Last quarter"]
+  },
   "placeLayers": [
     {
       "id": "bus_stop",
       "label": "Bus stops",
+      "one": "Bus stop",
       "radiusM": 60,
       "component": "time_exposed",
       "source": "synthetic: placed along wide streets every ~300 m"
@@ -136,14 +127,16 @@
     {
       "id": "subway_entrance",
       "label": "Subway entrances",
+      "one": "Subway entrance",
       "radiusM": 80,
       "component": "time_exposed",
       "source": "synthetic: placed along subway lines (LION) every ~800 m"
     },
-    { "id": "school", "label": "Schools", "radiusM": 50, "component": "sensitive_uses", "source": "approximate: MapPLUTO education building class (W)" },
+    { "id": "school", "label": "Schools", "one": "School", "radiusM": 50, "component": "sensitive_uses", "source": "approximate: MapPLUTO education building class (W)" },
     {
       "id": "older_adult_center",
       "label": "Older adult centers",
+      "one": "Older adult center",
       "radiusM": 50,
       "component": "sensitive_uses",
       "source": "synthetic: a random sample of institutional lots"
@@ -151,6 +144,7 @@
     {
       "id": "health_library",
       "label": "Clinics, hospitals and libraries",
+      "one": "Clinic, hospital or library",
       "radiusM": 50,
       "component": "sensitive_uses",
       "source": "approximate: MapPLUTO building classes I (health), N (homes for the aged and others) and P8 (libraries)"
@@ -158,20 +152,22 @@
     {
       "id": "public_housing",
       "label": "Public housing",
+      "one": "Public housing",
       "radiusM": 50,
       "component": "public_housing",
       "source": "approximate: MapPLUTO lots owned by NYCHA"
     },
-    { "id": "playground", "label": "Playgrounds", "radiusM": 40, "component": null, "source": "approximate: NYC Parks properties typed playground" },
+    { "id": "playground", "label": "Playgrounds", "one": "Playground", "radiusM": 40, "component": null, "source": "approximate: NYC Parks properties typed playground" },
     {
       "id": "shopping_street",
       "label": "Shopping streets",
+      "one": "Shopping street",
       "radiusM": 20,
       "component": null,
       "source": "approximate: street segments fronted by retail lots (MapPLUTO)"
     }
   ],
-  "_placeLayers": "Point, line and area layers drawn as pins in the Priorities view. A layer with a component feeds that priority component; one with component null is shown as an overlay only. scripts/fetch_priority_places.py replaces a layer of the same id with real locations.",
+  "_placeLayers": "Point, line and area layers drawn as pins in the Priorities view; one is the name of a single place, for the hover label. A layer with a component feeds that priority component; one with component null is shown as an overlay only. scripts/fetch_priority_places.py replaces a layer of the same id with real locations.",
   "lotComponents": {
     "_about": "Priority components read from tax lots, with the reach in meters from the lot to the sidewalk it fronts (the Brief's 10 to 15 m).",
     "frontageM": 15,
@@ -311,15 +307,17 @@
   },
   "treeSizes": [
     { "id": "s", "label": "Small", "crownDiameterM": 7, "heightM": 9, "_source": "placeholder; replace with USFS typical mature dimensions" },
-    { "id": "m", "label": "Medium", "crownDiameterM": 11, "heightM": 14, "_source": "placeholder" },
+    { "id": "m", "label": "Medium", "crownDiameterM": 8.2, "heightM": 12, "_source": "27 ft crown: TNC Practical Canopy's figure, the average of existing NYC trees of all ages (every planned site uses it); height a placeholder" },
     { "id": "l", "label": "Large", "crownDiameterM": 15, "heightM": 18, "_source": "placeholder" }
   ],
   "crownShadeFactor": 0.8,
   "crownBaseFraction": 0.35,
   "siting": {
-    "_about": "Minimum spacing between new trees by land class, in meters, and the most new trees per private lot. Placeholders.",
-    "spacingM": { "street": 7.6, "park": 9, "default": 8 },
-    "maxPerLot": { "home": 2, "apartment": 4, "commercial": 12, "industrial_other": 12, "institution": 40 }
+    "_about": "Where new trees can stand. sites: the planting-land layout (scripts/planting_land.py, read from dir): NYC Parks' empty street spaces plus the sites of one spacing scenario (B: 30 ft on public land and in yards, 35 ft on other lots and paved ground, 10 ft from buildings), every tree drawn at treeSizes[size]. Without sites, stand-in sites are generated (spacingM, maxPerLot, pavedMinWidthM). spacingM is still checked between planned sites and only drops a lot site that crowds a street space; no per-lot cap applies to planned sites.",
+    "sites": { "dir": "work/planting_land/out", "layout": "B", "size": "m" },
+    "pavedMinWidthM": 3.7,
+    "spacingM": { "street": 3, "park": 6, "default": 6 },
+    "maxPerLot": {}
   },
   "landTiers": [
     { "id": "street", "label": "Street trees", "public": true, "classes": ["street"] },
@@ -334,45 +332,38 @@
       "label": "Private land",
       "public": false,
       "classes": ["home", "apartment", "institution", "commercial", "industrial_other"]
-    }
+    },
+    { "id": "paved", "label": "Paved ground", "public": false, "ground": "paved", "classes": [] }
   ],
-  "_landTiers": "The fixed order of land every strategy plants in: street sites, then public land, then private land. Each land class belongs to exactly one tier.",
+  "_landTiers": "The four kinds of land, one switch each (strategies). The first three are by who controls the land, and each land class belongs to exactly one of them. The fourth, paved ground, is by what is on the ground: a lot site that stands on pavement (land cover 2021, class other impervious, at least siting.pavedMinWidthM wide) belongs to it whatever its land class, so the first three plant open ground only. Who would plant still follows the land class. The order is the order sites are taken in when two would stand too close: street, public, private, then paved.",
   "strategies": [
     {
-      "id": "streets",
+      "id": "street",
+      "tier": "street",
       "label": "Street trees",
       "blurb": "A tree in every plantable street-tree site",
-      "whoActs": "NYC Parks",
-      "land": ["street"],
-      "stop": "all",
-      "prioritiesApply": false,
-      "prioritiesNote": "Every street-tree site gets a tree, so the priorities do not change where trees go."
+      "whoActs": "NYC Parks"
     },
     {
       "id": "public",
-      "label": "Streets and public land",
-      "blurb": "Adds parks, public housing and public schools",
-      "whoActs": "NYC Parks and other public agencies",
-      "land": ["street", "public"],
-      "stop": "all",
-      "prioritiesApply": false,
-      "prioritiesNote": "Every street and public-land site gets a tree, so the priorities do not change where trees go."
+      "tier": "public",
+      "label": "Public land",
+      "blurb": "Parks, public housing, public schools, other public sites",
+      "whoActs": "NYC Parks and other public agencies"
     },
     {
-      "id": "goal",
-      "label": "To the 30% goal",
-      "blurb": "Adds private land, up to 30% canopy",
-      "whoActs": "Everyone, including private owners",
-      "land": ["street", "public", "private"],
-      "stop": "canopyGoal",
-      "prioritiesApply": true,
-      "prioritiesNote": "The priorities decide which private sites get trees first."
-    }
+      "id": "private",
+      "tier": "private",
+      "label": "Backyards and businesses",
+      "blurb": "Homes, apartment buildings, institutions, business lots",
+      "whoActs": "Private owners, with programs that help them"
+    },
+    { "id": "paved", "tier": "paved", "label": "Paved ground", "blurb": "Parking lots and paved yards, opened up and planted", "whoActs": "Whoever controls the lot, public or private" }
   ],
-  "defaultStrategy": "goal",
-  "_strategies": "Three canopy strategies, each including the one before it (design locked Dec 8, 2026; names are working names). land lists the landTiers a strategy plants, always a prefix of the fixed order. stop 'all' plants every site of that land (not capped at the goal); 'canopyGoal' adds private sites until district canopy reaches districts[].canopyGoal.pct and stops, adding none if public land already reaches it and every site if the goal is out of reach. prioritiesApply is true only for 'goal': in the other two the sliders change nothing, their positions are normalized to 0 (Off) in the setting hash, and the app shows them switched off with prioritiesNote. Trees are placed and counted only inside the district line.",
+  "defaultStrategies": ["street", "public"],
+  "_strategies": "Four switches, one per land tier, in any combination (three agreed Dec 8, 2026; paved ground added the same day; names are working names). A switch plants every site of its tier that keeps the siting spacing and per-lot caps. The trees of a tier are the same whichever other switches are on, so a combination is exactly its switches added together and nothing is allocated between them. With nothing switched on the setting is the district today. defaultStrategies is the combination the tool opens on. Trees are placed and counted only inside the district line. Until Dec 8, 2026 there were three cumulative strategies, the last stopping at the 30% goal; TNC's 2026 practical-canopy layer suggests two of the three districts cannot reach 30% on plantable land, so the goal became a yardstick.",
   "selection": {
-    "_about": "How sites are ranked inside a land tier, then taken in that order while they keep the siting spacing and per-lot caps. Street and public sites are ranked with fixed weights (shade and heat, never the sliders), so the trees of 'streets' are a subset of 'public', and 'public' is exactly the street and public trees of every 'goal' setting. Private sites add the priority term with the slider weights; with every slider Off they are ranked by shade and heat alone, like the other tiers. shade: new shade on sidewalks that are sunny today; priority: closeness to the priorities switched on; heat: felt heat around the site today. Placeholders.",
+    "_about": "How sites are scored. Every tier uses the same fixed score, with all three priorities counted equally: shade (new shade on sidewalks that are sunny today), priority (closeness to the priority places) and heat (felt heat around the site today). The pipeline uses it once per district, over every tier in landTiers order, to decide which of two sites that would stand too close, or exceed a lot's cap, gets the tree. The same score ranks a setting's trees for the where-to-start order (startOrder). Placeholders.",
     "score": { "shade": 0.35, "priority": 0.55, "heat": 0.1 }
   },
   "shadeIndices": {
@@ -410,7 +401,7 @@
       ]
     }
   },
-  "_engines": "precompute builds every stored setting; interactive is only used by the development server's --on-demand mode and never spends paid quota. Every stored setting is a full simulation: there is no estimated heat any more.",
+  "_engines": "precompute builds every stored setting; interactive is only used by the development server's --on-demand mode and never spends paid quota. Every stored setting is a full simulation: there is no estimated heat. The setting with nothing switched on plants no trees, so it reuses the baseline and calls no engine.",
   "infrared": {
     "monthlyCallBudget": 0,
     "_about": "Calls to the Infrared.City API allowed per month. 0 blocks all calls. Only operator-started precompute runs may call it."

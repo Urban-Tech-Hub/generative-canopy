@@ -1,7 +1,8 @@
-# Lambda image for the one function in infra/app/template.yaml: the optional Technion raster-drop
-# ingest. Build context is the repository root (see .dockerignore).
+# Lambda image for the optional Technion raster-drop ingest function. The function was taken out
+# of infra/app/template.yaml on Dec 8, 2026, so nothing builds or deploys this image for now.
+# Build context is the repository root (see .dockerignore).
 #
-#   docker build -f pipeline/Dockerfile -t canopy-pipeline .          # what sam build runs
+#   docker build -f pipeline/Dockerfile -t canopy-pipeline .
 #   docker run --rm -p 9000:8080 canopy-pipeline
 #
 # arm64 (Graviton) is cheaper per GB-second; numpy and rasterio ship aarch64 wheels.

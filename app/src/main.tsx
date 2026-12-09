@@ -6,7 +6,7 @@ import { listenToUrl, syncUrl, useStore } from "./state/store";
 import "./styles.css";
 
 const root = createRoot(document.getElementById("root")!);
-const SCHEMA = 4; // config/app.json schemaVersion this build reads
+const SCHEMA = 5; // config/app.json schemaVersion this build reads
 
 function fail(message: string) {
   root.render(

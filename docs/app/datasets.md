@@ -6,10 +6,12 @@ The `Plan ref` column is for matching each entry to the planning documents.
 
 | Status | Meaning | Count |
 |---|---|---|
-| packaged | Real data in the v1.1 package, used as is | 10 |
+| packaged | Real data in the v1.1 package, used as is | 11 |
+| fetched | Real data read from its source when the tool's data is built; not in the package | 3 |
+| derived | Computed here from packaged data | 1 |
 | approximate | Stand-in built from real data until the proper source is fetched | 7 |
-| synthetic | Made up so the tool runs end to end; replace before any real use | 5 |
-| planned | Will be used; not wired in yet | 4 |
+| synthetic | Made up so the tool runs end to end; replace before any real use | 4 |
+| planned | Will be used; not wired in yet | 3 |
 | candidate | Under discussion | 2 |
 
 ## Packaged
@@ -23,9 +25,24 @@ The `Plan ref` column is for matching each entry to the planning documents.
 | **Public plazas** `planimetric-public-plazas` | NYC DCP planimetrics, Jun 2025 | DCP ArcGIS, layer planimetric_public_plazas | pedestrian ground counted with sidewalks | ground.json |  |  |
 | **MapPLUTO tax lots** `mappluto` | NYC DCP, 2026 (26v2) | MapPLUTO 26v2, layer mappluto | land control (who plants); yard and lot candidate sites; schools, NYCHA, institutions, shopping streets (approximate) | lots.json | OwnerName is read only for public and institutional lots; private owner names never enter app data. |  |
 | **LION street centerlines** `lion` | NYC DCP, current at fetch (Oct 2026) | DCP ArcGIS LION, layer lion_streets | street candidate sites (curb lines); synthetic bus stops and subway entrances; shopping streets |  | FeatureTyp 1 includes subway and rail lines; elevated and underground are not distinguished here. |  |
-| **Parks properties** `parks-properties` | NYC Parks, live, Oct 2026 | NYC Open Data enfh-gkve, layer parks_properties | park land (streets and parks); playgrounds (approximate); heat surface mix (green share) | ground.json |  |  |
+| **Parks properties** `parks-properties` | NYC Parks, live, Oct 2026 | NYC Open Data enfh-gkve, layer parks_properties | park land (streets and parks); playgrounds (approximate); heat surface mix (green share); surrounding city (parks outside the district) | ground.json; context.json | Parks outside the district and its 300 m buffer are read from the live dataset when the tool's data is built, not from the package. |  |
 | **Street and park tree points** `forestry-tree-points` | NYC Parks Forestry (ForMS 2.0), snapshot Oct 2026 | NYC Open Data hn5i-inap, tpstructure = Full | keeps new street-tree sites away from existing trees |  |  |  |
 | **Tree canopy, crowns and tree points 2021** `tnc-canopy-2021` | The Nature Conservancy / UVM Spatial Analysis Lab, lidar May 2021 | Zenodo 10.5281/zenodo.14053441, tree_canopy_2021_<cd>.gpkg | today's canopy % and canopy map; today's trees in 3D (height, radius); baseline tree shade | trees.json | Crowns under 8 ft are not mapped. Attribution and share-alike apply to anything derived; the app shows the credit. |  |
+| **Land cover 2021, 6 inch** `landcover-2021` | TNC / UVM, 2021 | landcover_2021_6in_<cd>.tif | which lot sites stand on paved ground (the Paved ground switch); heat surface mix (planned: should replace the polygon approximation) |  | Read at 4 ft from the raster's overviews. Class 7, other impervious, counts as paved: parking lots, paved yards and driveways, not roads or buildings. |  |
+
+## Fetched
+
+| Dataset | Provider, vintage | Source | Used for | App files | Caveats | Plan ref |
+|---|---|---|---|---|---|---|
+| **Borough boundaries (water areas excluded)** `borough-boundaries` | NYC DCP, live at build (Dec 2026) | NYC Open Data gthc-hcne | surrounding city (land outside the district) | context.json | Shown as flat light-gray context only, simplified to about 10 m. Land outside the five boroughs is not shown. |  |
+| **Street centerlines (CSCL)** `street-centerline` | NYC OTI, live at build (Dec 2026) | NYC Open Data inkn-q76z, rw_type 1, 2, 3 and 9 (streets, highways, bridges, ramps) | surrounding city (streets within 3.5 km of the district) | context.json | Shown as thin gray lines that fade with distance. Not used for any figure; the district's own streets come from LION and the roadbed polygons. |  |
+| **Street tree planting spaces** `planting-spaces` | NYC Parks Forestry, updated through Jul 2026 (fetched Dec 8, 2026) | Forestry Planting Spaces, NYC Open Data 82zj-84is, rows tagged to each district's community board. Fetch with scripts/planting_land.py --fetch | street-tree sites: every street space Parks records as Empty (the Street trees switch) |  | Only spaces Parks already records. New tree pits cut into sidewalks that have none are not counted. Status Empty - DNP (do not plant) is left out. |  |
+
+## Derived
+
+| Dataset | Provider, vintage | Source | Used for | App files | Caveats | Plan ref |
+|---|---|---|---|---|---|---|
+| **Practical Canopy for New York City, 2026 release** `tnc-practical-canopy-2026` | The Nature Conservancy (Treglia and Leu), 2026 (canopy and land cover 2021) | Zenodo record 22117856: spatial layer (GeoPackage) and summary tables. Clipped and turned into tree sites by scripts/planting_land.py | lot, park and median tree sites: TNC's plantable ground, sites spaced by the rule config siting.sites names (Public land, Backyards and businesses switches); paved-ground sites: paved ground on lots at least 14 ft wide that TNC puts no canopy over (the Paved ground switch) |  | TNC maps area of potential canopy, not tree sites; the sites are placed here at a fixed spacing with a 27 ft crown. TNC counts nothing that needs depaving: the paved-ground sites are ours. Non-commercial license. |  |
 
 ## Approximate
 
@@ -37,7 +54,7 @@ The `Plan ref` column is for matching each entry to the planning documents.
 | **Residents at home** `residential-units` | derived from NYC DCP MapPLUTO,  | MapPLUTO UnitsRes: lots in each district's top quarter by residential units | priority component: residents at home | lots.json; sidewalk_near.u8 | The Brief's method is units summed over the lots fronting each sidewalk segment, times the district's average household size, as a percentile. This cut is a stand-in until Technion's sidewalk segments are in. |  |
 | **Playgrounds** `playgrounds` | NYC Parks,  | parks_properties typecategory Playground / Jointly Operated Playground | overlay in the Priorities view (feeds no priority component) | places.json | Schoolyards to Playgrounds sites and NYCHA play areas are not included. |  |
 | **Shopping streets** `shopping-streets` | derived,  | LION segments fronted by retail lots in MapPLUTO | overlay in the Priorities view (feeds no priority component) | places.json | Alternatives to discuss: DCP commercial overlays, SBS business improvement districts, storefront registry. |  |
-| **Canopy targets** `canopy-targets` | NYC Urban Forest Plan (Apr 2026), 2026 | config/app.json districts[].target | default canopy target per district | config.json | Citywide 30% by 2040 used for every district; whether the plan sets district targets is unverified (nyc.gov blocked from the cloud session). |  |
+| **Canopy targets** `canopy-targets` | NYC Urban Forest Plan (Apr 2026), 2026 | config/app.json districts[].target | default canopy target per district | config.json | Citywide 30% by 2040 (plan p. 15) used for every district. The plan sets no target for a community district, a neighborhood or a borough (checked Dec 8, 2026). |  |
 
 ## Synthetic
 
@@ -46,7 +63,6 @@ The `Plan ref` column is for matching each entry to the planning documents.
 | **Bus stops** `bus-stops` | MTA (GTFS or bus stop shapefile),  | candidate: MTA Bus Stops, data.ny.gov 2ucp-7wg5 (ID from the data.gov catalog; verify). Fetch with scripts/fetch_priority_places.py | priority component: time exposed (bus stops) | places.json | Placeholder points along wide streets every ~300 m. Needs the real stops: blocked from the cloud session. |  |
 | **Subway entrances** `subway-entrances` | MTA / NYC Open Data,  | candidate: MTA Subway Entrances and Exits, data.ny.gov i9wp-a4ja (verify). Fetch with scripts/fetch_priority_places.py | priority component: time exposed (subway entrances) | places.json | Placeholder points along LION subway lines every ~800 m. |  |
 | **Older adult centers** `older-adult-centers` | NYC Aging (DFTA) providers,  | candidate: NYC Aging contracted providers, NYC Open Data cqc8-am9x, older adult center rows (verify; may hold addresses only). Fetch with scripts/fetch_priority_places.py | priority component: sensitive uses (older adult centers) | places.json | Placeholder: a seeded random sample of institutional lots. |  |
-| **Street tree planting spaces** `planting-spaces` | NYC Parks Forestry,  | candidate: Forestry Planting Spaces, NYC Open Data 82zj-84is (verify). Fetch with scripts/fetch_priority_places.py | street candidate sites ('Fill planned street tree sites') |  | Street sites are generated along curb lines for now. Needs the real planting spaces: blocked from the cloud session. |  |
 | **Typical mature tree dimensions** `tree-sizes` | U.S. Forest Service (e.g. Urban Tree Database),  | config/app.json treeSizes | new tree crowns and shadows |  | Three placeholder size classes until the species and size list is chosen. |  |
 
 ## Planned
@@ -54,9 +70,8 @@ The `Plan ref` column is for matching each entry to the planning documents.
 | Dataset | Provider, vintage | Source | Used for | App files | Caveats | Plan ref |
 |---|---|---|---|---|---|---|
 | **DSM and DTM 2021, 50 cm** `dsm-dtm-2021` | NYC OTI lidar via NYS ITS; gridded in this repo, May 2021 | dsm_2021_50cm_m_<cd>.tif, dtm_2021_50cm_m_<cd>.tif | input to the Technion shade model |  | Not used by the synthetic shade, which uses footprint heights instead. |  |
-| **Land cover 2021, 6 inch** `landcover-2021` | TNC / UVM, 2021 | landcover_2021_6in_<cd>.tif | heat surface mix (should replace the polygon approximation) |  |  |  |
 | **Shade model outputs** `technion-shade` | Technion BDAR lab,  | S3 inbox/technion/ drops (docs/app/shade-drop-contract.md) | baseline shade; per-site shade footprints | shade_base.u8 | Synthetic geometric shade stands in until the first drop. |  |
-| **Felt heat simulations** `infrared-heat` | Infrared.City,  | Infrared.City API (precompute only, quota-guarded) | baseline heat; heat for every stored setting (29 per district) | heat_base.u8 | A synthetic stand-in function produces heat until the API is wired. |  |
+| **Felt heat simulations** `infrared-heat` | Infrared.City,  | Infrared.City API (precompute only, quota-guarded) | baseline heat; heat for every stored setting (16 per district) | heat_base.u8 | A synthetic stand-in function produces heat until the API is wired. |  |
 
 ## Candidate
 

@@ -8,31 +8,43 @@ const cfg = JSON.parse(readFileSync(new URL("../../../config/app.json", import.m
 describe("URL state", () => {
   it("round-trips", () => {
     const s = defaults(cfg, "305");
-    s.scenario.strategy = "public";
-    s.scenario.priorities = { homes: 2, schools_care: 0, stops_sidewalks: 1 };
+    s.scenario.strategies = { street: 0, public: 1, private: 1, paved: 1 };
     s.hour = 9;
     s.mode = "who";
     s.view = "change";
     s.camera = "-73.8885,40.8124,16.2,-24,52";
+    expect(encode(s, cfg)).toContain("s=public.private.paved");
     expect(decode(encode(s, cfg), cfg)).toEqual(s);
   });
 
-  it("opens on the planted view with the 30% goal strategy", () => {
+  it("round-trips nothing switched on", () => {
+    const s = defaults(cfg);
+    s.scenario.strategies = { street: 0, public: 0, private: 0, paved: 0 };
+    expect(encode(s, cfg)).toContain("s=none");
+    expect(decode(encode(s, cfg), cfg)).toEqual(s);
+  });
+
+  it("opens on the planted view with the default switches", () => {
     const d = defaults(cfg);
     expect(d.view).toBe("planted");
-    expect(d.scenario.strategy).toBe("goal");
-    expect(encode(d, cfg)).not.toMatch(/[#&]l=/);
-    expect(Object.keys(d.scenario.priorities)).toEqual(cfg.priorities.map((p) => p.id));
+    expect(Object.keys(d.scenario.strategies).filter((k) => d.scenario.strategies[k])).toEqual(cfg.defaultStrategies);
+    expect(encode(d, cfg)).not.toMatch(/[#&][lp]=/);
   });
 
   it("falls back to defaults on junk", () => {
     const d = decode("#d=999&s=nope&l=huge&p=1.9.1&h=3&m=x&c=y", cfg);
     expect(d).toEqual(defaults(cfg));
+    expect(decode("#d=202&s=street.street", cfg)).toEqual(defaults(cfg, "202"));
+    expect(decode("#d=202&s=street.bogus", cfg)).toEqual(defaults(cfg, "202"));
   });
 
-  it("opens old links with a retired strategy or a planting level on the defaults", () => {
+  it("opens old links with a retired strategy, slider positions or a planting level on the defaults", () => {
     expect(decode("#d=305&s=people-wait&l=goal&p=1.1.1", cfg)).toEqual(defaults(cfg, "305"));
-    const kept = decode("#d=404&s=streets&l=full&p=2.0.1", cfg);
-    expect(kept.scenario).toEqual({ district: "404", strategy: "streets", priorities: { homes: 2, schools_care: 0, stops_sidewalks: 1 } });
+    expect(decode("#d=404&s=goal&p=2.0.1", cfg)).toEqual(defaults(cfg, "404"));
+    expect(decode("#d=404&s=streets&l=full", cfg)).toEqual(defaults(cfg, "404"));
+  });
+
+  it("keeps an old link that names a switch still in use", () => {
+    expect(decode("#d=404&s=public&p=2.0.1", cfg).scenario).toEqual({ district: "404", strategies: { street: 0, public: 1, private: 0, paved: 0 } });
   });
 });

@@ -25,7 +25,7 @@ import numpy as np
 
 from . import heat as heat_mod
 from . import shade as shade_mod
-from .config import class_tiers, preset_of, slider_components, strategy, tier_ids
+from .config import candidate_tiers, slider_components, tier_ids
 from .district import load_district
 from .grid import block_mean
 from .scenario import normalize, scenario_hash
@@ -92,12 +92,12 @@ def step_select(store: Store, cfg: dict, h: str, **_) -> dict:
     sc = read_json(store, rkey(h, "scenario.json"))
     set_status(store, h, "running", step="select")
     dd = load_district(store, cfg, sc["district"])
-    sel = select_sites(dd, cfg, sc["strategy"], sc["priorities"])
+    sel = select_sites(dd, cfg, sc["strategies"])
     write_json(store, rkey(h, "sites.json"), site_table(dd, cfg, sel), cache_control=IMMUTABLE)
     write_npz(
         store, wkey(h, "select.npz"),
         idx=sel.idx, added=np.int64(sel.added_cells), after=np.float64(sel.canopy_after_pct),
-        goal=np.float64(sel.goal_pct), goal_reached=np.bool_(sel.goal_reached), ladder=np.str_(json.dumps(sel.ladder)),
+        goal=np.float64(sel.goal_pct), goal_reached=np.bool_(sel.goal_reached), parts=np.str_(json.dumps(sel.parts)),
     )
     return {"trees": len(sel.idx), "seconds": round(time.perf_counter() - t, 3)}
 
@@ -105,7 +105,7 @@ def step_select(store: Store, cfg: dict, h: str, **_) -> dict:
 def _selection(store: Store, h: str) -> Selection:
     z = read_npz(store, wkey(h, "select.npz"))
     return Selection(z["idx"], int(z["added"]), float(z["after"]), float(z["goal"]), bool(z["goal_reached"]),
-                     json.loads(str(z["ladder"])))
+                     json.loads(str(z["parts"])))
 
 
 def sidewalk_in_district(dd) -> np.ndarray:
@@ -122,8 +122,8 @@ def heat_in_district(dd) -> np.ndarray:
 
 
 def near_masks(dd, cfg: dict) -> list[tuple[dict, np.ndarray]]:
-    """For each priority slider, the sidewalk cells inside the district near any of the components
-    it gathers."""
+    """For each priority, the sidewalk cells inside the district near any of the components it
+    gathers."""
     inside = sidewalk_in_district(dd)
     out = []
     for p, members in zip(cfg["priorities"], slider_components(cfg), strict=True):
@@ -192,6 +192,13 @@ def step_shade(store: Store, cfg: dict, h: str, engine: str = "geometric", **_) 
     set_status(store, h, "running", step="shade")
     dd = load_district(store, cfg, sc["district"])
     sel = _selection(store, h)
+    if len(sel.idx) == 0:  # nothing switched on: the district today, no engine to run
+        n_hours = len(dd.hours)
+        write_array(store, rkey(h, "shade_pos.u32"), np.zeros(0, np.uint32), cache_control=IMMUTABLE)
+        write_array(store, rkey(h, "shade_after.u8"), np.zeros((n_hours, 0), np.uint8), cache_control=IMMUTABLE)
+        write_npz(store, wkey(h, "shade.npz"), win_cells=np.zeros(0, np.int64), win_delta=np.zeros(0, np.float32),
+                  engine=np.str_("baseline"))
+        return {"engine": "baseline", "changedSidewalkCells": 0, "seconds": round(time.perf_counter() - t, 3)}
     c = dd.cand
     sizes = cfg["treeSizes"]
     r = np.array([s["crownDiameterM"] / 2 for s in sizes])[c["size"][sel.idx]]
@@ -210,6 +217,12 @@ def step_heat(store: Store, cfg: dict, h: str, engine: str = "standin", allowPai
     set_status(store, h, "running", step="heat")
     dd = load_district(store, cfg, sc["district"])
     z = read_npz(store, wkey(h, "shade.npz"))
+    if str(z["engine"]) == "baseline":  # no trees: felt heat is today's, and no (paid) run is made
+        today = dd.heat["base_value"].reshape(-1)[dd.heat["cells"].astype(np.int64)]
+        write_array(store, rkey(h, "heat_after.u8"), np.round(today * 255).astype(np.uint8), cache_control=IMMUTABLE)
+        write_npz(store, wkey(h, "heat.npz"), district=np.str_(dd.id), engine=np.str_("baseline"),
+                  resultsVersion=np.str_(cfg["resultsVersion"]), note=np.str_("No trees added: today's felt heat."))
+        return {"engine": "baseline", "note": "no trees", "seconds": round(time.perf_counter() - t, 3)}
     sun_exp = heat_mod.sun_exposure(dd, z["win_cells"], z["win_delta"])
     res = heat_mod.get_engine(engine, store, cfg).run(dd, sun_exp, allow_paid=allowPaid)
     write_array(store, rkey(h, "heat_after.u8"), np.round(res.values * 255).astype(np.uint8), cache_control=IMMUTABLE)
@@ -249,27 +262,36 @@ def step_summarize(store: Store, cfg: dict, h: str, timings: dict | None = None,
         else:
             near.append({"id": p["id"], "label": p["label"], "sidewalkM2": 0.0, "today": None, "after": None})
 
+    # the headline of the Priorities step: sidewalk near any priority place, all priorities together
+    any_near = np.zeros(len(dd.sw_cells), bool)
+    for _p, m in near_masks(dd, cfg):
+        any_near |= m
+    near_any = {
+        "sidewalkM2": float(any_near.sum() * ca),
+        "today": float(base[win][:, any_near].mean()) if any_near.any() else None,
+        "after": float(after[win][:, any_near].mean()) if any_near.any() else None,
+    }
+
     cells = dd.heat["cells"].astype(np.int64)
     heat_today = dd.heat["base_value"].reshape(-1)[cells]
     heat_after = read_array(store, rkey(h, "heat_after.u8"), np.uint8).astype(np.float32) / 255
+    if len(sel.idx) == 0:
+        heat_after = heat_today  # no trees: exactly today's, not today's rounded to a byte
     sw_changed = np.zeros(len(dd.sw_cells), bool)
     sw_changed[pos] = True
     sw_changed &= inside
-    st = strategy(cfg, sc["strategy"])
     cand = dd.cand
     sizes = np.bincount(cand["size"][sel.idx], minlength=len(cfg["treeSizes"]))
-    by_tier = np.bincount(np.array(class_tiers(cfg), np.int64)[cand["cls"][sel.idx]], minlength=len(cfg["landTiers"]))
-    lad = sel.ladder
-    first = lad["firstReachedBy"]
-    goal_rung = lad["rungs"]["goal"]
+    by_tier = np.bincount(candidate_tiers(cfg, cand)[sel.idx], minlength=len(cfg["landTiers"]))
+    parts = sel.parts
+    on = [s for s in cfg["strategies"] if sc["strategies"][s["id"]]]
     summary = {
         "hash": h,
         "scenario": sc,
         "synthetic": cfg["synthetic"],
         "createdAt": now(),
         "district": {"id": dd.id, "name": dd.meta["name"]},
-        "strategy": {"id": st["id"], "label": st["label"], "prioritiesApply": bool(st["prioritiesApply"])},
-        "preset": preset_of(cfg, sc["priorities"]) if st["prioritiesApply"] else None,
+        "strategies": {"on": [s["id"] for s in on], "labels": [s["label"] for s in on]},
         "trees": {
             "new": len(sel.idx),
             "byTier": {t: int(n) for t, n in zip(tier_ids(cfg), by_tier, strict=True)},
@@ -279,17 +301,16 @@ def step_summarize(store: Store, cfg: dict, h: str, timings: dict | None = None,
             "todayPct": dd.canopy_today_pct,
             "afterPct": sel.canopy_after_pct,
             "addedM2": sel.added_cells * ca,
-            "fullPct": lad["rungs"]["full"]["canopyPct"],
+            "allPct": parts["all"]["canopyPct"],  # with every switch on
         },
+        # the yardstick: the citywide goal, how far this setting gets, and whether any could reach it
         "goal": {
             "pct": sel.goal_pct,
             "reached": sel.goal_reached,
-            "firstReachedBy": first,
-            "publicAloneReaches": first in ("today", "streets", "public"),
-            "fallsShort": first is None,
-            "privateTreesNeeded": goal_rung["privateTrees"] if first is not None else None,
+            "shortByPts": max(0.0, sel.goal_pct - sel.canopy_after_pct),
+            "allReaches": bool(parts["all"]["reached"]),
         },
-        "ladder": lad,
+        "parts": parts,
         "shade": {
             "hours": dd.hours,
             "window": cfg["heatWindow"]["label"],
@@ -300,6 +321,7 @@ def step_summarize(store: Store, cfg: dict, h: str, timings: dict | None = None,
             "windowAfter": float(after_in[win].mean()),
             "newlyShadedM2ByHour": [float(v) for v in ((after_in - base_in).sum(axis=1) * ca)],
             "nearPriority": near,
+            "nearAnyPriority": near_any,
         },
         "heat": {
             "window": cfg["heatWindow"]["label"],
@@ -310,7 +332,7 @@ def step_summarize(store: Store, cfg: dict, h: str, timings: dict | None = None,
         "whoPlants": (rows := who_plants(dd, cfg, sel.idx)),
         "whoGroups": who_groups(cfg, rows),
         "engines": {
-            "select": "tiers-v4",
+            "select": "switches-v1",
             "shade": str(shade_w["engine"]),
             "heat": str(heat_w["engine"]),
             "heatNote": str(heat_w["note"]),

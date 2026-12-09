@@ -9,6 +9,40 @@ The first decision of the day was four canopy strategies × two planting levels 
 or full build-out) × three sliders: 216 settings per district. The same day the owner replaced it
 with the locked design below. Planting levels and the four earlier strategies are gone.
 
+## Update, later on Dec 8: four switches
+
+After trying the prototype the owner asked for a rebuild, and then for a fourth switch. It was deployed
+to staging that evening and the landing page was rewritten and published to match; the Brief, deck
+and work plan still describe the design below. Everything from "What the review found" on is left as written.
+
+| Topic | Locked earlier on Dec 8 | Now |
+|---|---|---|
+| Canopy strategy | Three strategies, each including the one before | **Four switches, any combination**: Street trees; Public land; Backyards and businesses; Paved ground. Each plants every plantable site of its kind. A board can see what private land or depaving adds on its own, or without the street program |
+| Paved ground | Not in the tool | Parking lots and paved yards on any lot, public or private, opened up and planted. A lot site belongs to it when it stands on pavement at least 12 feet wide (land cover 2021, other impervious), so the first three switches plant open ground only. Who would plant still follows who controls the lot |
+| The 30% goal | Where the third strategy stops | **A yardstick on every setting**: a bar with canopy today, this combination and all four together, and a mark at the citywide 30%. Nothing stops there, and the tool says so when even all four fall short |
+| Priorities | Three sliders, Off, On or ×2, steering private sites in the third strategy | **No control.** The three priorities are the same for everyone. They set the sidewalks the Priorities step reports on (one headline: sidewalk in shade near priority places) and a small part of the where-to-start order |
+| Where to start | Not in the tool | In the Priorities step, new trees are colored in four equal bands by one fixed score (new shade on sunny sidewalks, heat today, nearness to the priorities). The tool models no budget and no years, so this is an order, not a schedule |
+| Settings | 29 per district, 87 in all | **16 per district, 48 in all** (2⁴; nothing switched on is the district today). Config schema 5, results `r7` |
+| The buffer | Drawn like the district | The 300 m around the district is kept for the shade its buildings and trees cast inside, drawn pale under a wash, with a bolder district line. Nothing is planted or counted there |
+
+How it places trees: one pass per district fixes where every tree would stand, over all four
+kinds of land. A switch takes every tree of its kind from that pass, so a tree stands in the same
+place whichever other switches are on and a combination is exactly its switches added together
+(`pipeline/src/canopy_pipeline/select.py`).
+
+Placeholder results (`canopy precompute`, results `r7`): new trees and points of canopy each
+switch adds. The sites are stand-ins on a regular grid, so these are not real figures; only the
+split between open and paved ground comes from real land cover.
+
+| District | Today | Street trees | Public land | Backyards and businesses | Paved ground | All four |
+|---|---|---|---|---|---|---|
+| Bronx 2 | 10.0% | 3,921 (+5.2) | 1,840 (+3.9) | 908 (+1.6) | 7,205 (+14.5) | 34.5% |
+| Brooklyn 5 | 18.6% | 14,076 (+7.1) | 3,437 (+2.7) | 5,202 (+3.3) | 7,052 (+4.7) | 36.0% |
+| Queens 4 | 15.3% | 8,294 (+9.5) | 227 (+0.4) | 1,598 (+1.9) | 2,853 (+3.8) | 30.6% |
+
+Still open, for the owner (rows 16 and 17 in [WAITING-ON-YOU.md](WAITING-ON-YOU.md)): a
+neighborhood (NTA) view, and whether the time control stays.
+
 ## What the review found
 
 - **The prototype had fallen behind the Brief.** It had seven priority sliders running 0 to 100, a
@@ -32,9 +66,15 @@ with the locked design below. Planting levels and the four earlier strategies ar
 | Heat | Heat-stress bands, a four-part label on every heat view, Simulated or Estimated tags | **A map of where it gets cooler and one sentence**, with a one-line statement of what it assumes. Bands and the UTCI label are in About the data. Every setting is simulated, so there is no Simulated or Estimated tag |
 | Who would plant | Ten land types, each with who controls it, who would plant and plan actions | **Six groups on the map and one sentence.** The ten-row table is in About the data |
 
-Strategy 1 is the floor because street trees are what the city has already committed to plant.
-Say "the city's street-tree planting commitment" or "NYC Parks' street-tree planting program". The
-30% canopy goal (citywide, by 2040) is the Urban Forest Plan's. Strategies 1 and 2 plant all of
+Strategy 1 is the floor because street trees are what NYC Parks already plants block by block. Its
+Neighborhood Tree Planting Program, begun in 2025, takes up every new street-tree planting
+opportunity in a neighborhood, working through neighborhoods over nine years and starting where heat
+vulnerability is highest (Urban Forest Plan, p. 70; PDF page 73). Say "NYC Parks' Neighborhood Tree
+Planting Program". The plan describes that program and builds on it (action 9.3, p. 73). It does not
+set it, gives no number of street trees to plant and states that it commits no funding (p. 50), so
+nothing should say the plan sets a street-tree commitment. The 30% canopy goal (citywide, by 2040) is
+the one the Urban Forest Plan sets out (p. 15). The plan has no goal for a community district, a
+neighborhood or a borough. Strategies 1 and 2 plant all of
 their land and are not capped at 30%. If strategy 2 already reaches 30%, strategy 3 adds nothing
 and says so; if every site is planted and the district is still short, it says it falls short.
 
@@ -121,8 +161,10 @@ much room is left beyond 30%, and the ten-row table of who would plant.
 
 ## Still open
 
-1. **The citation for the street-tree commitment.** It must not be attributed to the Urban Forest
-   Plan until verified ([WAITING-ON-YOU.md](WAITING-ON-YOU.md)).
+1. **The citation for the street-tree basis.** Checked against the Urban Forest Plan on Dec 8: the
+   plan sets no street-tree commitment. The tool and the landing page now name NYC Parks'
+   Neighborhood Tree Planting Program (plan p. 70). Whether Parks publishes a schedule or a tree
+   count for the three districts is still to find ([WAITING-ON-YOU.md](WAITING-ON-YOU.md), row 10).
 2. **Real planting-space and priority-place data.** The four components and the candidate sites run
    on stand-in data.
 3. **In placeholder data the third strategy adds little** in Bronx CD2 and Brooklyn CD5 (fewer than
@@ -139,3 +181,12 @@ much room is left beyond 30%, and the ten-row table of who would plant.
 9. **A summary by block or neighborhood** (the Brief's "unit of summary") is not built.
 10. **The four earlier strategies and the DASL students' final material** are set aside for now,
     to revisit when the material arrives.
+
+## Update, Dec 9: real planting sites
+
+The stand-in sites are gone. Street trees are NYC Parks' empty street spaces; the other switches
+plant sites placed on TNC's plantable ground and on wide paved ground at the proposed spacing
+(scenario B). Results are `r8`; the r7 table above is out of date. All four switches: Bronx 2
+17,120 trees, 10.0% → 24.5%; Brooklyn 5 36,465 trees, 18.6% → 30.1%; Queens 4 11,766 trees,
+15.3% → 24.2%. Without paved ground: 14.2%, 25.1% and 19.9%. See the README, Planting sites.
+In the Shade, Heat and Who would plant views every crown is now drawn as a see-through outline.

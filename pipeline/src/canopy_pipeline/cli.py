@@ -1,9 +1,9 @@
 """Command line: `uv run canopy <command>` (store = CANOPY_BUCKET or CANOPY_DATA_DIR).
 
     serve        local dev server (stand-in for CloudFront; --on-demand also builds missing settings)
-    precompute   build every setting a board can reach (29 per district: streets, public, and
-                 goal x 27 slider positions) with the precompute engines; all are fully simulated.
-                 Skips settings already stored unless --force.
+    precompute   build every setting a board can reach (8 per district: every combination of the
+                 three switches, none included) with the precompute engines; all are fully
+                 simulated. Skips settings already stored unless --force.
     prebuild     the same list, as a quick fill-in: builds only what is missing, keeps going past
                  a failed setting and exits 1 if any failed
     run          build one setting and print its summary
@@ -39,8 +39,8 @@ def main(argv: list[str] | None = None) -> None:
     b.add_argument("--district", nargs="*")
     b.add_argument("--limit", type=int, default=None, help="stop after this many new settings")
     r = sub.add_parser("run")
-    r.add_argument("scenario", help='JSON, e.g. \'{"district":"202","strategy":"goal","priorities":{"homes":1}}\' '
-                                    "(sliders left out are Off)")
+    r.add_argument("scenario", help='JSON, e.g. \'{"district":"202","strategies":{"street":1,"public":1}}\' '
+                                    "(switches left out are off)")
     r.add_argument("--mode", default="precompute", choices=["interactive", "precompute"])
     r.add_argument("--force", action="store_true")
     i = sub.add_parser("ingest")
@@ -69,9 +69,9 @@ def main(argv: list[str] | None = None) -> None:
             t0 = time.perf_counter()
             summ = run_all(store, cfg, sc, mode="precompute", force=a.force)
             c, n = summ["canopy"], summ["trees"]["byTier"]
-            pr = "".join(str(sc["priorities"][k]) for k in sorted(sc["priorities"]))
+            on = "+".join(summ["strategies"]["on"]) or "none"
             print(
-                f"{sc['district']} {sc['strategy']:<8} {pr} {summ['hash']}  trees {summ['trees']['new']:>6} "
+                f"{sc['district']} {on:<22} {summ['hash']}  trees {summ['trees']['new']:>6} "
                 f"({n['street']}/{n['public']}/{n['private']})  canopy {c['todayPct']:.1f}% -> {c['afterPct']:.1f}%  "
                 f"{time.perf_counter() - t0:.1f}s", flush=True,
             )
@@ -106,7 +106,7 @@ def main(argv: list[str] | None = None) -> None:
         from .run import run_all
 
         summ = run_all(store, cfg, json.loads(a.scenario), mode=a.mode, force=a.force)
-        print(json.dumps({k: summ[k] for k in ("hash", "strategy", "trees", "canopy", "goal", "engines", "timings")}, indent=1))
+        print(json.dumps({k: summ[k] for k in ("hash", "strategies", "trees", "canopy", "goal", "engines", "timings")}, indent=1))
     elif a.cmd == "ingest":
         from .shade.technion import ingest_drop
 

@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { ResultArrays, ScenarioInput, Summary } from "../lib/types";
 import { currentResults, placeholderResults, resultStatus, settingKey, type RunState } from "./store";
 
-const A: ScenarioInput = { district: "202", strategy: "goal", priorities: { homes: 1, schools_care: 1, stops_sidewalks: 1 } };
-const B: ScenarioInput = { ...A, priorities: { ...A.priorities, homes: 0 } };
+const A: ScenarioInput = { district: "202", strategies: { street: 1, public: 1, private: 0 } };
+const B: ScenarioInput = { ...A, strategies: { ...A.strategies, public: 0 } };
 const summary = { district: { id: "202", name: "x" } } as Summary;
 const arrays = {} as ResultArrays;
 
@@ -16,10 +16,11 @@ const state = (scenario: ScenarioInput, resultFor: ScenarioInput | null, run: Ru
 });
 
 describe("results belong to a setting", () => {
-  it("keys a setting regardless of slider order", () => {
-    const reordered = { ...A, priorities: { stops_sidewalks: 1, homes: 1, schools_care: 1 } };
+  it("keys a setting regardless of the order the switches are listed in", () => {
+    const reordered = { ...A, strategies: { private: 0, public: 1, street: 1 } };
     expect(settingKey(reordered)).toBe(settingKey(A));
     expect(settingKey(B)).not.toBe(settingKey(A));
+    expect(settingKey({ district: "202", strategies: {} })).toBe(settingKey({ district: "202", strategies: { street: 0 } }));
   });
 
   it("shows results only for the setting they were read for", () => {

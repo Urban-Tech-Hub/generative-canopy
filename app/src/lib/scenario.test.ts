@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { canonicalJson, normalize, scenarioHash, ScenarioError } from "./scenario";
+import { canonicalJson, defaultStrategies, normalize, scenarioHash, ScenarioError, switchedOn } from "./scenario";
 import type { AppConfig, ScenarioInput } from "./types";
 
 // The same files the Python tests read, so both sides must agree byte for byte.
@@ -20,33 +20,42 @@ describe("scenario hashing matches the pipeline", () => {
     expect(await scenarioHash(sc)).toBe(v.hash);
   });
 
-  it("fills missing priorities with Off so the hash is total", () => {
-    const sc = normalize({ district: "202", strategy: "goal", priorities: { stops_sidewalks: 2 } }, cfg);
-    expect(sc.priorities).toEqual({ homes: 0, schools_care: 0, stops_sidewalks: 2 });
+  it("treats a switch left out as off, so the hash is total", () => {
+    const sc = normalize({ district: "202", strategies: { public: 1 } }, cfg);
+    expect(sc.strategies).toEqual({ street: 0, public: 1, private: 0, paved: 0 });
+    expect(normalize({ district: "202" }, cfg).strategies).toEqual({ street: 0, public: 0, private: 0, paved: 0 });
   });
 
-  it("switches every slider off where the priorities do not apply, after checking them", () => {
-    const sc = normalize({ district: "305", strategy: "public", priorities: { homes: 2, schools_care: 1 } }, cfg);
-    expect(sc.priorities).toEqual({ homes: 0, schools_care: 0, stops_sidewalks: 0 });
-  });
-
-  it("has no planting level any more", () => {
-    const sc = normalize({ district: "202", strategy: "goal", level: "goal" } as unknown as Partial<ScenarioInput>, cfg);
-    expect(Object.keys(sc).sort()).toEqual(["district", "priorities", "strategy", "v"]);
+  it("has nothing but the district and the switches", () => {
+    const sc = normalize({ district: "202", strategies: { street: 1 } }, cfg);
+    expect(Object.keys(sc).sort()).toEqual(["district", "strategies", "v"]);
   });
 
   it.each([
-    { district: "999", strategy: "goal" },
-    { district: "202", strategy: "nope" },
-    { district: "202" },
-    { district: "202", strategy: "streets", priorities: { homes: 3 } },
-    { district: "202", strategy: "goal", priorities: { bogus: 1 } },
-    { district: "202", strategy: "goal", priorities: { homes: 3 } },
-    { district: "202", strategy: "goal", priorities: { homes: 1.5 } },
-    { district: "202", strategy: "goal", priorities: { homes: "1" } },
-    { district: "202", strategy: "goal", priorities: { homes: true } },
-    { district: "202", strategy: "goal", priorities: [] },
+    { district: "999", strategies: { street: 1 } },
+    { strategies: { street: 1 } },
+    { district: "202", strategy: "goal" },
+    { district: "202", strategies: { street: 1 }, priorities: { homes: 1 } },
+    { district: "202", strategies: { bogus: 1 } },
+    { district: "202", strategies: { street: 2 } },
+    { district: "202", strategies: { street: 0.5 } },
+    { district: "202", strategies: { street: "1" } },
+    { district: "202", strategies: { street: true } },
+    { district: "202", strategies: [] },
   ])("rejects %j", (raw) => {
     expect(() => normalize(raw as unknown as Partial<ScenarioInput>, cfg)).toThrow(ScenarioError);
+  });
+});
+
+describe("the switches", () => {
+  it("open on the config's defaults", () => {
+    const on = defaultStrategies(cfg);
+    expect(Object.keys(on)).toEqual(cfg.strategies.map((s) => s.id));
+    expect(Object.keys(on).filter((k) => on[k])).toEqual(cfg.defaultStrategies);
+  });
+
+  it("list what is on in config order", () => {
+    expect(switchedOn(cfg.strategies, { paved: 1, private: 1, street: 1, public: 0 }).map((s) => s.id)).toEqual(["street", "private", "paved"]);
+    expect(switchedOn(cfg.strategies, {})).toEqual([]);
   });
 });

@@ -52,8 +52,8 @@ t = Transformer.from_crs(grid["crs"], "EPSG:2263", always_xy=True)  # meters in,
 
 ## What you send back: a drop
 
-A drop is one folder per district and delivery. Upload `manifest.json` **last**: its arrival is
-what starts the ingest. Upload to `s3://<data bucket>/inbox/technion/<drop-id>/` if you have
+A drop is one folder per district and delivery. Upload `manifest.json` **last**: its arrival
+marks the drop as complete. Upload to `s3://<data bucket>/inbox/technion/<drop-id>/` if you have
 upload access; otherwise send the folder and we place it.
 
 ```

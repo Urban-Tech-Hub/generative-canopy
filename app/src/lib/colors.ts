@@ -17,10 +17,17 @@ export const C = {
   sun: "#e8b54a", // sidewalk in sun
   sunText: "#7a5209",
   shaded: "#0072b2", // sidewalk in shade
-  priority: "#cc79a7", // sidewalks near the priorities switched on
+  priority: "#cc79a7", // sidewalks near a priority place
   gain: "#0072b2", // sidewalk that gains shade (change view)
+  change: "#ffcf1a", // the new trees in a change view: the one highlight color on a muted scene
   cooler: "#1f5f9e", // felt heat: cooler (change view)
+  todayCanopyGhost: "#7d877d", // today's canopy as see-through outlines on a muted scene: darker than the solid muted gray so a thin ring still reads
   todayCanopyMuted: "#cdd3cd", // today's canopy in the who-plants view: pale, so the gray "other" categories stay distinct
+  outside: "#e3e6e3", // buildings and trees in the 300 m buffer: context, not part of the district
+  water: "#dfe5e8", // behind everything, once the surrounding city is drawn
+  cityLand: "#e7e9e7", // the surrounding city: land, parks and streets, flat and quiet
+  cityPark: "#dfe6da",
+  cityStreet: "#cfd3cf",
   road: "#e2e5e2",
   sidewalk: "#d3d8d3",
   plaza: "#dde1dd",
@@ -28,6 +35,9 @@ export const C = {
   building: "#f4f5f3",
   boundary: "#14120f",
 };
+
+/** Where to start: new trees from the first band to plant (deep) to the last (pale). */
+export const START_COLORS = ["#0f4d2a", "#2f8f3f", "#7cc653", "#cfe36a"];
 
 /** Felt heat, cooler to hotter (the landing page's .heatscale gradient). */
 export const HEAT_STOPS = ["#3a6fa8", "#8ab6d6", "#f3e3a3", "#f2a766", "#d6542b"];

@@ -2,10 +2,12 @@
 // About the data, which holds the detail the main screen leaves out.
 
 import { useEffect, useRef } from "react";
-import { C, COOLER_CSS_GRADIENT, HEAT_CSS_GRADIENT } from "../lib/colors";
+import { C, COOLER_CSS_GRADIENT, HEAT_CSS_GRADIENT, START_COLORS } from "../lib/colors";
 import { engineLabel, inAbout, int, pct, pct0, pct1 } from "../lib/format";
-import { prioritiesApply } from "../lib/scenario";
-import type { StrategyId, Summary, View } from "../lib/types";
+import { allOfThem } from "../lib/headlines";
+import { placeGlyph } from "../map/icons";
+import { isChangeHighlight } from "../map/layers";
+import type { Summary, View } from "../lib/types";
 import { useResultStatus, useStore } from "../state/store";
 import type { Mode } from "../state/url";
 
@@ -47,30 +49,56 @@ export function ModeBar() {
   );
 }
 
+/** A priority place's map symbol, for the legend. */
+function PlaceSymbol({ id }: { id: string }) {
+  const g = placeGlyph(id);
+  return (
+    <svg className="sym" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="12" fill={C.text} />
+      <g transform="translate(12 12) scale(0.86) translate(-12 -12)" fill="#fff" stroke="none">
+        {g.fill && <path d={g.fill} fillRule="evenodd" />}
+        {g.stroke && <path d={g.stroke} fill="none" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />}
+      </g>
+    </svg>
+  );
+}
+
 export function Legend() {
   const cfg = useStore((s) => s.cfg)!;
   const mode = useStore((s) => s.mode);
   const view = useStore((s) => s.view);
-  const strategy = useStore((s) => s.scenario?.strategy);
   const planted = view !== "today";
+  const highlight = isChangeHighlight(mode, view);
+  const status = useResultStatus();
+  const anyNew = status.kind === "ready" && status.results.summary.trees.new > 0;
+  const isPriority = (component: string) => cfg.priorities.some((p) => p.components.includes(component));
   const canopy = (
     <>
-      <li><i className="dot" style={{ background: C.canopyText }} />Today’s canopy</li>
-      {planted && <li><i className="dot" style={{ background: C.canopy }} />New canopy at mature size</li>}
+      <li><i className="dot" style={{ background: highlight ? C.todayCanopyMuted : C.canopyText }} />Today’s canopy</li>
+      {planted && <li><i className="dot" style={{ background: highlight ? C.change : C.canopy }} />{highlight ? "New trees at mature size" : "New canopy at mature size"}</li>}
     </>
   );
   return (
     <div className="panel panel--legend" aria-label="Legend">
       {mode === "priorities" && (
         <ul className="legend">
-          {cfg.priorities.map((p, i) => (
-            <li key={p.id}><i className="num">{i + 1}</i>{p.label}</li>
+          {cfg.placeLayers.filter((l) => l.component && isPriority(l.component)).map((l) => (
+            <li key={l.id}><PlaceSymbol id={l.id} />{l.label}</li>
           ))}
           <li>
             <i style={{ background: C.priority }} />
-            {strategy && prioritiesApply(cfg, strategy) ? "Sidewalk near a priority that is on" : "Sidewalk near a priority place"}
+            Sidewalk near a priority place
           </li>
         </ul>
+      )}
+      {mode === "priorities" && planted && anyNew && (
+        <div className="startscale" aria-label="Where to start: new trees in the order the tool suggests planting them">
+          <span>Where to start: plant first</span>
+          {START_COLORS.slice(0, cfg.startOrder.bands.length).map((c, i) => (
+            <i key={c} style={{ background: c }} title={cfg.startOrder.bands[i]} />
+          ))}
+          <span>last</span>
+        </div>
       )}
       {mode === "shade" && view !== "change" && (
         <ul className="legend">
@@ -93,11 +121,14 @@ export function Legend() {
         </div>
       )}
       {mode === "heat" && view === "change" && (
-        <div className="heatscale heatscale--cooler">
-          <span>No change</span>
-          <i aria-hidden="true" style={{ background: COOLER_CSS_GRADIENT }} />
-          <span>Cooler</span>
-        </div>
+        <>
+          <div className="heatscale heatscale--cooler">
+            <span>No change</span>
+            <i aria-hidden="true" style={{ background: COOLER_CSS_GRADIENT }} />
+            <span>Cooler</span>
+          </div>
+          <ul className="legend legend--under">{canopy}</ul>
+        </>
       )}
       {mode === "who" && (
         <ul className="legend">
@@ -117,7 +148,7 @@ export function Banner() {
   return (
     <div className="banner" role="note">
       <b>Synthetic results</b>
-      <span>Placeholder placements, shade and heat. Not planting proposals.</span>
+      <span>Real planting ground; placeholder shade and heat. Not planting proposals.</span>
       <button className="linkish" onClick={() => setAboutOpen(true)}>
         About the data
       </button>
@@ -127,19 +158,13 @@ export function Banner() {
 
 const STATUS_LABEL: Record<string, string> = {
   packaged: "Real, packaged",
+  fetched: "Real, fetched",
   derived: "Derived",
   approximate: "Approximate",
   synthetic: "Synthetic",
   planned: "Planned",
   candidate: "Candidate",
 };
-
-/** Which slider positions the ladder's goal row was worked out with, when that is not the screen's. */
-function ladderNote(s: Summary): string {
-  if (s.strategy.prioritiesApply) return "";
-  const on = Object.values(s.ladder.priorities).every((v) => v === 1);
-  return on ? " The goal row assumes every priority switched on." : "";
-}
 
 /** The numbers behind the headlines, for the setting on screen. */
 function PlanDetail({ s }: { s: Summary }) {
@@ -150,34 +175,43 @@ function PlanDetail({ s }: { s: Summary }) {
     <>
       <h3>This plan in detail</h3>
       <p>
-        {s.strategy.label}, {s.district.name}: <b>{int(s.trees.new)}</b> new trees. Canopy {pct1(s.canopy.todayPct)} today,{" "}
-        {pct1(s.canopy.afterPct)} planted. The citywide goal is {pct0(s.goal.pct)} by 2040.
+        {s.strategies.labels.length ? s.strategies.labels.join(" + ") : "Nothing switched on"}, {s.district.name}:{" "}
+        <b>{int(s.trees.new)}</b> new trees. Canopy {pct1(s.canopy.todayPct)} today, {pct1(s.canopy.afterPct)} planted. The
+        citywide goal is {pct0(s.goal.pct)} by 2040; the Urban Forest Plan sets no figure for a single district, so the
+        tool uses it as a yardstick.
       </p>
 
-      <h4>The three strategies in this district</h4>
+      <h4>What each switch adds in this district</h4>
       <table className="tbl tbl--data tbl--ladder">
         <thead>
-          <tr><th>Strategy</th><th>New trees</th><th>Canopy</th></tr>
+          <tr><th>Switch</th><th>New trees</th><th>Canopy added</th></tr>
         </thead>
         <tbody>
           {cfg.strategies.map((st) => {
-            const r = s.ladder.rungs[st.id as StrategyId];
+            const r = s.parts.switches[st.id];
             if (!r) return null;
             return (
-              <tr key={st.id} className={st.id === s.strategy.id ? "is-current" : ""}>
-                <td>{st.label}</td>
+              <tr key={st.id} className={s.strategies.on.includes(st.id) ? "is-current" : ""}>
+                <td>{st.label}{s.strategies.on.includes(st.id) ? " (on)" : ""}</td>
                 <td>{int(r.trees)}</td>
-                <td>{pct1(r.canopyPct)}</td>
+                <td>+{r.canopyPts.toFixed(1)} points</td>
               </tr>
             );
           })}
+          <tr>
+            <td>{allOfThem(cfg.strategies.length)} together</td>
+            <td>{int(s.parts.all.trees)}</td>
+            <td>{pct1(s.canopy.allPct)} canopy</td>
+          </tr>
         </tbody>
       </table>
       <p className="muted small">
-        Each strategy includes the one before it.
-        {ladderNote(s)} Planting every plantable site, private land included, would take {int(s.ladder.rungs.full.trees)} trees
-        and reach {pct1(s.canopy.fullPct)} canopy
-        {s.canopy.fullPct > s.ladder.goalPct ? `, ${(s.canopy.fullPct - s.ladder.goalPct).toFixed(1)} points beyond the goal.` : "."}
+        Each switch plants every site of its kind, and a tree stands in the same place whichever other switches are on,
+        so a combination is its switches added together. Crowns on different kinds of land can overlap a little, so the
+        points can add up to slightly more than the canopy of the combination.{" "}
+        {s.goal.allReaches
+          ? `${allOfThem(cfg.strategies.length)} together reach the ${pct0(s.goal.pct)} goal.`
+          : `Even ${allOfThem(cfg.strategies.length).toLowerCase()} together stop ${(s.goal.pct - s.canopy.allPct).toFixed(1)} points short of the ${pct0(s.goal.pct)} goal.`}
       </p>
 
       <h4>Shade</h4>
@@ -296,11 +330,18 @@ export function AboutData() {
       <h3>What every result assumes</h3>
       <p>
         {cfg.assumptions.short} {inAbout(cfg.assumptions.dataYears)} Shade is shown for {cfg.designDay.label}, {hours[0]}:00 to{" "}
-        {hours[hours.length - 1]}:00. No one places or moves trees by hand. A strategy sets which land gets trees: street-tree
-        sites, then public land, then private land, each strategy including the one before it. The first two plant every
-        site of their land. “To the 30% goal” then adds private sites, in the order the priorities set, until the
-        district’s canopy reaches 30%. Trees are placed and counted only inside the district line. Every setting is
-        worked out ahead of time, so nothing is computed when a control moves.
+        {hours[hours.length - 1]}:00. No one places or moves trees by hand. Four switches set which land gets trees: street-tree
+        sites, public land, backyards and businesses, and paved ground. Street trees go in the empty street spaces NYC
+        Parks records. The next two plant the open ground The Nature Conservancy maps as plantable (Practical Canopy,
+        2026), by who controls it. Paved ground is parking lots and paved yards on any lot, public or private, that would
+        have to be opened up first; the tool counts pavement at least 14 feet wide. Off the street, trees stand 30 feet
+        apart on public land and in yards, 35 feet on other lots and paved ground, and 10 feet from buildings, each
+        drawn with a 27-foot crown. Each switch plants every site of its kind, in any combination. The
+        citywide 30% canopy goal is a yardstick, not a stopping point. The priorities are the same for everyone: they
+        define the sidewalks the Priorities step reports on and count a little toward the order it suggests starting in.
+        The tool models no budget and no years, so that order is not a schedule. Trees are placed and counted only
+        inside the district line; the 300 m around it is drawn pale because its buildings and trees shade the district’s
+        sidewalks. Every setting is worked out ahead of time, so nothing is computed when a control moves.
       </p>
 
       {open && summary && <PlanDetail s={summary} />}

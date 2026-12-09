@@ -1,13 +1,11 @@
 AWSTemplateFormatVersion: "2010-09-09"
-Transform: AWS::Serverless-2016-10-31
 Description: >
   Generative Canopy planning tool (staging). One CloudFront distribution on its own
   *.cloudfront.net address serves the React app, the district data and the prebuilt results
   from S3. Static only: every setting is built ahead on a laptop (canopy precompute and
-  canopy prebuild) and uploaded; nothing a visitor does starts a computation. The one
-  function is the optional Technion raster-drop ingest, triggered by uploads to the
-  bucket's private inbox/technion/ folder. Separate from the landing-page stack
-  (infra/site.yaml). Deploy in us-east-1 with scripts/deploy_app.sh.
+  canopy prebuild) and uploaded; nothing a visitor does starts a computation. The stack has
+  no functions. Separate from the landing-page stack (infra/site.yaml). Deploy in us-east-1
+  with scripts/deploy_app.sh.
 
 Parameters:
   AlertEmail:
@@ -20,21 +18,6 @@ Parameters:
 
 Conditions:
   HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
-
-Globals:
-  Function:
-    Architectures: [arm64]
-    Timeout: 120
-    MemorySize: 2048
-    Environment:
-      Variables:
-        CANOPY_BUCKET: !Ref DataBucket
-    LoggingConfig:
-      LogFormat: Text
-      LogGroup: !Ref LogGroup
-    Tags:
-      project: generative-canopy
-      component: app
 
 Resources:
   # --- storage -------------------------------------------------------------------------------
@@ -59,7 +42,6 @@ Resources:
   #   pipeline-data/<v>/...  not served           selection inputs, shade and heat baselines
   #   pipeline-data/work/... not served           step-to-step files, expire after 30 days
   #   models/...             not served           trained heat surrogates
-  #   inbox/technion/...     not served           Technion shade drops (ingested on arrival)
   DataBucket:
     Type: AWS::S3::Bucket
     DeletionPolicy: Retain
@@ -75,9 +57,6 @@ Resources:
           - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
       OwnershipControls:
         Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
-      NotificationConfiguration:
-        EventBridgeConfiguration:
-          EventBridgeEnabled: true
       LifecycleConfiguration:
         Rules:
           - Id: expire-work-files
@@ -105,42 +84,10 @@ Resources:
       Tags:
         - { Key: project, Value: generative-canopy }
 
-  LogGroup:
-    Type: AWS::Logs::LogGroup
-    Properties:
-      LogGroupName: !Sub "/generative-canopy/${AWS::StackName}"
-      RetentionInDays: 30
-
-  # --- Technion shade drops ------------------------------------------------------------------
-  # The lab uploads files under inbox/technion/<drop>/ and manifest.json last; its arrival
-  # triggers validation, re-baselining and a report (docs/app/shade-drop-contract.md).
-  # Optional and private: only someone with write access to the bucket can start it. It is the
-  # only reason the stack still needs SAM, Docker and the pipeline image.
-  TechnionIngestFunction:
-    Type: AWS::Serverless::Function
-    Properties:
-      PackageType: Image
-      Description: Ingests a Technion shade drop when its manifest.json arrives
-      ImageConfig: { Command: [canopy_pipeline.aws.handlers.technion_ingest_handler] }
-      MemorySize: 6144
-      Timeout: 900
-      EphemeralStorage: { Size: 4096 }
-      Policies:
-        - S3CrudPolicy: { BucketName: !Ref DataBucket }
-      Events:
-        Drop:
-          Type: EventBridgeRule
-          Properties:
-            Pattern:
-              source: [aws.s3]
-              detail-type: [Object Created]
-              detail:
-                bucket: { name: [!Ref DataBucket] }
-                object: { key: [{ prefix: inbox/technion/ }] }
-    Metadata:
-      Dockerfile: pipeline/Dockerfile
-      DockerContext: ../..
-      DockerTag: v1
+  # The Technion shade-drop ingest function was taken out on Dec 8, 2026: nothing used it, and it
+  # was the only resource that needed SAM, Docker and the pipeline image. Its code is still in
+  # pipeline/ (canopy_pipeline.aws.handlers, pipeline/Dockerfile) and docs/app/shade-drop-contract.md
+  # describes the drop; it can come back once the exchange with the lab is agreed.
 
   # --- CloudFront ----------------------------------------------------------------------------
   OriginAccessControl:
@@ -314,6 +261,3 @@ Outputs:
     Value: !Ref DataBucket
   LedgerTableName:
     Value: !Ref LedgerTable
-  TechnionInbox:
-    Description: Where the Technion lab uploads shade drops
-    Value: !Sub "s3://${DataBucket}/inbox/technion/"

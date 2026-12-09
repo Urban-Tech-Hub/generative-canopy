@@ -1,125 +1,83 @@
 [
  {
-  "resultsVersion": "r5",
+  "resultsVersion": "r7",
   "input": {
-   "district": "202",
-   "strategy": "streets"
-  },
-  "canonical": "{\"district\":\"202\",\"priorities\":{\"homes\":0,\"schools_care\":0,\"stops_sidewalks\":0},\"strategy\":\"streets\",\"v\":\"r5\"}",
-  "hash": "62ab363155a1b04e"
- },
- {
-  "resultsVersion": "r5",
-  "input": {
-   "district": "202",
-   "strategy": "streets",
-   "priorities": {
-    "homes": 2,
-    "stops_sidewalks": 1
-   }
-  },
-  "canonical": "{\"district\":\"202\",\"priorities\":{\"homes\":0,\"schools_care\":0,\"stops_sidewalks\":0},\"strategy\":\"streets\",\"v\":\"r5\"}",
-  "hash": "62ab363155a1b04e"
- },
- {
-  "resultsVersion": "r5",
-  "input": {
-   "priorities": {
-    "schools_care": 2
-   },
-   "strategy": "streets",
    "district": "202"
   },
-  "canonical": "{\"district\":\"202\",\"priorities\":{\"homes\":0,\"schools_care\":0,\"stops_sidewalks\":0},\"strategy\":\"streets\",\"v\":\"r5\"}",
-  "hash": "62ab363155a1b04e"
+  "canonical": "{\"district\":\"202\",\"strategies\":{\"paved\":0,\"private\":0,\"public\":0,\"street\":0},\"v\":\"r7\"}",
+  "hash": "5ca09f4a6cea6cde"
  },
  {
-  "resultsVersion": "r5",
-  "input": {
-   "district": "305",
-   "strategy": "public",
-   "priorities": {
-    "homes": 0,
-    "schools_care": 0,
-    "stops_sidewalks": 0
-   }
-  },
-  "canonical": "{\"district\":\"305\",\"priorities\":{\"homes\":0,\"schools_care\":0,\"stops_sidewalks\":0},\"strategy\":\"public\",\"v\":\"r5\"}",
-  "hash": "28ccd18270b1ce9e"
- },
- {
-  "resultsVersion": "r5",
-  "input": {
-   "district": "305",
-   "strategy": "public",
-   "priorities": {
-    "stops_sidewalks": 2
-   }
-  },
-  "canonical": "{\"district\":\"305\",\"priorities\":{\"homes\":0,\"schools_care\":0,\"stops_sidewalks\":0},\"strategy\":\"public\",\"v\":\"r5\"}",
-  "hash": "28ccd18270b1ce9e"
- },
- {
-  "resultsVersion": "r5",
+  "resultsVersion": "r7",
   "input": {
    "district": "202",
-   "strategy": "goal",
-   "priorities": {
-    "homes": 1,
-    "schools_care": 1,
-    "stops_sidewalks": 1
+   "strategies": {
+    "street": 1
    }
   },
-  "canonical": "{\"district\":\"202\",\"priorities\":{\"homes\":1,\"schools_care\":1,\"stops_sidewalks\":1},\"strategy\":\"goal\",\"v\":\"r5\"}",
-  "hash": "646b278f113107c0"
+  "canonical": "{\"district\":\"202\",\"strategies\":{\"paved\":0,\"private\":0,\"public\":0,\"street\":1},\"v\":\"r7\"}",
+  "hash": "d559445372097ac7"
  },
  {
-  "resultsVersion": "r5",
+  "resultsVersion": "r7",
+  "input": {
+   "strategies": {
+    "private": 0,
+    "street": 1,
+    "paved": 0,
+    "public": 0
+   },
+   "district": "202"
+  },
+  "canonical": "{\"district\":\"202\",\"strategies\":{\"paved\":0,\"private\":0,\"public\":0,\"street\":1},\"v\":\"r7\"}",
+  "hash": "d559445372097ac7"
+ },
+ {
+  "resultsVersion": "r7",
   "input": {
    "district": "305",
-   "strategy": "goal",
-   "priorities": {
-    "stops_sidewalks": 2
+   "strategies": {
+    "street": 1,
+    "public": 1
    }
   },
-  "canonical": "{\"district\":\"305\",\"priorities\":{\"homes\":0,\"schools_care\":0,\"stops_sidewalks\":2},\"strategy\":\"goal\",\"v\":\"r5\"}",
-  "hash": "50094807bd5f9d2f"
+  "canonical": "{\"district\":\"305\",\"strategies\":{\"paved\":0,\"private\":0,\"public\":1,\"street\":1},\"v\":\"r7\"}",
+  "hash": "f2f52dc95700e39c"
  },
  {
-  "resultsVersion": "r5",
+  "resultsVersion": "r7",
   "input": {
    "district": "404",
-   "strategy": "goal"
-  },
-  "canonical": "{\"district\":\"404\",\"priorities\":{\"homes\":0,\"schools_care\":0,\"stops_sidewalks\":0},\"strategy\":\"goal\",\"v\":\"r5\"}",
-  "hash": "9a6c79b2a194b12e"
- },
- {
-  "resultsVersion": "r5",
-  "input": {
-   "priorities": {
-    "schools_care": 0,
-    "stops_sidewalks": 0,
-    "homes": 2
-   },
-   "strategy": "goal",
-   "district": "404"
-  },
-  "canonical": "{\"district\":\"404\",\"priorities\":{\"homes\":2,\"schools_care\":0,\"stops_sidewalks\":0},\"strategy\":\"goal\",\"v\":\"r5\"}",
-  "hash": "6c37d7ec180eb643"
- },
- {
-  "resultsVersion": "r5",
-  "input": {
-   "district": "404",
-   "strategy": "goal",
-   "priorities": {
-    "homes": 2,
-    "schools_care": 2,
-    "stops_sidewalks": 2
+   "strategies": {
+    "private": 1
    }
   },
-  "canonical": "{\"district\":\"404\",\"priorities\":{\"homes\":2,\"schools_care\":2,\"stops_sidewalks\":2},\"strategy\":\"goal\",\"v\":\"r5\"}",
-  "hash": "16d395158817700d"
+  "canonical": "{\"district\":\"404\",\"strategies\":{\"paved\":0,\"private\":1,\"public\":0,\"street\":0},\"v\":\"r7\"}",
+  "hash": "5d5e7ac94779e5c1"
+ },
+ {
+  "resultsVersion": "r7",
+  "input": {
+   "district": "305",
+   "strategies": {
+    "paved": 1
+   }
+  },
+  "canonical": "{\"district\":\"305\",\"strategies\":{\"paved\":1,\"private\":0,\"public\":0,\"street\":0},\"v\":\"r7\"}",
+  "hash": "2f4c52a851f169e2"
+ },
+ {
+  "resultsVersion": "r7",
+  "input": {
+   "district": "404",
+   "strategies": {
+    "street": 1,
+    "public": 1,
+    "private": 1,
+    "paved": 1
+   }
+  },
+  "canonical": "{\"district\":\"404\",\"strategies\":{\"paved\":1,\"private\":1,\"public\":1,\"street\":1},\"v\":\"r7\"}",
+  "hash": "7b338dc3d878f221"
  }
 ]

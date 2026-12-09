@@ -164,17 +164,16 @@ figcaption .label { font-size: 12px; margin-right: 4px; }
 .opts li.on::before { border-color: var(--canopy-text); background: radial-gradient(var(--canopy-text) 42%, transparent 46%); }
 .opts b { display: block; font-size: 13px; color: var(--text); font-weight: 500; }
 .opts span { font-size: 11.5px; color: var(--text-faint); }
-/* a slider with three stops: off, on, counted double */
-.slide { display: grid; grid-template-columns: minmax(0, 1fr) 64px 20px; align-items: center; gap: 9px; font-size: 11.5px; margin-top: 5px; }
-.slide i { position: relative; height: 11px; background:
-  radial-gradient(circle, #1418168c 0 2px, transparent 2.6px) left center / 6px 6px no-repeat,
-  radial-gradient(circle, #1418168c 0 2px, transparent 2.6px) center / 6px 6px no-repeat,
-  radial-gradient(circle, #1418168c 0 2px, transparent 2.6px) right center / 6px 6px no-repeat,
-  linear-gradient(var(--line-strong), var(--line-strong)) center / calc(100% - 6px) 2px no-repeat; }
-.slide i::after { content: ""; position: absolute; top: 0; left: calc(3px + (100% - 6px) * var(--p) / 2); width: 11px; height: 11px; margin-left: -5.5px; box-sizing: border-box; border-radius: 50%; background: var(--sun); border: 1px solid var(--sun-text); }
-.slide i.off::after { background: var(--paper); border-color: var(--line-strong); }
-.slide b { font-size: 10.5px; font-weight: 700; color: var(--text); text-align: right; }
-.slide .off + b { color: var(--text-faint); font-weight: 400; }
+/* the switches: any combination can be on, so they read as checkboxes */
+.opts--check li::before { border-radius: 2px; top: 8px; width: 12px; height: 12px; }
+.opts--check li.on::before { border-color: var(--canopy-text); background: var(--canopy-text) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.2l2.3 2.3 4.5-5' fill='none' stroke='%23fff' stroke-width='1.7'/%3E%3C/svg%3E") center / 12px no-repeat; }
+/* the yardstick: canopy today, this combination, and the citywide goal as a mark */
+.yard { position: relative; height: 9px; margin: 9px 0 24px; background: #1418160f; border-radius: 2px; }
+.yard i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px 0 0 2px; }
+.yard .after { background: var(--canopy); }
+.yard .today { background: var(--canopy-text); }
+.yard .goal { left: 75%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); border-radius: 0; }
+.yard small { position: absolute; left: 75%; top: 13px; transform: translateX(-50%); font-size: 10px; white-space: nowrap; color: var(--text-dim, #4a463e); }
 .panel--sun { left: 14px; bottom: 14px; width: 260px; padding-bottom: 12px; }
 .panel--sun p { margin: 0 0 4px; font-size: 13px; }
 .panel--sun p b { font-size: 15px; color: var(--text); margin-right: 8px; }
@@ -408,7 +407,7 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
       <div>
         <h2>Choose a strategy, see the shade</h2>
         <div class="prose">
-          <p>The tool will not ask anyone to place individual trees. A user picks a district and one of three canopy strategies, and can set three priorities. The tool places the trees and shows what changes from today: where the shade falls, how much cooler the street feels, and who would need to be involved. Every setting is worked out ahead of time, so each choice shows its result at once.</p>
+          <p>The tool will not ask anyone to place individual trees. A user picks a district and switches on the kinds of land to plant, in any combination. The tool places the trees and shows what changes from today: where the shade falls, how much cooler the street feels, and who would need to be involved. Every combination is worked out ahead of time, so each choice shows its result at once.</p>
         </div>
         <p class="note">The images below are conceptual renderings, drawn in the style of Tree Folio NYC. They show no real data and are not planting proposals.</p>
       </div>
@@ -417,19 +416,21 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
     <div class="step">
       <div>
         <span class="step__n">01</span>
-        <h3>Choose a canopy strategy</h3>
-        <p>Each of the three strategies includes the one before it. The first fills every open street-tree site, which the city’s street-tree planting commitment already covers; the second adds what parks, public housing, schools and other public agencies could plant on their own land. Reaching the citywide goal of 30% canopy takes everyone: the third adds private land, in priority order, until the district gets there.</p>
+        <h3>Choose where to plant</h3>
+        <p>Four switches, one for each kind of land, make up a strategy. Street trees fills every open street-tree site, the kind of planting NYC Parks’ Neighborhood Tree Planting Program has done block by block since 2025 (<a href="https://www.nyc.gov/assets/climate/downloads/pdfs/NYC-Urban-Forest-Plan-2026.pdf">Urban Forest Plan</a>, p. 70). Public land is what parks, public housing, schools and other public agencies could plant on their own ground. Backyards and businesses is private land. Paved ground is parking lots and paved yards that would have to be opened up first. The citywide goal of 30% canopy by 2040 is a yardstick: each combination shows how far it would take the district, and whether even all four together would get there.</p>
       </div>
       <figure>
-        <div class="frame ui" role="img" aria-label="Mock-up of the tool: a 3D view of a block with a panel for choosing a district and one of three canopy strategies, three priority sliders with three positions each, a switch between today, planted and change views, example figures for the chosen setting, and a sun and date control.">
+        <div class="frame ui" role="img" aria-label="Mock-up of the tool: a 3D view of a block with a panel for choosing a district and switching on any of four kinds of land to plant, a switch between today, planted and change views, example figures for the chosen combination with a bar that marks the 30% goal, and a sun and date control.">
           <img src="assets/hero.svg" alt="" loading="lazy" width="2800" height="1400">
           <div class="col" aria-hidden="true">
           <div class="panel panel--title">
             <b>Generative <span>Canopy</span></b>
-            <p class="label">Current strategy</p>
-            <strong>To the 30% goal</strong>
+            <p class="label">Planting on</p>
+            <strong>Street trees + Public land</strong>
             <p class="label ex">Example figures</p>
-            <dl class="fig"><div><dt>Canopy</dt><dd>10% → 30%</dd></div><div><dt>New trees</dt><dd>11,245</dd></div></dl>
+            <dl class="fig"><div><dt>New trees</dt><dd>3,700</dd></div><div><dt>Canopy</dt><dd>10% → 13%</dd></div></dl>
+            <div class="yard"><i class="after" style="width:32.5%"></i><i class="today" style="width:25%"></i><i class="goal"></i><small>30% goal</small></div>
+            <p class="hint">17 points short of the citywide goal</p>
           </div>
           <div class="panel panel--view">
             <p class="label">View</p>
@@ -439,17 +440,14 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
           <div class="panel panel--pick" aria-hidden="true">
             <p class="label">District</p>
             <div class="seg"><span class="on">Bronx 2</span><span>Brooklyn 5</span><span>Queens 4</span></div>
-            <p class="label">Canopy strategy</p>
-            <ul class="opts">
-              <li><b>Street trees</b><span>A tree in every open street-tree site</span></li>
-              <li><b>Streets and public land</b><span>Adds parks, public housing and schools</span></li>
-              <li class="on"><b>To the 30% goal</b><span>Adds private land, up to 30% canopy</span></li>
+            <p class="label">Plant trees on</p>
+            <ul class="opts opts--check">
+              <li class="on"><b>Street trees</b><span>A tree in every open street-tree site</span></li>
+              <li class="on"><b>Public land</b><span>Parks, public housing, public schools</span></li>
+              <li><b>Backyards and businesses</b><span>Homes, apartment buildings, institutions</span></li>
+              <li><b>Paved ground</b><span>Parking lots and paved yards, opened up</span></li>
             </ul>
-            <p class="label">Priorities</p>
-            <p class="hint">They steer which private sites come first, so they apply to “To the 30% goal”.</p>
-            <div class="slide"><span>Homes</span><i style="--p:1"></i><b>On</b></div>
-            <div class="slide"><span>Schools and care</span><i style="--p:2"></i><b>×2</b></div>
-            <div class="slide"><span>Bus stops and busy sidewalks</span><i style="--p:1"></i><b>On</b></div>
+            <p class="hint">Switch on any combination.</p>
           </div>
           <div class="panel panel--sun" aria-hidden="true">
             <p><b>4:00 PM</b><em>July 21</em><small class="label">Sun 47.2°</small></p>
@@ -457,15 +455,15 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
             <div class="band"></div>
           </div>
         </div>
-        <figcaption><span class="label">Conceptual mock-up.</span> Its figures are made-up examples, not results. Strategy and slider names are working names. Each district has 29 settings, all built ahead of time, so nothing is computed when a control moves and no tree is placed by hand.</figcaption>
+        <figcaption><span class="label">Conceptual mock-up.</span> Its figures are made-up examples, not results. The names of the switches are working names. Each district has 16 combinations, all built ahead of time, so nothing is computed when a switch moves and no tree is placed by hand.</figcaption>
       </figure>
     </div>
 
     <div class="step">
       <div>
         <span class="step__n">02</span>
-        <h3>Set the priorities</h3>
-        <p>Three priorities name the places where shade matters most: homes, schools and care, and bus stops and busy sidewalks. They are a lens on every strategy: each one reports how much shade it brings near these places. In the third strategy they also steer which private sites get trees first. A board sets each one to off, on or counted double.</p>
+        <h3>See where shade matters most</h3>
+        <p>Three priorities name the places where shade matters most: homes, schools and care, and bus stops and busy sidewalks. They are the same for every board and every district. For each combination the tool reports how much of the sidewalk near these places is in shade, and it marks where to start: the trees that would bring the most new shade to hot, exposed sidewalks near these places come first. That is an order, not a schedule. The tool models no budget and no years.</p>
       </div>
       <figure>
         <div class="frame"><img src="assets/priority-places.svg" loading="lazy" width="2200" height="1400" alt="An illustrative block with pins numbered one to three, one number for each priority, and the sidewalks near them highlighted."></div>
@@ -483,12 +481,12 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
       <div>
         <span class="step__n">03</span>
         <h3>Compare the shade, before and after</h3>
-        <p>The tool places the strategy’s trees, shows them at mature size, and compares the shade with the shade there today, hour by hour from 8 a.m. to 5 p.m. on a clear summer day. The shade analysis for streets and sidewalks comes from the Big Data in Architectural Research Lab at the Technion, whose Shade Index measures how much of a street is shaded.</p>
+        <p>The tool places the trees for the chosen combination, shows them at mature size, and compares the shade with the shade there today, hour by hour from 8 a.m. to 5 p.m. on a clear summer day. The shade analysis for streets and sidewalks comes from the Big Data in Architectural Research Lab at the Technion, whose Shade Index measures how much of a street is shaded.</p>
       </div>
       <figure>
         <div class="ba">
           <div class="frame"><img src="assets/shade-today.svg" loading="lazy" width="1500" height="1150" alt="The block today: a few trees, and most sidewalks in full sun."><span class="chip label">Today</span></div>
-          <div class="frame"><img src="assets/shade-strategy.svg" loading="lazy" width="1500" height="1150" alt="The same block with a strategy’s trees at mature size: most sidewalks are now in shade."><span class="chip label">Planted</span></div>
+          <div class="frame"><img src="assets/shade-strategy.svg" loading="lazy" width="1500" height="1150" alt="The same block with the new trees at mature size: most sidewalks are now in shade."><span class="chip label">Planted</span></div>
         </div>
         <ul class="legend">
           <li><i style="--c:#e8b54a"></i>Sidewalk in sun</li>
@@ -505,10 +503,10 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
       <div>
         <span class="step__n">04</span>
         <h3>See where it gets cooler</h3>
-        <p>For each strategy, heat modeling with Infrared.city shows how much cooler the street would feel on a hot summer afternoon. One map shows the change from today. Because shadows move through the afternoon, and shaded pavement stays cooler and gives off less heat, the benefit reaches somewhat beyond the shade a tree casts at any one moment. Most of it stays close to the trees.</p>
+        <p>For each combination, heat modeling with Infrared.city shows how much cooler the street would feel on a hot summer afternoon. One map shows the change from today. Because shadows move through the afternoon, and shaded pavement stays cooler and gives off less heat, the benefit reaches somewhat beyond the shade a tree casts at any one moment. Most of it stays close to the trees.</p>
       </div>
       <figure>
-        <div class="frame"><img src="assets/heat-change.svg" loading="lazy" width="2200" height="1400" alt="The block with a strategy’s trees at mature size, under a grid colored by how much cooler each cell feels than today: the cells under and next to the new trees are coolest, and cells far from them do not change."><span class="chip label">Change from today</span></div>
+        <div class="frame"><img src="assets/heat-change.svg" loading="lazy" width="2200" height="1400" alt="The block with the new trees at mature size, under a grid colored by how much cooler each cell feels than today: the cells under and next to the new trees are coolest, and cells far from them do not change."><span class="chip label">Change from today</span></div>
         <p class="says"><span class="label">What the tool will say, for example</span>About 2 °C cooler where new shade falls, on a hot July afternoon</p>
         <div class="heatscale">
           <span>No change</span>
@@ -523,7 +521,7 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
       <div>
         <span class="step__n">05</span>
         <h3>See who would have to plant</h3>
-        <p>Much of the room for new canopy is off the street, on land the Parks Department does not control. The three strategies follow who would act: the first needs only NYC Parks, the second strategy adds other public agencies, and the third adds private owners. Each shows how many of its trees fall in each of the six groups below, so a board leaves with conversations to start.</p>
+        <p>Much of the room for new canopy is off the street, on land the Parks Department does not control. The switches follow who would act: street trees need only NYC Parks, public land needs other public agencies, backyards and businesses need private owners, and paved ground can belong to either. Each combination shows how many of its trees fall in each of the six groups below, so a board leaves with conversations to start.</p>
       </div>
       <figure>
         <div class="frame"><img src="assets/who-plants.svg" loading="lazy" width="2200" height="1400" alt="The block with land and new trees colored by who controls the land, in six groups."></div>

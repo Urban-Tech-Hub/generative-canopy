@@ -8,12 +8,12 @@ import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useMemo, useRef } from "react";
-import { COOLER_LUT, HEAT_LUT, SHADE_LUT } from "../lib/colors";
-import { bbox, offsetToLngLat } from "../lib/geom";
-import { prioritiesApply } from "../lib/scenario";
-import { coolerValues, paint, paintGain, paintPriority, sidewalkShade } from "../lib/raster";
+import { C, COOLER_LUT, HEAT_LUT, SHADE_LUT } from "../lib/colors";
+import { bbox, lngLatToOffset, offsetToLngLat } from "../lib/geom";
+import { coolerValues, paint, paintGain, paintPriority, sidewalkShade, spread } from "../lib/raster";
+import type { Quad } from "../lib/viewstats";
 import { usePlaceholderResults, useStore } from "../state/store";
-import { activeComponentMask, buildLayers, newTrees, prepare, tooltip } from "./layers";
+import { buildLayers, newTrees, prepare, priorityComponentMask, tooltip } from "./layers";
 
 const STYLE: maplibregl.StyleSpecification = {
   version: 8,
@@ -40,8 +40,6 @@ export function MapView() {
   const mode = useStore((s) => s.mode);
   const view = useStore((s) => s.view);
   const hour = useStore((s) => s.hour);
-  const chosen = useStore((s) => s.scenario?.priorities);
-  const strategy = useStore((s) => s.scenario?.strategy);
 
   // results belong to the district on screen only once both have loaded
   const result = shown && d && shown.summary.district.id === d.meta.id ? shown.arrays : null;
@@ -86,17 +84,21 @@ export function MapView() {
     const map = mapRef.current;
     if (!map) return;
     const onMove = () => {
-      if (!useStore.getState().district) return;
+      const d = useStore.getState().district;
+      if (!d) return;
       const c = map.getCenter();
       useStore.getState().setCamera(
         [c.lng.toFixed(5), c.lat.toFixed(5), map.getZoom().toFixed(2), map.getBearing().toFixed(0), map.getPitch().toFixed(0)].join(","),
       );
+      useStore.getState().setViewQuad(viewQuad(map, d.meta.origin));
     };
     const onUrl = (e: Event) => jumpToCamera(map, (e as CustomEvent<string | null>).detail);
     map.on("moveend", onMove);
+    map.on("resize", onMove);
     window.addEventListener("canopy:camera", onUrl);
     return () => {
       map.off("moveend", onMove);
+      map.off("resize", onMove);
       window.removeEventListener("canopy:camera", onUrl);
     };
   }, []);
@@ -114,25 +116,29 @@ export function MapView() {
     if (cam) map.jumpTo({ ...cam, zoom: (cam.zoom ?? 13) + 0.35, pitch: PITCH_3D, bearing: BEARING_3D });
   }, [d]);
 
+  // The view on the ground, for the in-view figures. A jump to where the camera already is
+  // fires no moveend, so set it whenever a district arrives as well.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map && d) useStore.getState().setViewQuad(viewQuad(map, d.meta.origin));
+  }, [d]);
+
   const p = useMemo(() => (d ? prepare(cfg, d) : null), [cfg, d]);
 
-  // The priorities lens works for every strategy: where the sliders do not apply, every priority
-  // place is lit, matching the headline (shade near all priority places).
-  const positions = useMemo(
-    () => (strategy && prioritiesApply(cfg, strategy) ? chosen : Object.fromEntries(cfg.priorities.map((pr) => [pr.id, 1]))),
-    [cfg, strategy, chosen],
-  );
-
-  const activeTypes = useMemo(
-    () => new Set(cfg.priorities.flatMap((pr, i) => ((positions?.[pr.id] ?? 0) > 0 ? [i] : []))),
-    [cfg, positions],
-  );
+  // With the surrounding city drawn, what is left behind it is water
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !d) return;
+    const paintIt = () => map.setPaintProperty("background", "background-color", d.context ? C.water : "#eef1ee");
+    if (map.isStyleLoaded()) paintIt();
+    else map.once("load", paintIt);
+  }, [d]);
 
   const sidewalkImage = useMemo(() => {
     if (!d || !p) return null;
     const g = d.meta.grid2;
     if (mode === "priorities") {
-      paintPriority(p.swRgba, p.swOffsets, d.sidewalkNear, activeComponentMask(cfg, positions ?? {}));
+      paintPriority(p.swRgba, p.swOffsets, d.sidewalkNear, priorityComponentMask(cfg));
     } else if (mode === "shade") {
       const hi = Math.max(0, cfg.hours.indexOf(hour));
       const today = sidewalkShade(d.shadeBase, d.sidewalk.length, hi, [hi]);
@@ -143,8 +149,9 @@ export function MapView() {
         else paint(p.swRgba, p.swOffsets, planted, SHADE_LUT);
       }
     } else return null;
+    spread(p.swRgba, p.swFringe);
     return new ImageData(p.swRgba, g.nx, g.ny);
-  }, [cfg, d, p, mode, hour, showAfter, showChange, result, positions]);
+  }, [cfg, d, p, mode, hour, showAfter, showChange, result]);
 
   const heatImage = useMemo(() => {
     if (!d || !p || mode !== "heat") return null;
@@ -171,12 +178,21 @@ export function MapView() {
       return;
     }
     overlay.setProps({
-      layers: buildLayers({ cfg, d, p, mode, view, sidewalkImage, heatImage, fresh, activeTypes }),
+      layers: buildLayers({ cfg, d, p, mode, view, sidewalkImage, heatImage, fresh }),
       getTooltip: tooltip(cfg, d, result) as never,
     });
-  }, [cfg, d, p, mode, view, sidewalkImage, heatImage, fresh, activeTypes, result]);
+  }, [cfg, d, p, mode, view, sidewalkImage, heatImage, fresh, result]);
 
   return <div ref={el} className="map" aria-label="Map of the district" role="region" />;
+}
+
+/** The four corners of the map view on the ground, in meters from the district origin. */
+function viewQuad(map: maplibregl.Map, origin: { lon: number; lat: number }): Quad {
+  const { width, height } = map.getCanvas().getBoundingClientRect();
+  return ([[0, 0], [width, 0], [width, height], [0, height]] as [number, number][]).map((pt) => {
+    const ll = map.unproject(pt);
+    return lngLatToOffset(origin, ll.lng, ll.lat);
+  });
 }
 
 function jumpToCamera(map: maplibregl.Map, cam: string | null): boolean {

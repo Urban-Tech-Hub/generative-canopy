@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Deploy the planning tool (app/, infra/app/) to its own staging CloudFront address.
-# Run from a laptop with the AWS CLI, SAM CLI, Docker, Node 20+ and uv. Separate from the
+# Run from a laptop with the AWS CLI, Node 20+ and uv. Separate from the
 # landing page (scripts/deploy_site.sh), which it never touches.
 #
 #   scripts/deploy_app.sh             everything below, in order
 #   scripts/deploy_app.sh inputs      the 6 GeoPackages the build needs, from the v1.1 release
-#   scripts/deploy_app.sh build-data  district files from package/ (scripts/build_app_data.py)
-#   scripts/deploy_app.sh results     all 29 settings per district (canopy precompute; prebuild fills gaps)
-#   scripts/deploy_app.sh stack       create/update the stack (SAM; Docker builds the ingest image)
+#   scripts/deploy_app.sh build-data  district files from package/ (scripts/build_app_data.py), then the
+#                                     surrounding city from NYC Open Data (scripts/build_context.py)
+#   scripts/deploy_app.sh results     all 16 settings per district (canopy precompute; prebuild fills gaps)
+#   scripts/deploy_app.sh stack       create/update the stack (plain CloudFormation)
 #   scripts/deploy_app.sh data        upload data/, pipeline-data/ and results/
 #   scripts/deploy_app.sh app         build and upload the React app
 #   scripts/deploy_app.sh url         print the staging address
@@ -58,10 +59,12 @@ build_data() {
   # needs package/<cd>/ (see inputs) and the geo tools in pyproject
   [[ -s package/404/tree_canopy_2021_404.gpkg ]] || inputs
   uv run python scripts/build_app_data.py
+  # the light-gray city around each district; fetched once, then kept in package/context/
+  uv run python scripts/build_context.py
 }
 
 results() {
-  # Every setting a board can reach, 29 per district (87 in all), each fully simulated with the
+  # Every setting a board can reach, 16 per district (48 in all), each fully simulated with the
   # precompute engines. Both commands skip settings already stored: prebuild only fills gaps left
   # by a failed or partial precompute. With the stand-in engines this is free; with Infrared.City,
   # precompute spends the monthly call budget.
@@ -85,10 +88,8 @@ served = json.load(open(sys.argv[1]))["resultsVersion"]
 if served != cfg["resultsVersion"]:
     sys.exit(f"{sys.argv[1]} has resultsVersion {served}, config/app.json has {cfg['resultsVersion']}: run build-data")
 todo = all_settings(cfg)
-# 1 setting per district for each strategy whose sliders do not apply, every slider combination
-# for the one where they do: 1 + 1 + 27 = 29 per district, 87 for three districts
-combos = len(cfg["priorityPositions"]) ** len(cfg["priorities"])
-expected = len(cfg["districts"]) * sum(combos if s["prioritiesApply"] else 1 for s in cfg["strategies"])
+# every combination of the switches, none included: 2^4 = 16 per district, 48 for three districts
+expected = len(cfg["districts"]) * 2 ** len(cfg["strategies"])
 if len(todo) != expected:
     sys.exit(f"the pipeline lists {len(todo)} settings, config/app.json implies {expected}")
 missing = [sc for sc in todo if not is_ready(store, scenario_hash(normalize(sc, cfg)))]
@@ -99,15 +100,14 @@ PY
 }
 
 stack() {
-  # Docker builds pipeline/Dockerfile for the one function, the optional Technion drop ingest.
+  # Plain CloudFormation: buckets, the ledger table, CloudFront and the optional budget. No IAM
+  # resources, so no capabilities are needed. Without ALERT_EMAIL the stack keeps the address it has.
   local params=()
   [[ -n "${ALERT_EMAIL:-}" ]] && params+=(--parameter-overrides AlertEmail="$ALERT_EMAIL")
-  (
-    cd infra/app
-    sam validate --lint
-    sam build
-    sam deploy ${params[@]+"${params[@]}"}  # empty-safe on macOS bash 3.2
-  )
+  aws cloudformation deploy --region "$REGION" --stack-name "$STACK" \
+    --template-file infra/app/template.yaml --no-fail-on-empty-changeset \
+    --tags project=generative-canopy component=app \
+    ${params[@]+"${params[@]}"}  # empty-safe on macOS bash 3.2
   echo "Stack ready: $(out Url)"
 }
 

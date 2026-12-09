@@ -1,4 +1,4 @@
-"""Load config/app.json (the single source for strategies, land tiers, place types, sizes and engines)."""
+"""Load config/app.json (the single source for the switches, land tiers, place types, sizes and engines)."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def land_class_ids(cfg: dict) -> list[str]:
 
 
 def priority_ids(cfg: dict) -> list[str]:
-    """The priority sliders a board sees, in config order."""
+    """The priorities a board can switch on, in config order."""
     return [p["id"] for p in cfg["priorities"]]
 
 
@@ -54,15 +54,9 @@ def component_ids(cfg: dict) -> list[str]:
 
 
 def slider_components(cfg: dict) -> list[list[int]]:
-    """For each slider, the indices of the components it gathers."""
+    """For each priority, the indices of the components it gathers."""
     comp = component_ids(cfg)
     return [[comp.index(c) for c in p["components"]] for p in cfg["priorities"]]
-
-
-def priority_weights(cfg: dict, positions: dict[str, int]) -> list[float]:
-    """Slider positions (0, 1, 2) -> scoring weights, in slider order."""
-    w = [float(p["weight"]) for p in cfg["priorityPositions"]]
-    return [w[int(positions.get(pid, 0))] for pid in priority_ids(cfg)]
 
 
 def strategy_ids(cfg: dict) -> list[str]:
@@ -70,7 +64,7 @@ def strategy_ids(cfg: dict) -> list[str]:
 
 
 def tier_ids(cfg: dict) -> list[str]:
-    """The land tiers in planting order: street, public, private."""
+    """The land tiers, in the order sites are taken: street, public, private, paved."""
     return [t["id"] for t in cfg["landTiers"]]
 
 
@@ -80,24 +74,22 @@ def class_tiers(cfg: dict) -> list[int]:
     return [of[c] for c in land_class_ids(cfg)]
 
 
-def priorities_apply(cfg: dict, strategy_id: str) -> bool:
-    return bool(strategy(cfg, strategy_id)["prioritiesApply"])
+def candidate_tiers(cfg: dict, cand: dict):
+    """The land tier of each candidate site. A site on paved ground belongs to the paved tier
+    (the one with "ground": "paved") whatever its land class; every other site to its class's."""
+    import numpy as np
+
+    tier = np.array(class_tiers(cfg), np.int16)[cand["cls"]]
+    paved = [i for i, t in enumerate(cfg["landTiers"]) if t.get("ground") == "paved"]
+    if paved and "paved" in cand:
+        tier = np.where(cand["paved"].astype(bool), paved[0], tier).astype(np.int16)
+    return tier
 
 
-def preset_positions(cfg: dict, preset_id: str | None = None) -> dict[str, int]:
-    pid = preset_id or cfg["defaultPreset"]
-    for p in cfg["priorityPresets"]:
-        if p["id"] == pid:
-            return {k: int(p["positions"].get(k, 0)) for k in priority_ids(cfg)}
-    raise KeyError(f"unknown priority preset {pid!r}")
-
-
-def preset_of(cfg: dict, positions: dict[str, int]) -> str | None:
-    """Id of the named preset these positions match, if any."""
-    for p in cfg["priorityPresets"]:
-        if all(int(p["positions"].get(k, 0)) == int(positions.get(k, 0)) for k in priority_ids(cfg)):
-            return p["id"]
-    return None
+def switch_tiers(cfg: dict) -> dict[str, int]:
+    """For each switch (config strategies), the index of the land tier it plants."""
+    tiers = tier_ids(cfg)
+    return {s["id"]: tiers.index(s["tier"]) for s in cfg["strategies"]}
 
 
 def size_ids(cfg: dict) -> list[str]:

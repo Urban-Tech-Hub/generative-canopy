@@ -19,6 +19,12 @@ export function coolerPhrase(changeC: number | null, aboutTheSameC: number): str
   return `About ${n} °C ${changeC < 0 ? "cooler" : "warmer"}`;
 }
 
+/** The same rounding as coolerPhrase, short enough for a table cell: "3 °C cooler", "About the same". */
+export function coolerShort(changeC: number | null, aboutTheSameC: number): string {
+  if (changeC === null || Math.abs(changeC) < aboutTheSameC) return "About the same";
+  return `${Math.max(1, Math.round(Math.abs(changeC)))} °C ${changeC < 0 ? "cooler" : "warmer"}`;
+}
+
 export function engineLabel(kind: "shade" | "heat", name: string): string {
   const labels: Record<string, string> = {
     geometric: "geometric stand-in (synthetic)",

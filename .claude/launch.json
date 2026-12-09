@@ -6,6 +6,12 @@
       "runtimeExecutable": "python3",
       "runtimeArgs": ["-m", "http.server", "4173", "--directory", "site"],
       "port": 4173
+    },
+    {
+      "name": "tool",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "canopy", "serve", "--port", "8787", "--app", "app/dist"],
+      "port": 8787
     }
   ]
 }

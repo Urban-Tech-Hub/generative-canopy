@@ -4,18 +4,19 @@
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import type { AppConfig, DistrictData, ResultArrays, ScenarioInput, Summary, View } from "../lib/types";
+import type { Quad } from "../lib/viewstats";
 import { decode, encode, type Mode, type UrlState } from "./url";
 
 /** The state of reading one setting's results; `key` names the setting it is about. */
 export type RunState = { kind: "loading"; key: string | null } | { kind: "ready"; key: string } | { kind: "error"; key: string; message: string };
 
-/** A setting as one string: district, strategy and slider positions, in a fixed order. */
+/** A setting as one string: the district and the switches that are on, in a fixed order. */
 export function settingKey(sc: ScenarioInput): string {
-  const p = Object.keys(sc.priorities)
+  const on = Object.keys(sc.strategies)
+    .filter((k) => sc.strategies[k])
     .sort()
-    .map((k) => `${k}:${sc.priorities[k] ?? 0}`)
-    .join(",");
-  return `${sc.district}|${sc.strategy}|${p}`;
+    .join("+");
+  return `${sc.district}|${on}`;
 }
 
 export interface Results {
@@ -65,6 +66,7 @@ interface Store {
   mode: Mode;
   view: View;
   camera: string | null; // "lon,lat,zoom,bearing,pitch", kept in the URL
+  viewQuad: Quad | null; // the map view on the ground, meters from the district origin; not in the URL
   aboutOpen: boolean;
 
   district: DistrictData | null;
@@ -76,12 +78,12 @@ interface Store {
 
   init(cfg: AppConfig, hash: string): void;
   setDistrict(id: string): void;
-  setStrategy(id: string): void;
-  setPriority(id: string, position: number): void;
+  toggleStrategy(id: string): void;
   setHour(h: number): void;
   setMode(m: Mode): void;
   setView(v: View): void;
   setCamera(c: string | null): void;
+  setViewQuad(q: Quad | null): void;
   setAboutOpen(o: boolean): void;
   setDistrictData(d: DistrictData | null, err?: string): void;
   setResult(key: string, summary: Summary, arrays: ResultArrays): void;
@@ -95,6 +97,7 @@ export const useStore = create<Store>((set, get) => ({
   mode: "shade",
   view: "planted",
   camera: null,
+  viewQuad: null,
   aboutOpen: false,
   district: null,
   districtError: null,
@@ -109,23 +112,18 @@ export const useStore = create<Store>((set, get) => ({
   setDistrict(id) {
     const { scenario } = get();
     if (!scenario || id === scenario.district) return;
-    // strategy and priorities carry over to the new district
-    set({ scenario: { ...scenario, district: id }, district: null, summary: null, arrays: null, resultKey: null, camera: null });
+    // the switches carry over to the new district
+    set({ scenario: { ...scenario, district: id }, district: null, summary: null, arrays: null, resultKey: null, camera: null, viewQuad: null });
   },
-  setStrategy(id) {
-    // slider positions stay as the user left them: they are unused (and shown off) in the
-    // strategies they do not apply to, and come back with "To the 30% goal"
+  toggleStrategy(id) {
     const { scenario } = get();
-    if (scenario) set({ scenario: { ...scenario, strategy: id } });
-  },
-  setPriority(id, position) {
-    const { scenario } = get();
-    if (scenario) set({ scenario: { ...scenario, priorities: { ...scenario.priorities, [id]: position } } });
+    if (scenario) set({ scenario: { ...scenario, strategies: { ...scenario.strategies, [id]: scenario.strategies[id] ? 0 : 1 } } });
   },
   setHour: (hour) => set({ hour }),
   setMode: (mode) => set({ mode }),
   setView: (view) => set({ view }),
   setCamera: (camera) => set({ camera }),
+  setViewQuad: (viewQuad) => set({ viewQuad }),
   setAboutOpen: (aboutOpen) => set({ aboutOpen }),
   setDistrictData: (district, err) => set({ district, districtError: err ?? null }),
   setResult: (resultKey, summary, arrays) => set({ resultKey, summary, arrays }),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SHADE_LUT } from "./colors";
-import { coolerValues, paint, paintGain, pixelOffsets, sidewalkShade } from "./raster";
+import { coolerValues, fringePairs, paint, paintGain, pixelOffsets, sidewalkShade, spread } from "./raster";
 
 describe("raster textures", () => {
   it("flips grid rows (row 0 = south) into image rows (row 0 = top)", () => {
@@ -17,6 +17,22 @@ describe("raster textures", () => {
     expect(Array.from(sidewalkShade(base, nSw, 1, [0, 1], after))).toEqual([50, 220, 70, 230]);
     // window average of hours 0 and 1, with the new trees
     expect(Array.from(sidewalkShade(base, nSw, "window", [0, 1], after))).toEqual([30, 210, 50, 220]);
+  });
+
+  it("carries a cell's color to the empty pixels around it, nearest cell first", () => {
+    const g = { x0: 0, y0: 0, cell: 2, nx: 5, ny: 1 };
+    // one row of five pixels, values in the first and the last
+    const offsets = new Uint32Array([0, 16]);
+    const pairs = fringePairs(offsets, g, 2);
+    // pixel 1 from 0, pixel 3 from 4, then pixel 2 from whichever reached it first; none twice
+    expect(pairs.length).toBe(6);
+    const rgba = new Uint8ClampedArray(20);
+    rgba.set([10, 0, 0, 255], 0);
+    rgba.set([90, 0, 0, 255], 16);
+    spread(rgba, pairs);
+    expect([rgba[4], rgba[12]]).toEqual([10, 90]);
+    expect([10, 90]).toContain(rgba[8]);
+    expect(Array.from(fringePairs(offsets, g, 1)).filter((_, k) => k % 2 === 0)).toEqual([4, 12]);
   });
 
   it("paints through the lookup table", () => {

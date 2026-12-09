@@ -4,7 +4,7 @@ import json
 import numpy as np
 import pytest
 from canopy_pipeline import api
-from canopy_pipeline.config import class_tiers
+from canopy_pipeline.config import candidate_tiers, class_tiers
 from canopy_pipeline.district import load_district
 from canopy_pipeline.heat import (
     PaidApiNotAllowed,
@@ -15,135 +15,147 @@ from canopy_pipeline.heat import (
 )
 from canopy_pipeline.heat.ledger import LocalLedger
 from canopy_pipeline.run import rkey, run_all
-from canopy_pipeline.scenario import all_priority_settings, normalize, scenario_hash
-from canopy_pipeline.select import in_district, scores, select_sites, trees_to_goal
+from canopy_pipeline.scenario import all_combinations, normalize, scenario_hash
+from canopy_pipeline.select import (
+    canopy_added,
+    in_district,
+    parts,
+    planted_sites,
+    scores,
+    select_sites,
+    start_bands,
+)
 from canopy_pipeline.store import read_array, read_json
 from canopy_pipeline.whoplants import who_plants
 
-from .conftest import DID, keep_candidates, scenario, with_goal
-
-# In the mini district public land alone passes 30% (31.1%); at 35% the goal needs private trees.
-PRIVATE_GOAL = 35
+from .conftest import ALL_ON, DID, keep_candidates, scenario, with_goal
 
 
 def tiers_of(dd, cfg, idx):
-    return np.array(class_tiers(cfg))[dd.cand["cls"][idx]]
+    return candidate_tiers(cfg, dd.cand)[idx]
 
 
-def test_strategies_are_cumulative_whatever_the_sliders(mini, cfg):
+def only(*ids):
+    return {k: int(k in ids) for k in ALL_ON}
+
+
+def test_a_combination_is_its_switches_added_together(mini, cfg):
     store, _ = mini
     dd = load_district(store, cfg, DID)
-    streets = select_sites(dd, cfg, "streets", {})
-    public = select_sites(dd, cfg, "public", {})
-    assert (tiers_of(dd, cfg, streets.idx) == 0).all() and len(streets.idx) > 0
-    assert (public.idx[: len(streets.idx)] == streets.idx).all()  # streets is a subset of public
-    t = tiers_of(dd, cfg, public.idx)
-    assert (t[: len(streets.idx)] == 0).all() and (t[len(streets.idx):] == 1).all() and (t == 1).any()
-    for pr in all_priority_settings(cfg):
-        goal = select_sites(dd, cfg, "goal", pr)
-        gt = tiers_of(dd, cfg, goal.idx)
-        # public's trees are exactly the non-private trees of every goal setting, in the same order
-        assert (goal.idx[gt < 2] == public.idx).all() and (gt[len(public.idx):] == 2).all()
+    alone = {sid: select_sites(dd, cfg, only(sid)) for sid in ALL_ON}
+    for t, sid in enumerate(ALL_ON):
+        assert len(alone[sid].idx) > 0 and (tiers_of(dd, cfg, alone[sid].idx) == t).all()
+    for combo in all_combinations(cfg):
+        sel = select_sites(dd, cfg, combo)
+        want = np.concatenate([alone[sid].idx for sid in ALL_ON if combo[sid]] or [np.zeros(0, np.int64)])
+        assert (sel.idx == want).all()  # the same trees, in tier order, whatever else is on
+    everything = select_sites(dd, cfg, ALL_ON)
+    assert (everything.idx == planted_sites(dd, cfg)[0]).all()
 
 
-def test_sliders_change_nothing_for_streets_and_public(mini, cfg):
+def test_nothing_switched_on_is_the_district_today(mini, cfg):
     store, _ = mini
     dd = load_district(store, cfg, DID)
-    for sid in ("streets", "public"):
-        a = select_sites(dd, cfg, sid, {})
-        b = select_sites(dd, cfg, sid, {"homes": 2, "stops_sidewalks": 1})
-        assert (a.idx == b.idx).all()
+    sel = select_sites(dd, cfg, only())
+    assert len(sel.idx) == 0 and sel.added_cells == 0 and sel.canopy_after_pct == dd.canopy_today_pct
+    summ = run_all(store, cfg, scenario(strategies=only()), mode="precompute")
+    assert summ["trees"]["new"] == 0 and summ["strategies"] == {"on": [], "labels": []}
+    assert summ["canopy"]["afterPct"] == summ["canopy"]["todayPct"]
+    assert summ["shade"]["windowAfter"] == summ["shade"]["windowToday"]
+    assert summ["heat"]["meanChangeC"] == 0 and summ["heat"]["newShadeChangeC"] is None
+    assert summ["engines"]["shade"] == summ["engines"]["heat"] == "baseline"  # no engine is run
+    h = summ["hash"]
+    assert read_array(store, rkey(h, "shade_pos.u32"), np.uint32).size == 0
+    assert read_array(store, rkey(h, "heat_after.u8"), np.uint8).size == len(dd.heat["cells"])
+    assert read_json(store, rkey(h, "sites.json"))["n"] == 0
 
 
-def test_streets_and_public_plant_all_their_land_past_the_goal(mini, cfg):
+def test_canopy_adds_up_and_the_goal_is_a_yardstick(mini, cfg):
     store, _ = mini
     dd = load_district(store, cfg, DID)
-    low = with_goal(cfg, 0.5)  # street trees alone pass this goal
-    streets, public = (select_sites(dd, low, s, {}) for s in ("streets", "public"))
-    assert len(streets.idx) == len(select_sites(dd, cfg, "streets", {}).idx)  # not capped at the goal
-    assert streets.ladder["firstReachedBy"] == "streets" and streets.goal_reached
-    assert public.canopy_after_pct > streets.canopy_after_pct
-
-
-def test_goal_stops_at_the_first_private_tree_that_reaches_it(mini, cfg):
-    store, _ = mini
-    dd = load_district(store, cfg, DID)
-    goal = select_sites(dd, with_goal(cfg, PRIVATE_GOAL), "goal", {"stops_sidewalks": 2})
-    lad = goal.ladder
-    assert lad["firstReachedBy"] == "goal" and goal.goal_reached and goal.canopy_after_pct >= goal.goal_pct == 35
-    r = lad["rungs"]
-    assert r["public"]["trees"] < len(goal.idx) == r["goal"]["trees"] < r["full"]["trees"]
-    assert r["goal"]["privateTrees"] == len(goal.idx) - r["public"]["trees"] > 0
-    assert r["full"]["canopyPct"] > goal.canopy_after_pct  # room beyond the goal
-    assert trees_to_goal(np.array([5, 9, 14]), 0, 100, 9.5) == 3 and trees_to_goal(np.array([5, 9, 14]), 0, 100, 9) == 2
-    assert trees_to_goal(np.array([5, 9, 14]), 0, 100, 50) == 3  # out of reach: every site
-    assert trees_to_goal(np.array([5, 9, 14]), 40, 100, 30) == 0  # already met: none
-
-
-def test_public_land_alone_reaches_the_goal(mini, cfg):
-    store, _ = mini
-    dd = load_district(store, cfg, DID)
-    public = select_sites(dd, cfg, "public", {})
-    cfg2 = with_goal(cfg, (dd.canopy_today_pct + public.canopy_after_pct) / 2)
-    goal = select_sites(dd, cfg2, "goal", {"homes": 2})
-    assert (goal.idx == public.idx).all() and goal.ladder["rungs"]["goal"]["privateTrees"] == 0
-    assert goal.ladder["firstReachedBy"] in ("streets", "public") and goal.goal_reached
-    summ = run_all(store, cfg2, scenario(), mode="precompute")
-    g = summ["goal"]
-    assert g["publicAloneReaches"] and g["privateTreesNeeded"] == 0 and not g["fallsShort"]
-    assert summ["trees"]["byTier"]["private"] == 0
-
-
-def test_every_site_planted_and_still_short(mini, cfg):
-    store, _ = mini
-    dd = load_district(store, cfg, DID)
-    far = with_goal(cfg, 99)
-    sel = select_sites(dd, far, "goal", {})
-    assert len(sel.idx) == sel.ladder["rungs"]["full"]["trees"] and not sel.goal_reached
-    assert sel.ladder["firstReachedBy"] is None
-    summ = run_all(store, far, scenario(), mode="precompute")
-    assert summ["goal"]["fallsShort"] and summ["goal"]["privateTreesNeeded"] is None and not summ["goal"]["reached"]
-
-
-def test_goal_already_met_today(mini, cfg):
-    store, _ = mini
-    dd = load_district(store, cfg, DID)
-    met = with_goal(cfg, 0.1)
-    assert dd.canopy_today_pct > 0.1
-    goal = select_sites(dd, met, "goal", {})
-    assert goal.ladder["firstReachedBy"] == "today"
-    assert (goal.idx == select_sites(dd, met, "public", {}).idx).all()  # streets and public land still planted
+    pt = parts(dd, cfg)
+    everything = select_sites(dd, cfg, ALL_ON)
+    assert pt["all"]["trees"] == len(everything.idx) == sum(r["trees"] for r in pt["switches"].values())
+    assert pt["all"]["canopyPct"] == everything.canopy_after_pct
+    # crowns of different tiers can overlap, so the parts sum to at least the whole, never less
+    pts = sum(r["canopyPts"] for r in pt["switches"].values())
+    assert pts >= everything.canopy_after_pct - dd.canopy_today_pct - 1e-9
+    street = select_sites(dd, cfg, only("street"))
+    both = select_sites(dd, cfg, only("street", "public"))
+    assert dd.canopy_today_pct < street.canopy_after_pct < both.canopy_after_pct <= everything.canopy_after_pct
+    assert abs(street.canopy_after_pct - dd.canopy_today_pct - pt["switches"]["street"]["canopyPts"]) < 1e-9
+    # the goal never changes what is planted: only whether the setting is said to reach it
+    low, high = with_goal(cfg, 0.5), with_goal(cfg, 99)
+    a, b = select_sites(dd, low, only("street")), select_sites(dd, high, ALL_ON)
+    assert (a.idx == street.idx).all() and a.goal_reached and a.goal_pct == 0.5
+    assert (b.idx == everything.idx).all() and not b.goal_reached and not b.parts["all"]["reached"]
+    assert canopy_added(dd, cfg, everything.idx) == everything.added_cells
 
 
 def test_district_without_public_or_private_sites(mini, cfg):
     store, _ = mini
     dd = load_district(store, cfg, DID)
-    t = np.array(class_tiers(cfg))[dd.cand["cls"]]
+    t = candidate_tiers(cfg, dd.cand)
     no_public = keep_candidates(dd, t != 1)
-    pub = select_sites(no_public, cfg, "public", {})
-    assert (pub.idx == select_sites(no_public, cfg, "streets", {}).idx).all()
-    assert pub.ladder["rungs"]["public"]["trees"] == pub.ladder["rungs"]["streets"]["trees"]
-    assert len(select_sites(no_public, cfg, "goal", {}).idx) > len(pub.idx)
+    assert len(select_sites(no_public, cfg, only("public")).idx) == 0
+    assert parts(no_public, cfg)["switches"]["public"] == {"trees": 0, "canopyPts": 0.0}
+    assert len(select_sites(no_public, cfg, ALL_ON).idx) > len(select_sites(no_public, cfg, only("street")).idx)
     no_private = keep_candidates(dd, t != 2)
-    far = with_goal(cfg, 99)
-    goal = select_sites(no_private, far, "goal", {"homes": 2})
-    assert (goal.idx == select_sites(no_private, far, "public", {}).idx).all()
-    assert goal.ladder["rungs"]["full"]["privateTrees"] == 0 and goal.ladder["firstReachedBy"] is None
+    rest = select_sites(no_private, cfg, only("street", "public", "paved"))
+    assert (select_sites(no_private, cfg, ALL_ON).idx == rest.idx).all()
 
 
-def test_all_sliders_off_ranks_private_sites_by_shade_and_heat(mini, cfg):
+def test_paved_ground_is_its_own_switch_whoever_controls_the_land(mini, cfg):
     store, _ = mini
     dd = load_district(store, cfg, DID)
-    tier = np.array(class_tiers(cfg), np.int16)[dd.cand["cls"]]
+    paved = select_sites(dd, cfg, only("paved"))
+    assert len(paved.idx) > 0 and dd.cand["paved"][paved.idx].all()
+    # public and private land both have pavement, and who would plant still follows the land class
+    public_cls = np.array(class_tiers(cfg))[dd.cand["cls"][paved.idx]] == 1
+    assert public_cls.any() and (~public_cls).any()
+    # the other switches plant open ground only
+    others = select_sites(dd, cfg, only("street", "public", "private"))
+    assert not dd.cand["paved"][others.idx].any()
+    summ = run_all(store, cfg, scenario(strategies=only("paved")), mode="precompute")
+    assert summ["trees"]["byTier"] == {"street": 0, "public": 0, "private": 0, "paved": len(paved.idx)}
+    sites = read_json(store, rkey(summ["hash"], "sites.json"))
+    assert sites["paved"] == [1] * len(paved.idx)
+    assert 0 < summ["whoGroups"]["publicShare"] < 1
+    # a district file written before the paved flag has no paved sites
+    old = dataclasses.replace(dd, cand={k: v for k, v in dd.cand.items() if k != "paved"}, extra={})
+    assert len(select_sites(old, cfg, only("paved")).idx) == 0
+
+
+def test_one_score_for_every_tier(mini, cfg):
+    store, _ = mini
+    dd = load_district(store, cfg, DID)
     elig = in_district(dd)
-    off = scores(dd, cfg, {}, tier, elig)
+    sc = scores(dd, cfg, elig)
     w = cfg["selection"]["score"]
     gain = dd.cand["gain"].astype(np.float32)
     shade = np.clip(gain / max(np.percentile(gain[elig], 95), 1e-6), 0, 1)
-    assert np.allclose(off, w["shade"] * shade + w["heat"] * dd.cand["heat"] / 255.0)
-    on = scores(dd, cfg, {"stops_sidewalks": 2}, tier, elig)
-    assert np.allclose(on[tier < 2], off[tier < 2])  # street and public sites never use the sliders
-    assert (on[tier == 2] >= off[tier == 2]).all() and (on[tier == 2] > off[tier == 2]).any()
+    comps = [c["id"] for c in cfg["priorityComponents"]]
+    near = np.stack([dd.cand["prox"][:, [comps.index(c) for c in p["components"]]].max(axis=1) for p in cfg["priorities"]], axis=1)
+    assert np.allclose(sc, w["shade"] * shade + w["heat"] * dd.cand["heat"] / 255.0 + w["priority"] * (near / 255.0).mean(axis=1))
+
+
+def test_where_to_start_bands(mini, cfg):
+    store, _ = mini
+    dd = load_district(store, cfg, DID)
+    sel = select_sites(dd, cfg, ALL_ON)
+    band = start_bands(dd, cfg, sel.idx)
+    n_bands = len(cfg["startOrder"]["bands"])
+    counts = np.bincount(band, minlength=n_bands)
+    assert len(counts) == n_bands and counts.max() - counts.min() <= 1  # equal bands
+    sc = scores(dd, cfg, in_district(dd))[sel.idx]
+    for k in range(n_bands - 1):  # every tree of a band scores at least as high as the next band's
+        assert sc[band == k].min() >= sc[band == k + 1].max()
+    # the first band sits nearer the priority place (the "bus stop" at -40, -40) than the last
+    d = np.hypot(dd.cand["x"][sel.idx] + 40, dd.cand["y"][sel.idx] + 40)
+    assert d[band == 0].mean() < d[band == n_bands - 1].mean()
+    assert len(start_bands(dd, cfg, sel.idx[:0])) == 0
+    summ = run_all(store, cfg, scenario(), mode="precompute")
+    assert read_json(store, rkey(summ["hash"], "sites.json"))["start"] == band.tolist()
 
 
 def test_no_tree_outside_the_district_line(mini, cfg):
@@ -152,42 +164,29 @@ def test_no_tree_outside_the_district_line(mini, cfg):
     cd = dd.cd.copy()
     cd[:, : dd.grid.nx // 2] = False  # the west half becomes "buffer"
     half = dataclasses.replace(dd, cd=cd, extra={})
-    for sid in ("streets", "public", "goal"):
-        full = select_sites(dd, cfg, sid, {})
-        sel = select_sites(half, cfg, sid, {})
+    for combo in (only("street"), only("public", "private"), ALL_ON):
+        full = select_sites(dd, cfg, combo)
+        sel = select_sites(half, cfg, combo)
         assert len(sel.idx) and (dd.cand["x"][sel.idx] >= dd.grid.x0 + dd.grid.nx // 2 * dd.grid.cell).all()
         assert (dd.cand["x"][full.idx] < 0).any()  # without the line, trees do go there
     assert in_district(half).sum() < in_district(dd).sum() == len(dd.cand["x"])
 
 
-def test_selection_keeps_spacing(mini, cfg):
+def test_selection_keeps_spacing_across_switches(mini, cfg):
     store, _ = mini
     dd = load_district(store, cfg, DID)
-    sel = select_sites(dd, with_goal(cfg, 99), "goal", {})
+    sel = select_sites(dd, cfg, ALL_ON)
     x, y = dd.cand["x"][sel.idx], dd.cand["y"][sel.idx]
     d = np.hypot(x[:, None] - x[None, :], y[:, None] - y[None, :])
     np.fill_diagonal(d, 1e9)
     assert d.min() >= min(cfg["siting"]["spacingM"].values()) - 1e-3
 
 
-def test_priority_position_pulls_private_trees_toward_place(mini, cfg):
-    store, _ = mini
-    dd = load_district(store, cfg, DID)
-    near = select_sites(dd, with_goal(cfg, PRIVATE_GOAL), "goal", {"stops_sidewalks": 2})
-    none = select_sites(dd, with_goal(cfg, PRIVATE_GOAL), "goal", {})
-
-    def dist(s):
-        i = s.idx[tiers_of(dd, cfg, s.idx) == 2]
-        return np.hypot(dd.cand["x"][i] + 40, dd.cand["y"][i] + 40).mean()
-
-    assert dist(near) < dist(none)
-
-
 def test_selection_is_deterministic(mini, cfg):
     store, _ = mini
     dd = load_district(store, cfg, DID)
-    a = select_sites(dd, cfg, "goal", {"stops_sidewalks": 1, "homes": 2})
-    b = select_sites(dd, cfg, "goal", {"homes": 2, "stops_sidewalks": 1})
+    a = select_sites(dd, cfg, ALL_ON)
+    b = select_sites(dataclasses.replace(dd, extra={}), cfg, {"paved": 1, "private": 1, "street": 1, "public": 1})
     assert (a.idx == b.idx).all()
 
 
@@ -207,7 +206,7 @@ def test_public_share_comes_from_tree_counts(cfg):
 
 def test_end_to_end_writes_every_result(mini, cfg):
     store, _ = mini
-    summ = run_all(store, with_goal(cfg, PRIVATE_GOAL), scenario(), mode="precompute")
+    summ = run_all(store, with_goal(cfg, 99), scenario(), mode="precompute")
     h = summ["hash"]
     for f in ("scenario.json", "status.json", "sites.json", "shade_pos.u32", "shade_after.u8", "heat_after.u8", "summary.json"):
         assert store.exists(rkey(h, f)), f
@@ -221,19 +220,22 @@ def test_end_to_end_writes_every_result(mini, cfg):
     assert ht["newShadeChangeC"] < ht["meanChangeC"]  # most of the relief is where the new shade falls
     assert abs(sum(ht["bandsToday"].values()) - 1) < 1e-6 and abs(sum(ht["bandsAfter"].values()) - 1) < 1e-6
     assert summ["engines"]["heat"] == "standin" and ht["basis"] == "simulated"
-    assert summ["strategy"] == {"id": "goal", "label": "To the 30% goal", "prioritiesApply": True}
-    lad, g, t = summ["ladder"], summ["goal"], summ["trees"]
-    assert t["new"] == sum(t["byTier"].values()) < lad["rungs"]["full"]["trees"]
-    assert t["byTier"]["private"] == g["privateTreesNeeded"] > 0
-    assert t["byTier"]["street"] + t["byTier"]["public"] == lad["rungs"]["public"]["trees"]
-    assert g["reached"] and g["firstReachedBy"] == "goal" and not g["publicAloneReaches"] and not g["fallsShort"]
-    assert summ["canopy"]["afterPct"] >= g["pct"] == PRIVATE_GOAL and lad["priorities"] == summ["scenario"]["priorities"]
+    assert summ["strategies"] == {"on": ["street", "public", "private", "paved"],
+                                  "labels": ["Street trees", "Public land", "Backyards and businesses", "Paved ground"]}
+    pt, g, t = summ["parts"], summ["goal"], summ["trees"]
+    assert t["new"] == sum(t["byTier"].values()) == pt["all"]["trees"]
+    assert t["byTier"] == {k: r["trees"] for k, r in pt["switches"].items()} and min(t["byTier"].values()) > 0
+    assert g["pct"] == 99 and not g["reached"] and not g["allReaches"]
+    assert abs(g["shortByPts"] - (99 - summ["canopy"]["afterPct"])) < 1e-9
+    assert summ["engines"]["select"] == "switches-v1"
     wg = summ["whoGroups"]
     assert len(wg["groups"]) == 6 and sum(g["trees"] for g in wg["groups"]) == summ["trees"]["new"]
     assert 0 <= wg["publicShare"] <= 1
-    assert summ["canopy"]["todayPct"] < summ["canopy"]["afterPct"] <= summ["canopy"]["fullPct"]
-    assert summ["preset"] is None  # stops and sidewalks x2 alone is not a named configuration
+    assert summ["canopy"]["todayPct"] < summ["canopy"]["afterPct"] == summ["canopy"]["allPct"]
     assert [n["id"] for n in sh["nearPriority"]] == [c["id"] for c in cfg["priorities"]]
+    # the headline of the Priorities step: near any priority place, all of them together
+    na = sh["nearAnyPriority"]
+    assert na["sidewalkM2"] >= max(n["sidewalkM2"] for n in sh["nearPriority"]) > 0 and na["after"] > na["today"]
     dd = load_district(store, cfg, DID)
     after = read_array(store, rkey(h, "shade_after.u8"), np.uint8)
     assert after.size == len(dd.hours) * len(read_array(store, rkey(h, "shade_pos.u32"), np.uint32))
@@ -246,21 +248,19 @@ def test_cached_result_is_not_recomputed_or_overwritten(mini, cfg):
     assert again["createdAt"] == first["createdAt"] and again["engines"]["heat"] == "standin"
 
 
-def test_streets_setting_ignores_slider_input_and_reports_the_ladder(mini, cfg):
+def test_one_switch_reports_what_every_switch_would_add(mini, cfg):
     store, _ = mini
-    cfg = with_goal(cfg, PRIVATE_GOAL)
-    a = run_all(store, cfg, scenario(strategy="streets", priorities={"homes": 2}), mode="precompute")
-    b = run_all(store, cfg, scenario(strategy="streets", priorities={}), mode="precompute")
-    assert a["hash"] == b["hash"] and a["scenario"]["priorities"] == dict.fromkeys(a["scenario"]["priorities"], 0)
-    assert a["strategy"]["prioritiesApply"] is False and a["preset"] is None
+    cfg = with_goal(cfg, 99)
+    a = run_all(store, cfg, scenario(strategies=only("street")), mode="precompute")
     t = a["trees"]
-    assert t["new"] == t["byTier"]["street"] == a["ladder"]["rungs"]["streets"]["trees"] > 0
+    assert t["new"] == t["byTier"]["street"] == a["parts"]["switches"]["street"]["trees"] > 0
     assert t["byTier"]["public"] == t["byTier"]["private"] == 0
-    assert a["ladder"]["priorities"] == {k: int(v) for k, v in cfg["priorityPresets"][0]["positions"].items()}
-    assert a["goal"]["firstReachedBy"] == "goal" and not a["goal"]["reached"] and a["goal"]["privateTreesNeeded"] > 0
+    assert a["parts"]["switches"]["private"]["trees"] > 0  # the switches that are off are still reported
+    assert a["canopy"]["afterPct"] < a["canopy"]["allPct"] and not a["goal"]["reached"]
     assert a["heat"]["basis"] == "simulated"
-    # the lens: shade near each priority is reported for every strategy
+    # the lens: shade near each priority is reported for every setting
     assert [n["id"] for n in a["shade"]["nearPriority"]] == [p["id"] for p in cfg["priorities"]]
+    assert a["whoGroups"]["publicShare"] == 1.0
 
 
 def test_summaries_count_only_the_district(mini, cfg):
@@ -333,7 +333,7 @@ def test_api_hash_matches_browser_hash(mini, cfg):
 def test_who_plants_never_names_owners_while_disabled(mini, cfg):
     store, _ = mini
     dd = load_district(store, cfg, DID)
-    sel = select_sites(dd, with_goal(cfg, 99), "goal", {})
+    sel = select_sites(dd, cfg, ALL_ON)
     rows = who_plants(dd, cfg, sel.idx)
     assert all(r["owners"] == [] for r in rows)
     assert len(rows) == 10 and all(r["whoWouldPlant"] and r["ufpActions"] for r in rows)  # the Brief's ten land types
@@ -364,7 +364,7 @@ def test_prebuild_keeps_going_past_a_failed_setting(tmp_path, monkeypatch, capsy
         main(["prebuild", "--district", "202", "--limit", "4"])
     assert ex.value.code == 1 and len(calls) == 6  # went on past both failures to 4 built
     out = capsys.readouterr().out.splitlines()
-    assert out[-2] == "prebuild: 4 new settings of 29 reachable, 2 failed"
+    assert out[-2] == "prebuild: 4 new settings of 16 reachable, 2 failed"
     assert out[-1].startswith("failed: ") and len(out[-1].split()) == 3
 
 
@@ -372,11 +372,11 @@ def test_reachable_settings(cfg):
     from canopy_pipeline.cli import all_settings
 
     every = all_settings(cfg, ["202"])
-    assert len(every) == 1 + 1 + 3**3 == 29
-    assert [sc["strategy"] for sc in every].count("goal") == 27
+    assert len(every) == 2**4 == 16
+    assert sum(sum(sc["strategies"].values()) == 0 for sc in every) == 1  # one of them is the district today
     hashes = {scenario_hash(normalize(sc, cfg)) for sc in every}
-    assert len(hashes) == 29
-    assert len(all_settings(cfg)) == 87 == len({scenario_hash(sc) for sc in all_settings(cfg)})
+    assert len(hashes) == 16
+    assert len(all_settings(cfg)) == 48 == len({scenario_hash(sc) for sc in all_settings(cfg)})
     assert all(normalize(sc, cfg) == sc for sc in every)  # already normalized
 
 

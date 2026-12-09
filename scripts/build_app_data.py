@@ -5,15 +5,18 @@ build/app-data/ (the same layout as the S3 data bucket):
 
     data/v1/config.json                    config/app.json + the dataset registry, for browsers
     data/v1/<cd>/meta.json                 frame, grids, sun, district stats
-    data/v1/<cd>/{buildings,ground,lots,trees,places}.json   base layers (decimeters, local frame)
+    data/v1/<cd>/{buildings,ground,lots,trees,places}.json   base layers (decimeters, local frame);
+                                           buildings and trees carry in = 1 inside the district line
     data/v1/<cd>/sidewalk.u32              2 m sidewalk cells (flat index, row 0 = south)
     data/v1/<cd>/sidewalk_near.u8          bit k set = within reach of priority component k
     data/v1/<cd>/shade_base.u8             baseline shade [hour][sidewalk cell], 0..255
     data/v1/<cd>/heat_cells.u32, heat_base.u8   10 m heat grid cells and baseline felt heat
+    data/v1/<cd>/context.json              the surrounding city (written by scripts/build_context.py)
     pipeline-data/v1/<cd>/...              what the pipeline needs (see canopy_pipeline.district)
 
-Real: buildings, sidewalks, roads, parks, lots and today's trees. Synthetic or approximate:
-priority places, candidate planting sites, shade and heat (see config/datasets.json).
+Real: buildings, sidewalks, roads, parks, lots, today's trees and the planting sites (NYC Parks'
+empty street spaces and the planting-land layout of scripts/planting_land.py, which must run
+first). Synthetic or approximate: priority places, shade and heat (see config/datasets.json).
 
     uv run python scripts/build_app_data.py [--cd 202 305 404] [--out build/app-data]
 """
@@ -29,14 +32,16 @@ from pathlib import Path
 import geopandas as gpd
 import numpy as np
 import pandas as pd
+import rasterio
 import shapely
-from canopy_pipeline.config import load_config, preset_positions
+from canopy_pipeline.config import load_config
 from canopy_pipeline.district import clear_cache, load_district
 from canopy_pipeline.grid import Grid
 from canopy_pipeline.prep import baseline_shade, heat_at, heat_inputs, shade_gain
-from canopy_pipeline.select import in_district, select_sites
+from canopy_pipeline.select import in_district, parts
 from canopy_pipeline.store import LocalStore, write_array, write_json, write_npz
 from canopy_pipeline.sun import design_day_positions
+from pyproj import Transformer
 from rasterio.features import rasterize
 from rasterio.transform import from_origin
 from shapely.geometry import MultiPolygon, Polygon
@@ -49,9 +54,10 @@ FT = 0.3048
 USES = [
     "cd-boundaries", "building-footprints", "planimetric-sidewalk", "planimetric-roadbed",
     "planimetric-public-plazas", "mappluto", "lion", "parks-properties", "forestry-tree-points",
-    "tnc-canopy-2021", "bus-stops", "subway-entrances", "schools", "older-adult-centers", "nycha",
+    "tnc-canopy-2021", "landcover-2021", "bus-stops", "subway-entrances", "schools", "older-adult-centers", "nycha",
     "health-libraries", "residential-units",
-    "playgrounds", "shopping-streets", "planting-spaces", "tree-sizes", "canopy-targets",
+    "playgrounds", "shopping-streets", "planting-spaces", "tnc-practical-canopy-2026", "tree-sizes",
+    "canopy-targets",
 ]
 NOT_SUBWAY = ("AMTRAK", "HELLGATE", "LIRR", "LONG ISLAND", "FREIGHT", "BAY RIDGE", "MONTAUK",
               "PORT MORRIS", "OAK POINT", "SPUR", "METRO NORTH", "METRO-NORTH", "HARLEM", "HUDSON",
@@ -135,6 +141,18 @@ def lot_classes(lots: gpd.GeoDataFrame) -> pd.Series:
     cls[lu.isin(["08", "09"])] = "institution"
     cls[(otype == "C") & ~lu.isin(["01", "02", "03"])] = "other_public"  # City-owned
     cls[(otype == "O") & ~lu.isin(["01", "02", "03"])] = "state_federal"  # State, federal, public authorities
+    # as in scripts/planting_land.py (keep the two in step): public owners MapPLUTO marks only as
+    # tax-exempt count as public land, and housing a public authority owns as public housing
+    res = lu.isin(["01", "02", "03"])
+    firm = owner.str.contains(r"LLC|L\.L\.C|\bINC\b|CORP|FUND|PARTNERSHIP|REALTY|\bL\.?P\b")
+    city = owner.str.contains(r"^NYC |^NEW YORK CITY |CITY OF NEW YORK") & ~firm & ~res
+    state = owner.str.contains(
+        r"\bMTA\b|TRANSIT AUTHORITY|LONG ISLAND RAIL|\bLIRR\b|METROPOLITAN TRANSPORTATION|PORT AUTHORITY"
+        r"|DORMITORY AUTHORITY|^NYS |^N Y S |STATE OF NEW YORK|NEW YORK STATE|UNITED STATES|POSTAL SERVICE"
+        r"|CITY UNIVERSITY") & ~firm & ~res
+    cls[city] = "other_public"
+    cls[state] = "state_federal"
+    cls[(otype == "O") & res] = "public_housing"
     cls[(lu == "09") & (otype == "C") | owner.str.contains("PARKS AND RECREATION")] = "park"
     cls[(bc.str.startswith("W") & otype.isin(["C", "X"])) | owner.str.contains("EDUCATION|SCHOOL CONSTRUCTION")] = "public_school"
     cls[owner.str.contains("HOUSING AUTHORITY")] = "public_housing"
@@ -297,6 +315,65 @@ def lot_candidates(R: Raster, lot_idx, lot_cls_id, ok_mask, building_near, spaci
     return np.stack([X[keep], Y[keep]], 1), size[keep], lot[keep], lot_cls_id[lot[keep]]
 
 
+def planned_sites(cfg, cd: str, crs: str, lots, lot_cls_id, class_ids):
+    """The planting-land layout (scripts/planting_land.py): NYC Parks' empty street spaces and the
+    sites of the scenario config siting.sites names, on TNC's plantable ground and on wide paved
+    ground. Returns street xy, then lot xy, lot index, land class and whether on paved ground."""
+    sc = cfg["siting"]["sites"]
+    path = ROOT / sc["dir"] / f"{cd}_tree_sites.gpkg"
+    if not path.exists():
+        raise SystemExit(f"missing {path}: run scripts/planting_land.py first")
+    spaces = gpd.read_file(path, layer="parks_empty_street_spaces").to_crs(crs)
+    lay = gpd.read_file(path, layer=f"sites_{sc['layout']}").to_crs(crs)
+    xy = shapely.get_coordinates(lay.geometry.values)
+    step = lay["step"].fillna("").values
+    median = step == "Medians and other rights of way"
+    s_xy = np.concatenate([shapely.get_coordinates(spaces.geometry.values), xy[median]])
+    lot_of = {str(b): i for i, b in enumerate(lots["BBL"].values)}
+    lot = np.array([lot_of.get(str(b), -1) if b else -1 for b in lay["bbl"].fillna("").values], np.int64)
+    cls = np.where(lot >= 0, lot_cls_id[np.maximum(lot, 0)], class_ids.index("park")).astype(np.uint8)
+    paved = lay["step"].fillna("").str.startswith("Depave").values
+    keep = ~median & ((lot >= 0) | (step == "Public land"))  # a site off every lot stands in a park
+    log(cd, f"planned sites ({sc['layout']}): {len(spaces)} Parks street spaces, {int(median.sum())} medians, "
+            f"{int(keep.sum())} on lots and parks ({int((paved & keep).sum())} on paved ground), "
+            f"{int((~median & ~keep).sum())} dropped")
+    return s_xy, xy[keep], lot[keep].astype(np.int32), cls[keep], paved[keep]
+
+
+PAVED_CLASS = 7  # land cover 2021: other impervious (parking lots, paved yards, driveways)
+LANDCOVER_DECIMATE = 8  # read the 6 inch raster at 4 ft, from its overviews
+
+
+def box_sum(a: np.ndarray, n: int, ending: bool) -> np.ndarray:
+    """Sum of a over the n x n window that starts at each cell, or (ending) ends at it."""
+    pad = ((n - 1, 0), (n - 1, 0)) if ending else ((0, n - 1), (0, n - 1))
+    s = np.pad(np.pad(a.astype(np.int32), pad).cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+    return s[n:, n:] - s[:-n, n:] - s[n:, :-n] + s[:-n, :-n]
+
+
+def on_paved_ground(path: Path, crs: str, x, y, min_width_m: float) -> np.ndarray:
+    """Per point (district frame, meters), whether it stands on paved ground at least
+    min_width_m wide: land cover class 7, opened with a square of that width so driveways,
+    walks and slivers drop out."""
+    with rasterio.open(path) as src:
+        k = LANDCOVER_DECIMATE
+        lc = src.read(1, out_shape=(src.height // k, src.width // k))
+        tf = src.transform * src.transform.scale(src.width / lc.shape[1], src.height / lc.shape[0])
+        to_src = Transformer.from_crs(crs, src.crs, always_xy=True)
+        cell_m = abs(tf.a) * src.crs.linear_units_factor[1]
+    paved = lc == PAVED_CLASS
+    n = max(1, round(min_width_m / cell_m))
+    fits = box_sum(paved, n, ending=False) == n * n  # an n x n square of pavement starts here
+    wide = (box_sum(fits, n, ending=True) > 0) & paved  # the cell lies inside such a square
+    px, py = to_src.transform(np.asarray(x, float), np.asarray(y, float))
+    col, row = ~tf * (px, py)
+    col, row = np.floor(col).astype(int), np.floor(row).astype(int)
+    ok = (row >= 0) & (row < wide.shape[0]) & (col >= 0) & (col < wide.shape[1])
+    out = np.zeros(len(col), bool)
+    out[ok] = wide[row[ok], col[ok]]
+    return out
+
+
 # --- main build ----------------------------------------------------------------------------------
 def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7):
     cd = dmeta["id"]
@@ -434,14 +511,21 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
         f"{cid} {((sw_near >> k) & 1).mean():.0%} of sidewalk" for k, cid in enumerate(comp_ids)))
 
     # candidate planting sites ------------------------------------------------------------------------
-    s_xy, s_size = street_candidates(lion, R, sidewalk, bnear, ftrees.geometry.values, trees_xy(trees), trees["r"])
+    planned = cfg["siting"].get("sites")
+    if planned:
+        size_m = [t["id"] for t in cfg["treeSizes"]].index(planned["size"])
+        s_xy, l_xy, l_lot, l_cls, l_paved = planned_sites(cfg, cd, crs, lots, lot_cls_id, class_ids)
+        s_size, l_size = np.full(len(s_xy), size_m), np.full(len(l_xy), size_m)
+    else:
+        s_xy, s_size = street_candidates(lion, R, sidewalk, bnear, ftrees.geometry.values, trees_xy(trees), trees["r"])
     ok = ground & ~sidewalk & ~road & ~canopy & in_aoi & (bnear < 3)
     rail_lots = lots["LandUse"].isin(["07"]).values  # rail yards, depots, utilities: no trees
     if rail_lots.any():
         ok &= ~R.mask(lots.geometry.values[rail_lots])
-    l_xy, l_size, l_lot, l_cls = lot_candidates(R, lot_idx, lot_cls_id, ok, bnear, 7.0, rng)
-    keep = class_ids.index("street") != l_cls
-    l_xy, l_size, l_lot, l_cls = l_xy[keep], l_size[keep], l_lot[keep], l_cls[keep]
+    if not planned:
+        l_xy, l_size, l_lot, l_cls = lot_candidates(R, lot_idx, lot_cls_id, ok, bnear, 7.0, rng)
+        keep = class_ids.index("street") != l_cls
+        l_xy, l_size, l_lot, l_cls = l_xy[keep], l_size[keep], l_lot[keep], l_cls[keep]
     xy = np.concatenate([s_xy, l_xy])
     cand = {
         "x": xy[:, 0].astype(np.float32), "y": xy[:, 1].astype(np.float32),
@@ -451,7 +535,12 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
     }
     cand["owner"] = np.where(cand["lot"] >= 0, owner_of_lot[np.maximum(cand["lot"], 0)], -1).astype(np.int32)
     n = len(cand["x"])
-    log(cd, f"candidates {n} ({len(s_xy)} street, {len(l_xy)} lots)")
+    # lot sites on paved ground are the Paved ground switch's; the other switches plant open ground
+    paved = np.zeros(n, bool)
+    paved[len(s_xy):] = l_paved if planned else on_paved_ground(
+        PACKAGE / cd / f"landcover_2021_6in_{cd}.tif", crs, l_xy[:, 0], l_xy[:, 1], cfg["siting"]["pavedMinWidthM"])
+    cand["paved"] = paved.astype(np.uint8)
+    log(cd, f"candidates {n} ({len(s_xy)} street, {len(l_xy)} lots, {int(paved.sum())} of them on paved ground)")
 
     # closeness to each priority component per candidate (1 at the place, 0 at its radius)
     pts = shapely.points(np.stack([cand["x"], cand["y"]], 1))
@@ -478,7 +567,7 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
         "stats": {
             "canopyPct": round(canopy_pct, 3), "cdCells": cd_cells, "cdAreaM2": cd_cells * grid.cell**2,
             "sidewalkM2": float(len(sw_cells) * grid.cell**2), "treesToday": len(trees["x"]),
-            "candidates": int(n), "candidatesInDistrict": 0, "ladder": {},
+            "candidates": int(n), "candidatesInDistrict": 0, "parts": {},
         },
         "canopyGoal": dmeta["canopyGoal"],
         "placeSources": place_sources,
@@ -497,13 +586,16 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
     clear_cache()
     dd = load_district(store, cfg, cd)
     meta["stats"]["candidatesInDistrict"] = int(in_district(dd).sum())
-    lad = select_sites(dd, cfg, "goal", preset_positions(cfg)).ladder
-    meta["stats"]["ladder"] = {
-        "priorities": lad["priorities"], "firstReachedBy": lad["firstReachedBy"],
-        **{k: {**r, "canopyPct": round(r["canopyPct"], 2)} for k, r in lad["rungs"].items()},
+    # what each switch adds on its own, and all together, against the 30% yardstick
+    pt = parts(dd, cfg)
+    meta["stats"]["parts"] = {
+        "goalPct": pt["goalPct"],
+        "switches": {k: {"trees": r["trees"], "canopyPts": round(r["canopyPts"], 2)} for k, r in pt["switches"].items()},
+        "all": {**pt["all"], "canopyPct": round(pt["all"]["canopyPct"], 2)},
     }
-    for k, r in lad["rungs"].items():
-        log(cd, f"{k:<8} {r['trees']:>6} trees, canopy {r['canopyPct']:.1f}%")
+    for k, r in pt["switches"].items():
+        log(cd, f"{k:<8} {r['trees']:>6} trees, +{r['canopyPts']:.1f} points of canopy")
+    log(cd, f"all      {pt['all']['trees']:>6} trees, canopy {canopy_pct:.1f}% -> {pt['all']['canopyPct']:.1f}%")
     write_json(store, pp + "meta.json", meta)
     clear_cache()
 
@@ -512,6 +604,8 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
     write_json(store, dp + "buildings.json", {
         "h": [round(float(x), 1) for x in h],
         "p": [polys_dm(g, 0.3) for g in bld.geometry.values],
+        # 1 = inside the district line, 0 = in the 300 m buffer (drawn faded: context only)
+        "in": shapely.contains(cdb, shapely.point_on_surface(bld.geometry.values)).astype(int).tolist(),
     })
     write_json(store, dp + "ground.json", {
         k: [polys_dm(g, 0.5) for g in gs] for k, gs in (
@@ -526,7 +620,8 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
         "p": [polys_dm(g, 0.8) for g in lots.geometry.values],
     })
     write_json(store, dp + "trees.json", {
-        k: np.round(trees[k] * 10).astype(int).tolist() for k in ("x", "y", "h", "r")
+        **{k: np.round(trees[k] * 10).astype(int).tolist() for k in ("x", "y", "h", "r")},
+        "in": R.sample(in_cd, trees["x"], trees["y"]).astype(int).tolist(),  # as for buildings
     })
     write_json(store, dp + "places.json", places_json(cfg, places))
     write_array(store, dp + "sidewalk.u32", sw_cells)

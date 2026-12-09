@@ -1,18 +1,22 @@
 # Generative Canopy planning tool
 
 A map tool for comparing tree-planting strategies in Bronx CD 2, Brooklyn CD 5 and Queens CD 4 by
-the shade and heat relief they would deliver. You pick a district and one of three canopy
-strategies, each including the one before it: street trees; streets and public land; to the 30%
-citywide canopy goal. Three priorities (Homes; Schools and care; Bus stops and busy sidewalks),
-each Off, On or counted double, steer which private sites come first in the third. The tool shows
-where trees would go under that setting, sidewalk shade hour by hour from 8 AM to 5 PM, where it
-gets cooler, and who would have to plant. Every setting is built ahead and stored; nothing is
-computed when a control moves. [ui-rescope.md](ui-rescope.md) records the design locked on Dec 8,
-2026.
+the shade and heat relief they would deliver. You pick a district and switch on any combination of
+four kinds of land: street trees; public land; backyards and businesses; paved ground. Each switch
+plants every plantable site of its kind. The citywide 30% canopy goal is a yardstick the tool measures each
+combination against, not a stopping point. Three priorities (Homes; Schools and care; Bus stops
+and busy sidewalks) are the same for everyone: they set which sidewalks the Priorities step reports
+on and count a little toward the order it suggests starting in. The tool shows where trees would
+go, sidewalk shade hour by hour from 8 AM to 5 PM, where it gets cooler, and who would have to
+plant. Every setting is built ahead and stored; nothing is computed when a control moves.
+[ui-rescope.md](ui-rescope.md) records the design locked on Dec 8, 2026, and the change to switches
+made later that day.
 
 **Status: scaffolding.** The geometry is real: buildings, sidewalks, roads, parks, lots and today's
-canopy. The results are not. Priority places, candidate sites, shade and heat are synthetic or
-approximate (see [datasets.md](datasets.md)), and the app always shows a banner saying so.
+canopy. Since Dec 9 so are the tree sites: NYC Parks' empty street-tree spaces and sites placed on
+The Nature Conservancy's plantable ground and on wide paved ground ([Planting sites](#planting-sites)).
+The results are not. Priority places, shade and heat are synthetic or approximate (see
+[datasets.md](datasets.md)), and the app always shows a banner saying so.
 
 - [How it works](#how-it-works)
 - [Decisions so far](#decisions-so-far)
@@ -32,7 +36,7 @@ Related pages:
 - [HANDOFF.md](HANDOFF.md): state of the repo session on Dec 8, 2026, for the session that keeps the Brief and deck.
 - [heat-model.md](heat-model.md): Infrared.city costs, and the heat runs for every setting.
 - [known-issues.md](known-issues.md): the review of Dec 7, 2026, with what to fix before sharing the tool.
-- [ui-rescope.md](ui-rescope.md): the design locked on Dec 8, 2026: three strategies, three sliders, one screen.
+- [ui-rescope.md](ui-rescope.md): the design locked on Dec 8, 2026, and the change to switches made later that day.
 
 ## How it works
 
@@ -48,17 +52,16 @@ Related pages:
                                  ▲
                                  └── scripts/deploy_app.sh uploads build/app-data from a laptop,
                                      after canopy precompute builds every setting
-
-   inbox/technion/<drop>/manifest.json ─► EventBridge ─► TechnionIngest (optional, private)
 ```
 
-The stack has no API and computes nothing for visitors. Its one function, TechnionIngest, runs only
-when a Technion drop is uploaded to the bucket's private `inbox/technion/` folder.
+The stack has no API and no functions, and computes nothing for visitors. The function that
+ingested a Technion raster drop on upload was taken out on Dec 8, 2026, because nothing used it; a
+drop is ingested on a laptop instead ([Operating it](#operating-it)).
 
-**A scenario is identified by its content.** A setting is a district, a strategy (`streets`,
-`public` or `goal`) and the position of each of the three priority sliders (0, 1 or 2). The sliders
-apply only to `goal`; for the other two every position is set to 0 before hashing. Every input is a
-discrete choice, so nothing is rounded: 1 + 1 + 27 = 29 settings per district, 87 in all. The browser checks the setting and hashes it together with `resultsVersion`
+**A scenario is identified by its content.** A setting is a district and four switches (`street`,
+`public`, `private`, `paved`), each 0 or 1. Every input is a discrete choice, so nothing is rounded: 2⁴ = 16
+settings per district, 48 in all. One of them, nothing switched on, is the district today. The
+priorities are not part of a setting. The browser checks the setting and hashes it together with `resultsVersion`
 (SHA-256 of canonical JSON, first 16 hex characters). The pipeline computes the same hash in Python
 (`scenario.py`). A shared test-vector file, `pipeline/tests/data/scenario_vectors.json`, keeps the
 TypeScript and Python versions in step.
@@ -72,26 +75,30 @@ the app asks for it (`config/app.json → delivery.onDemand`, which must stay fa
 copy). The public stack in `infra/app` has no on-demand route: it was removed on Dec 8, 2026
 ([known-issues.md](known-issues.md), issue 1).
 
-**From strategy and priorities to planting locations** (`pipeline/src/canopy_pipeline/select.py`):
+**From switches to planting locations** (`pipeline/src/canopy_pipeline/select.py`):
 
-1. Land is planted in a fixed order (`landTiers`): street sites, then public land, then private
-   land. A strategy plants a prefix of that order (`strategies[].land`): `streets` the street tier,
-   `public` the street and public tiers, `goal` all three.
-2. Only sites inside the district line are eligible; no tree is placed or counted in the buffer
-   around it.
-3. Inside a tier, sites are ranked by a score:
+1. Each switch plants one kind of land (`strategies[].tier`, one of `landTiers`): street sites,
+   public land, private land, or paved ground. The first three are by who controls the land and
+   plant open ground only. A lot site that stands on pavement belongs to paved ground whatever
+   its owner: land cover 2021, class 7 (other impervious: parking lots, paved yards), where the
+   pavement is at least `siting.pavedMinWidthM` wide. Who would plant still follows the owner.
+2. Only sites inside the district line are eligible; no tree is placed or counted in the 300 m
+   buffer around it. The buffer is there because its buildings and trees shade sidewalks inside;
+   the app draws it pale and the district line bold.
+3. One pass per district decides where every tree would stand, over all four kinds of land in the
+   fixed order street, public, private, paved. Sites are taken best score first, with a minimum spacing
+   and a cap per lot, and a site is skipped if less than a quarter of its crown would be new
+   canopy. The score is the same for every kind of land and for everyone:
    - the new shade it would cast on sidewalks that are sunny today;
    - how hot its surroundings are today;
-   - on private land only, how close it is to the priorities switched on (a site counts for a
-     slider by its closest member component; counted double weighs twice). With every slider Off,
-     private sites are ranked by new shade and heat alone.
-   Street and public sites use fixed weights, never the sliders, so each strategy's trees include
-   the trees of the one before.
-4. Sites are taken in that order, with a minimum spacing and a cap per lot. `streets` and `public`
-   plant every site of their land and are not capped at the goal. `goal` adds private sites until
-   district canopy reaches `districts[].canopyGoal` (30%, the citywide goal) and stops. It adds none
-   if public land already reaches the goal, and every site, with a note that it falls short, if the
-   goal is out of reach.
+   - how close it is to the three priorities, counted equally.
+4. A switch then takes every tree of its kind from that pass. A tree stands in the same place
+   whichever other switches are on, so a combination is exactly its switches added together.
+   Nothing stops at the 30% goal; `summary.json` reports how far the combination gets
+   (`goal`), what each switch adds on its own and what all four reach (`parts`).
+5. Where to start: a setting's trees are ranked by the same score and cut into four equal bands
+   (`startOrder.bands`; `sites.json` → `start`, 0 = first). The Priorities step colors the new
+   trees by band. The tool models no budget and no years, so this is an order, not a schedule.
 
 This illustrates what a strategy implies. It does not choose planting sites.
 
@@ -144,7 +151,11 @@ kept in code, config or results.
 **The browser does the rendering.** It uses MapLibre with no tile host, plus deck.gl layers drawn
 in a local meter frame around each district. The district files store coordinates as integer
 decimeters in that frame. Sidewalk shade (2 m) and heat (10 m) arrive as byte arrays and are
-painted into textures, so moving the hour scrubber needs no network. The screen has:
+painted into textures, so moving the hour scrubber needs no network. The sidewalk polygons are
+drawn with the shade texture as their color, so shade follows the true sidewalk outlines at any
+zoom; heat is still drawn as 10 m cells. Around each district the surrounding city (land, parks
+and street centerlines from NYC Open Data, `context.json`) is drawn flat in light gray; it carries
+no figures. The screen has:
 
 - one 3D, Tree Folio style view (there is no plan view);
 - three views of the map: Today, Planted and Change, opening on Planted;
@@ -164,17 +175,17 @@ The URL hash carries the full state, so any view can be shared as a link.
 |---|---|---|
 | Staging address | Own random `*.cloudfront.net` distribution in its own stack | Leaves the landing page and its stack alone |
 | Access | Unlisted, no password; `noindex` header and meta tag | Easy to share with partners for review |
-| Data | Real geometry, synthetic results, permanent banner | The UI and pipeline can be judged now; numbers can't |
-| Infrastructure as code | AWS SAM (`infra/app/template.yaml`) | One template; SAM builds the image for the optional Technion ingest function |
-| Compute | Every setting built ahead, fully simulated and stored (29 per district, 87 in all). The public tool only reads stored files; the stack has no compute route | Keeps Infrared.city calls inside a budget you set, and no visitor can start a run |
+| Data | Real geometry and tree sites, synthetic shade, heat and priority places, permanent banner | The UI and pipeline can be judged now; shade and heat numbers can't |
+| Infrastructure as code | CloudFormation (`infra/app/template.yaml`) | One template with no functions, deployed with `aws cloudformation deploy`; no SAM or Docker |
+| Compute | Every setting built ahead, fully simulated and stored (16 per district, 48 in all). The public tool only reads stored files; the stack has no compute route | Keeps Infrared.city calls inside a budget you set, and no visitor can start a run |
 | Technion shade | Proposed: the tool reads Technion's per-street tables and shade curves and applies them to each setting ([technion-integration.md](technion-integration.md)) | Their model stays theirs; nothing is called live |
 | Frontend | React + TypeScript + Vite + MapLibre + deck.gl | 3D buildings and trees, binary layers, no tile server |
-| Priorities | Three sliders (Homes; Schools and care; Bus stops and busy sidewalks), each Off, On or ×2. They gather four priority components (`priorityComponents`); the Brief's fifth, hard-to-cool housing, was dropped because no authority defines it | Keeps the question at the strategy level, and keeps every setting computable ahead of time (Dec 8, [ui-rescope.md](ui-rescope.md)) |
-| Canopy strategies | Three, each including the one before: street trees; streets and public land; to the 30% goal (private land in priority order until district canopy reaches 30%). The goal is `districts[].canopyGoal`, 30 % (the citywide goal) until a district figure is found. The sliders steer only the third | Follows who would have to act; no share or tree count is invented (locked Dec 8, [ui-rescope.md](ui-rescope.md)) |
+| Priorities | Three (Homes; Schools and care; Bus stops and busy sidewalks), the same for everyone, with no control. They gather four priority components (`priorityComponents`); the Brief's fifth, hard-to-cool housing, was dropped because no authority defines it. They set the sidewalks the Priorities step reports on ("sidewalk in shade near priority places") and a small part of the where-to-start order | A board's own weighting changed too little to justify 27 settings; one fixed reading keeps the headline comparable between districts (Dec 8, [ui-rescope.md](ui-rescope.md)) |
+| Canopy strategies | Four switches, any combination: street trees; public land; backyards and businesses; paved ground (parking lots and paved yards on any lot, opened up and planted). Each plants every site of its kind. The citywide 30% goal (`districts[].canopyGoal`) is a yardstick shown on every setting, not a stopping point | Follows who would have to act, lets a board see what private land adds on its own, and does not pretend every district can reach 30% (Dec 8, [ui-rescope.md](ui-rescope.md)) |
 | Time | Hourly scrubber, 8 AM to 5 PM on July 21; heat over 1 to 5 p.m. (placeholder) | The ten hours Technion's SAI counts (Dec 7) |
 | Datasets | Registry in `config/datasets.json`, rendered to [datasets.md](datasets.md) and shown in the app | One list to compare against the plan |
 | Heat engine | Infrared.city **standard UTCI**, one run per district for the afternoon heat window (1 to 5 p.m., a placeholder); Pro license (30,000 tokens a month, carried over to the end of the paid year) | Decided in the Product Brief. Standard UTCI is 10 tokens per 512 m tile: about 360 tokens for Bronx 2, 740 for Brooklyn 5 and 380 for Queens 4, so about 100 three-district runs by the end of May |
-| Heat for every setting | All 29 settings per district plus a baseline are fully simulated (proposed, to settle with the heat budget). The heat estimate trained on simulated runs is gone | 29 settings are few enough to simulate. Users never trigger an Infrared.city run. See [heat-model.md](heat-model.md) |
+| Heat for every setting | All 15 settings with trees per district plus a baseline are fully simulated (proposed, to settle with the heat budget). The heat estimate trained on simulated runs is gone | 16 runs per district are few enough to simulate. Users never trigger an Infrared.city run. See [heat-model.md](heat-model.md) |
 
 ## Repository layout
 
@@ -183,13 +194,14 @@ app/                       React app (Vite). src/lib: hashing, sun, data loading
                            src/state: store and URL; src/map: deck.gl layers; src/panels: UI
 pipeline/                  Python package canopy_pipeline (numpy only at runtime)
   src/canopy_pipeline/     scenario, select, shade/, heat/, run (the 4 steps), api, devserver,
-                           aws/handlers (Technion ingest Lambda), store (local folder or S3), cli
+                           aws/handlers (Technion ingest handler, not deployed), store (local folder or S3), cli
   tests/                   pytest; tests/data holds the hash test vectors shared with the app
-  Dockerfile               arm64 Lambda image for the Technion ingest function
+  Dockerfile               arm64 Lambda image for the Technion ingest function (not deployed)
 config/app.json            districts, strategies, land tiers, priorities, engines, versions, design day
 config/datasets.json       dataset registry
-infra/app/                 SAM template and samconfig for the tool's stack
-scripts/build_app_data.py  v1.1 package → district files (build/app-data/)
+infra/app/                 CloudFormation template for the tool's stack
+scripts/planting_land.py   TNC Practical Canopy + Parks planting spaces → tree sites (work/planting_land/out/)
+scripts/build_app_data.py  v1.1 package + tree sites → district files (build/app-data/)
 scripts/fetch_priority_places.py   real priority places from NYC Open Data / data.ny.gov
 scripts/render_datasets.py config/datasets.json → docs/app/datasets.md
 scripts/deploy_app.sh      laptop deploy: inputs, build-data, results, stack, data, app
@@ -203,8 +215,11 @@ Requirements: [uv](https://docs.astral.sh/uv/) and Node 20 or newer.
 ```bash
 uv sync
 scripts/deploy_app.sh inputs                  # 6 GeoPackages from the v1.1 release (0.9 GB)
+uv run python -I scripts/planting_land.py --fetch   # Parks' planting spaces (NYC Open Data), once
+uv run python -I scripts/planting_land.py     # tree sites; needs TNC's release in work/tnc_practical_canopy_2026/
 uv run python scripts/build_app_data.py       # → build/app-data (about 2 minutes)
-uv run canopy precompute                      # all 29 settings per district, 87 in all
+uv run python scripts/build_context.py        # the surrounding city, from NYC Open Data (needs the network once)
+uv run canopy precompute                      # all 16 settings per district, 48 in all
 uv run canopy prebuild                        # only fills gaps (missing or failed settings)
 (cd app && npm ci && npm run build)
 uv run canopy serve --app app/dist            # http://127.0.0.1:8787
@@ -212,7 +227,7 @@ uv run canopy serve --app app/dist            # http://127.0.0.1:8787
 
 With the stand-in engines, `precompute` for all three districts takes a few minutes;
 `--district 305` builds one. Each setting stores about 1.5 to 5 MB uncompressed (Brooklyn 5 is the
-largest), a few hundred MB for all 87.
+largest), about 36 MB for all 24.
 
 For frontend work, run `npm run dev` in `app/` next to `uv run canopy serve`. Vite proxies `/api`,
 `/data` and `/results` to port 8787 (or to `CANOPY_DEV_API`). The server only serves stored files.
@@ -241,17 +256,13 @@ default `build/app-data`).
 
 ## Deploy from your laptop
 
-Nothing in this branch has been deployed. The cloud session could not reach Docker's base image
-registry or your AWS account, so these steps were written and checked here but not run.
+First deployed on Dec 8, 2026, from a laptop. The staging address is not written in this
+repository, which is public: `scripts/deploy_app.sh url` prints it.
 
 **You need:**
 
 - AWS CLI v2, signed in to the account that hosts the landing page (or another), with rights to
-  create CloudFormation, IAM roles, Lambda, ECR, S3, CloudFront, DynamoDB, EventBridge and
-  Budgets resources.
-- SAM CLI.
-- Docker, running, for the Technion ingest function's image only. The image is arm64: native on
-  Apple Silicon; on Intel it needs Docker's QEMU emulation, which is slower but works.
+  create CloudFormation, S3, CloudFront, DynamoDB and Budgets resources.
 - Node 20 or newer, and uv.
 
 **First deploy** (about 15 minutes; most of it is CloudFront):
@@ -266,15 +277,15 @@ scripts/deploy_app.sh url                            # the staging address
 `ALERT_EMAIL` is optional. With it, the stack adds a monthly AWS Budget, `MonthlyBudgetUsd`
 (default $25), that emails at 80 % of actual spend and at 100 % of forecast spend.
 
-The `results` step runs `canopy precompute`, which builds all 29 settings per district, fully
+The `results` step runs `canopy precompute`, which builds all 16 settings per district, fully
 simulated, and then `canopy prebuild`, which only fills gaps. Both skip settings already stored, so
 a second run is quick.
 
-The `stack` step runs `sam validate --lint`, `sam build` (Docker builds `pipeline/Dockerfile`) and
-`sam deploy`. SAM creates the ECR repository and pushes the image.
+The `stack` step runs `aws cloudformation deploy` on `infra/app/template.yaml`. The template has
+no functions and no IAM resources, so it needs no SAM, no Docker and no capabilities.
 
 The `data` step stops before uploading if `build/app-data/data/<v>/config.json` has a different
-`resultsVersion` from `config/app.json` (run `build-data`), or if any of the 87 settings is not
+`resultsVersion` from `config/app.json` (run `build-data`), or if any of the 48 settings is not
 built (run `results`).
 
 **Later deploys.** Each step can run on its own:
@@ -282,7 +293,7 @@ built (run `results`).
 | Changed | Run |
 |---|---|
 | Frontend code | `scripts/deploy_app.sh app` |
-| Template, or the ingest code | `scripts/deploy_app.sh stack` |
+| Template | `scripts/deploy_app.sh stack` |
 | District data (new places, a Technion drop, a new package) | Bump `resultsVersion`, then `scripts/deploy_app.sh build-data`, `results`, `data`, `app` |
 | Only `config/app.json` text (labels, descriptions) | `build-data`, then `data` (the config is served from `data/<v>/config.json`) |
 
@@ -299,7 +310,7 @@ built (run `results`).
 Binary arrays are uploaded gzip-compressed with `Content-Encoding: gzip`, because CloudFront does
 not compress `application/octet-stream`. CloudFront compresses JSON itself.
 
-**Tear down.** Run `sam delete --stack-name generative-canopy-app --region us-east-1`. The data
+**Tear down.** Run `aws cloudformation delete-stack --stack-name generative-canopy-app --region us-east-1`. The data
 bucket is retained on purpose (it holds results and drops), so empty and delete it by hand if you
 mean to. The app bucket must be empty before the stack can delete it:
 `aws s3 rm s3://<AppBucketName> --recursive`.
@@ -310,16 +321,14 @@ mean to. The app bucket must be empty before the stack can delete it:
 |---|---|
 | CloudFront | Within the always-free tier (1 TB and 10 M requests a month) |
 | S3 | About 110 MB to start: cents |
-| ECR | One repository with the ~0.4 GB ingest image: about $0.04 a month |
-| Lambda | Nothing unless a Technion drop is uploaded to the bucket |
-| DynamoDB, logs (30-day retention) | Cents |
+| DynamoDB | Cents |
 
 Expect well under $1 a month until real traffic or Infrared.city calls.
 
 ## Operating it
 
-**Versions.** `dataVersion` (`v1`) names the folder of district files. `resultsVersion` (`r5`) is
-part of every scenario hash; `schemaVersion` (4) is the shape of `config/app.json`. Bump `resultsVersion` whenever results would change for the same
+**Versions.** `dataVersion` (`v1`) names the folder of district files. `resultsVersion` (`r8`) is
+part of every scenario hash; `schemaVersion` (5) is the shape of `config/app.json`. Bump `resultsVersion` whenever results would change for the same
 inputs: new places, a Technion drop, a new engine, a selection change. Old results then simply
 stop being asked for, because they are immutable and never overwritten. Bump `dataVersion` only
 when the file layout changes.
@@ -335,11 +344,9 @@ when the file layout changes.
 4. Set `engines.shade` to `technion-drop`, bump `resultsVersion`, then run `deploy_app.sh`
    `build-data`, `results`, `data` and `app`.
 
-If the lab uploads straight to `s3://<DataBucket>/inbox/technion/<drop-id>/` (manifest last), the
-TechnionIngest function runs on arrival and writes its report there. Download that drop folder
-and run step 2 locally as well, so the next `data` upload doesn't overwrite the cloud ingest with
-the old baseline. The drop files are uploaded as-is, so `aws s3 cp --recursive` gives back exact
-copies.
+If the lab uploads straight to `s3://<DataBucket>/inbox/technion/<drop-id>/`, nothing runs on
+arrival: the stack has no ingest function since Dec 8, 2026. Download the drop folder
+(`aws s3 cp --recursive` gives back exact copies) and run step 2 locally.
 
 **Infrared.city.** Once the request mapping is written (it needs their API docs):
 
@@ -351,7 +358,8 @@ copies.
 4. Run precompute from the laptop with
    `CANOPY_INFRARED_KEY_PARAM=/generative-canopy/infrared/api-key` and
    `CANOPY_LEDGER_TABLE=<LedgerTableName>`, so every laptop shares one call ledger. It simulates
-   all 29 settings per district plus the baseline, about 44,400 tokens for the three districts.
+   the 15 settings with trees per district plus the baseline, about 23,680 tokens for the three
+   districts.
    Then run `uv run canopy prebuild` to fill any setting that failed.
 
 **Real priority places.** Run `uv run python scripts/fetch_priority_places.py`, check
@@ -360,10 +368,36 @@ place types are placeholders; `_report.json` lists them.
 
 **Logs and failures:**
 
-- The Technion ingest function logs to `/generative-canopy/generative-canopy-app` (30 days).
 - A failed build sets `results/<hash>/status.json` to `failed`, with the error, in the local store.
   `canopy prebuild` lists failed settings and exits non-zero. The deployed app does not poll for
   status; it only reads stored results.
+
+## Planting sites
+
+Every new tree stands on a site from `scripts/planting_land.py` (config `siting.sites`):
+
+- **Street trees:** every street space NYC Parks records as Empty (Forestry Planting Spaces, NYC
+  Open Data 82zj-84is), plus TNC plantable ground in medians and other rights of way. New pits cut
+  into sidewalks that have none are not counted.
+- **Public land, backyards and businesses:** TNC's plantable ground (Practical Canopy for New
+  York City, 2026 release, Zenodo 22117856), split by who controls the lot (MapPLUTO).
+- **Paved ground:** paved ground on lots, at least 14 ft wide, that TNC puts no canopy over.
+- **Spacing (scenario B, the proposed rule):** 30 ft on public land and in yards, 35 ft on other
+  lots and paved ground, 10 ft from buildings; every new tree is drawn with a 27 ft crown, TNC's
+  figure for the average NYC tree. Scenarios A (27 ft, crowns touch) and C (40 to 45 ft) are in
+  `work/planting_land/out/summary.json`.
+
+The tool's own canopy figures match the land analysis within 0.2 points (all four switches:
+Bronx 2 24.5%, Brooklyn 5 30.1%, Queens 4 24.2%).
+
+**The 30% finding.** No district reaches 30% on open ground alone. Planting every open site, with
+crowns touching (scenario A, the densest), gives 15.2% in Bronx 2, 27.6% in Brooklyn 5 and 22.4% in
+Queens 4. A sensitivity run on Dec 9 drew 40 ft crowns instead: Bronx 2 and Queens 4 still stay
+below 30% (at most 18.7% and 27.6%), and Brooklyn 5 passes only then (30.2% with 40 ft spacing,
+33.3% with crowns overlapping at 27 ft). TNC's own ceiling is higher (19.5%, 36.4% and 31.8%),
+because it counts every square foot of plantable ground as canopy, with 13.5 ft of overhang, not
+spaced trees. A 27 ft crown is the average of today's trees of every age; trees planted now will be
+smaller by 2035.
 
 ## What is synthetic
 
@@ -372,15 +406,16 @@ The full list is in [datasets.md](datasets.md); in short:
 | Item | Today | Real source |
 |---|---|---|
 | Priority components | Approximate or synthetic. Bus stops, subway entrances and older adult centers are synthetic; schools, clinics, libraries, public housing, playgrounds and shopping streets are approximate, from MapPLUTO and Parks (`placeLayers`). Residents at home is read from tax lots (`lotComponents`) | `scripts/fetch_priority_places.py` for the place layers |
-| Candidate planting sites | Synthetic: spaced along curbs (LION, sidewalks) avoiding today's trees, and inside eligible lots (MapPLUTO) | Forestry Planting Spaces (the fetch script gets them; not yet wired in) and agreed lot rules |
+| Planting sites | Real ground (Dec 9): Parks' empty street spaces; TNC's plantable ground and wide paved ground, spaced by scenario B | The spacing rule is a proposal until agreed; species and crown sizes are not chosen |
 | Shade | Geometric stand-in | Technion's street tables and shade curves; hourly rasters if shared |
 | Heat | Stand-in, every setting simulated | Infrared.city, every setting simulated |
-| Canopy goal | 30 %, the citywide goal (`districts[].canopyGoal`) | Urban Forest Plan district figure, if any |
+| Canopy goal | 30 %, the citywide goal (`districts[].canopyGoal`) | Nothing: the Urban Forest Plan sets no district figure |
 
 ## Open questions
 
-1. **District canopy goals.** Does the Urban Forest Plan give one for Bx2, Bk5 or Qn4? It would
-   set where the "To the 30% goal" strategy stops (item 3 in [WAITING-ON-YOU.md](WAITING-ON-YOU.md)).
+1. **District canopy goals.** Answered Dec 8, 2026: the Urban Forest Plan gives none for Bx2, Bk5 or
+   Qn4, or for any district, neighborhood or borough. The tool therefore uses the citywide 30% as
+   a yardstick on every setting (item 3 in [WAITING-ON-YOU.md](WAITING-ON-YOU.md)).
 2. **Technion.** Proposed in [technion-integration.md](technion-integration.md): the tool reads the
    street tables and shade curves behind Technion's calculator and applies them to every setting.
    Its seven questions for the lab are open, starting with permission to use the tables. The

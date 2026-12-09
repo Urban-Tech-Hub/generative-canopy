@@ -9,33 +9,28 @@ export const HASH_LEN = 16;
 
 export class ScenarioError extends Error {}
 
-type ConfigSubset = Pick<AppConfig, "districts" | "strategies" | "priorities" | "priorityPositions" | "resultsVersion">;
+type ConfigSubset = Pick<AppConfig, "districts" | "strategies" | "resultsVersion">;
 
+/** A switch left out is off. Nothing is rounded or guessed. */
 export function normalize(raw: Partial<ScenarioInput>, cfg: ConfigSubset): NormalizedScenario {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new ScenarioError("setting must be an object");
+  const extra = Object.keys(raw).filter((k) => !["district", "strategies", "v"].includes(k));
+  if (extra.length) throw new ScenarioError(`unknown keys ${extra.sort().join(", ")}`);
   const district = String(raw.district ?? "");
   if (!cfg.districts.some((d) => d.id === district)) throw new ScenarioError(`unknown district ${district}`);
-  const strategy = String(raw.strategy ?? "");
-  const st = cfg.strategies.find((s) => s.id === strategy);
-  if (!st) throw new ScenarioError(`unknown strategy ${strategy}`);
 
-  const ids = cfg.priorities.map((p) => p.id);
-  const pin = raw.priorities ?? {};
-  if (typeof pin !== "object" || Array.isArray(pin)) throw new ScenarioError("priorities must be an object");
-  const unknown = Object.keys(pin).filter((k) => !ids.includes(k));
-  if (unknown.length) throw new ScenarioError(`unknown priorities ${unknown.sort().join(", ")}`);
-  const n = cfg.priorityPositions.length;
-  const priorities: Record<string, number> = {};
+  const ids = cfg.strategies.map((s) => s.id);
+  const sin = raw.strategies ?? {};
+  if (typeof sin !== "object" || Array.isArray(sin)) throw new ScenarioError("strategies must be an object");
+  const unknown = Object.keys(sin).filter((k) => !ids.includes(k));
+  if (unknown.length) throw new ScenarioError(`unknown strategies ${unknown.sort().join(", ")}`);
+  const strategies: Record<string, number> = {};
   for (const id of ids) {
-    const v = pin[id] ?? 0;
-    if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v >= n) {
-      throw new ScenarioError(`priority ${id} must be a position from 0 to ${n - 1}`);
-    }
-    priorities[id] = v;
+    const v = sin[id] ?? 0;
+    if (v !== 0 && v !== 1) throw new ScenarioError(`strategy ${id} must be 0 (off) or 1 (on)`);
+    strategies[id] = v;
   }
-  // the sliders change nothing in a strategy that plants every site of its land: one setting
-  if (!st.prioritiesApply) for (const id of ids) priorities[id] = 0;
-  return { v: cfg.resultsVersion, district, strategy, priorities };
+  return { v: cfg.resultsVersion, district, strategies };
 }
 
 /** JSON with sorted keys and no whitespace (Python json.dumps(sort_keys=True, separators=(",", ":"))). */
@@ -62,13 +57,12 @@ export function isHash(s: string): boolean {
   return /^[0-9a-f]{16}$/.test(s);
 }
 
-/** Whether the sliders change anything in this strategy (only "To the 30% goal"). */
-export function prioritiesApply(cfg: Pick<AppConfig, "strategies">, strategy: string): boolean {
-  return cfg.strategies.find((s) => s.id === strategy)?.prioritiesApply ?? false;
+/** The switches the tool opens with. */
+export function defaultStrategies(cfg: Pick<AppConfig, "strategies" | "defaultStrategies">): Record<string, number> {
+  return Object.fromEntries(cfg.strategies.map((s) => [s.id, cfg.defaultStrategies.includes(s.id) ? 1 : 0]));
 }
 
-/** The opening slider positions for "To the 30% goal": the default named configuration. */
-export function defaultPriorities(cfg: Pick<AppConfig, "priorities" | "priorityPresets" | "defaultPreset">): Record<string, number> {
-  const preset = cfg.priorityPresets.find((p) => p.id === cfg.defaultPreset) ?? cfg.priorityPresets[0];
-  return Object.fromEntries(cfg.priorities.map((p) => [p.id, preset?.positions[p.id] ?? 0]));
+/** The switches that are on, in config order. */
+export function switchedOn<T extends { id: string }>(strategies: T[], on: Record<string, number>): T[] {
+  return strategies.filter((s) => (on[s.id] ?? 0) === 1);
 }

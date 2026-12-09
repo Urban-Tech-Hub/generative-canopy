@@ -4,7 +4,7 @@
     uv run python scripts/render_datasets.py --check  # fail if the page is out of date
 
 The registry is the single list of every dataset the tool uses or plans to use, with its status
-(packaged, derived, approximate, synthetic, planned, candidate). The app shows it under
+(packaged, fetched, derived, approximate, synthetic, planned, candidate). The app shows it under
 "About the data". planRef is left blank for comparison with the planning documents.
 """
 
@@ -19,9 +19,10 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "config" / "datasets.json"
 OUT = ROOT / "docs" / "app" / "datasets.md"
 
-ORDER = ["packaged", "derived", "approximate", "synthetic", "planned", "candidate"]
+ORDER = ["packaged", "fetched", "derived", "approximate", "synthetic", "planned", "candidate"]
 MEANING = {
     "packaged": "Real data in the v1.1 package, used as is",
+    "fetched": "Real data read from its source when the tool's data is built; not in the package",
     "derived": "Computed here from packaged data",
     "approximate": "Stand-in built from real data until the proper source is fetched",
     "synthetic": "Made up so the tool runs end to end; replace before any real use",

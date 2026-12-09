@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { inAbout } from "./format";
-import { canopyAfter, goalLine, noTreesNote, priorityCase, whoWords } from "./headlines";
-import type { StrategyId, Summary } from "./types";
+import { allOfThem, canopyAfter, goalLine, noTreesNote, points, privateLine, whoWords } from "./headlines";
+import type { Summary } from "./types";
 
 describe("who would plant wording", () => {
   it("says none and all plainly", () => {
@@ -23,9 +23,12 @@ describe("who would plant wording", () => {
 });
 
 describe("settings that add no trees", () => {
+  const on = (...ids: string[]) => ({ on: ids, labels: ids });
   it("says so plainly", () => {
-    expect(noTreesNote({ trees: { new: 0, byTier: {}, bySize: {} } })).toBe("This strategy finds no plantable sites here, so it adds no trees.");
-    expect(noTreesNote({ trees: { new: 12, byTier: {}, bySize: {} } })).toBeNull();
+    const none = { new: 0, byTier: {}, bySize: {} };
+    expect(noTreesNote({ trees: none, strategies: on() })).toBe("Nothing is switched on, so this is the district today.");
+    expect(noTreesNote({ trees: none, strategies: on("public") })).toBe("There are no plantable sites of this kind here, so no trees are added.");
+    expect(noTreesNote({ trees: { new: 12, byTier: {}, bySize: {} }, strategies: on("street") })).toBeNull();
   });
 });
 
@@ -36,38 +39,58 @@ describe("street trees only", () => {
   });
 });
 
-describe("the title card's goal line", () => {
-  const goal = (over: Partial<Summary["goal"]> = {}): Summary["goal"] => ({
-    pct: 30, reached: true, firstReachedBy: "goal", publicAloneReaches: false, fallsShort: false, privateTreesNeeded: 2882, ...over,
+describe("the yardstick in words", () => {
+  const parts = {
+    goalPct: 30, todayPct: 15.3,
+    switches: { street: { trees: 8294, canopyPts: 10.1 }, public: { trees: 743, canopyPts: 1 }, private: { trees: 3905, canopyPts: 4.6 } },
+    all: { trees: 12942, canopyPct: 30.7, reached: true },
+  };
+  const s = (on: string[], goal: Partial<Summary["goal"]>, newTrees = 9037) => ({
+    strategies: { on, labels: on },
+    goal: { pct: 30, reached: false, shortByPts: 4.2, allReaches: true, ...goal },
+    trees: { new: newTrees, byTier: {}, bySize: {} },
+    parts,
   });
-  const trees = { new: 11910, byTier: { street: 8281, public: 747, private: 2882 }, bySize: {} };
-  const s = (id: StrategyId, g: Summary["goal"]) => ({ strategy: { id, label: id, prioritiesApply: id === "goal" }, goal: g, trees });
 
-  it("says how many trees need private land", () => {
-    expect(goalLine(s("goal", goal()))).toBe("Of these, 2,882 are on private land.");
-    expect(goalLine(s("goal", goal({ privateTreesNeeded: 1 })))).toBe("Of these, 1 is on private land.");
+  it("says when a combination reaches the goal", () => {
+    expect(goalLine(s(["street", "public", "private"], { reached: true, shortByPts: 0 }))).toBe("Reaches the citywide 30% goal.");
+    expect(goalLine(s([], { reached: true, shortByPts: 0 }, 0))).toBe("The district already meets the citywide 30% goal.");
   });
-  it("says when public land alone reaches the goal, or when even every site falls short", () => {
-    expect(goalLine(s("goal", goal({ firstReachedBy: "public", publicAloneReaches: true, privateTreesNeeded: 0 })))).toBe(
-      "Streets and public land alone reach the 30% goal.",
-    );
-    expect(goalLine(s("goal", goal({ reached: false, firstReachedBy: null, fallsShort: true, privateTreesNeeded: null })))).toBe(
-      "Short of the 30% goal even with every site planted.",
+  it("says how far short it is, and whether everything together would get there", () => {
+    expect(goalLine(s(["street", "public"], {}))).toBe("4 points short of the citywide goal. All three together would reach it.");
+    expect(goalLine(s(["street"], { shortByPts: 14.6, allReaches: false }))).toBe(
+      "15 points short of the citywide goal. All three together would still fall short.",
     );
   });
-  it("adds nothing to the other strategies unless they reach the goal", () => {
-    expect(goalLine(s("streets", goal({ reached: false })))).toBeNull();
-    expect(goalLine(s("public", goal({ reached: false })))).toBeNull();
-    expect(goalLine(s("streets", goal({ firstReachedBy: "streets", publicAloneReaches: true })))).toBe("Street trees alone reach the 30% goal.");
-    expect(goalLine(s("public", goal({ firstReachedBy: "public", publicAloneReaches: true })))).toBe("This alone reaches the 30% goal.");
+  it("does not point at more switches when all three are on", () => {
+    expect(goalLine(s(["street", "public", "private"], { shortByPts: 10.4, allReaches: false }))).toBe("10 points short of the citywide goal.");
+  });
+  it("names all the switches by their number", () => {
+    const four = { ...parts, switches: { ...parts.switches, paved: { trees: 10, canopyPts: 0.1 } } };
+    expect(goalLine({ ...s(["street"], {}), parts: four })).toBe("4 points short of the citywide goal. All four together would reach it.");
+    expect(allOfThem(2)).toBe("Both");
+    expect(allOfThem(3)).toBe("All three");
+  });
+  it("counts points in whole numbers, tenths below one", () => {
+    expect(points(4.2)).toBe("4 points");
+    expect(points(1.2)).toBe("1 point");
+    expect(points(0.96)).toBe("1 point");
+    expect(points(0.34)).toBe("0.3 points");
+    expect(points(0.01)).toBe("0.1 points");
   });
 });
 
-describe("priorities headline", () => {
-  it("tells no slider on apart from nothing near", () => {
-    expect(priorityCase(false, 0)).toBe("none-on");
-    expect(priorityCase(true, 0)).toBe("none-near");
-    expect(priorityCase(true, 120)).toBe("near");
+describe("trees that depend on private owners", () => {
+  const g = (trees: number, isPublic: boolean) => ({ id: "x", label: "x", color: "#000", public: isPublic, trees, share: 0 });
+  const t = (n: number, priv: number) => ({
+    trees: { new: n, byTier: {}, bySize: {} },
+    whoGroups: { groups: [g(n - priv, true), g(priv, false)], publicShare: (n - priv) / Math.max(n, 1) },
+  });
+  it("says how many, when it is some but not all, by who controls the land", () => {
+    expect(privateLine(t(11910, 2882))).toBe("Of these, 2,882 are on private land.");
+    expect(privateLine(t(11910, 1))).toBe("Of these, 1 is on private land.");
+    expect(privateLine(t(11910, 0))).toBeNull();
+    expect(privateLine(t(2882, 2882))).toBeNull();
   });
 });
 
@@ -79,8 +102,8 @@ describe("About the data text", () => {
 });
 
 describe("canopy after planting", () => {
-  const g = (reached: boolean) => ({ pct: 30, reached, firstReachedBy: "goal" as const, publicAloneReaches: false, fallsShort: false, privateTreesNeeded: 1 });
-  const c = (afterPct: number) => ({ todayPct: 19, afterPct, addedM2: 0, fullPct: 36 });
+  const g = (reached: boolean) => ({ pct: 30, reached, shortByPts: reached ? 0 : 0.2, allReaches: true });
+  const c = (afterPct: number) => ({ todayPct: 19, afterPct, addedM2: 0, allPct: 36 });
   it("never rounds a district short of the goal up to the goal", () => {
     expect(canopyAfter({ canopy: c(29.83), goal: g(false) })).toBe("29.8%");
     expect(canopyAfter({ canopy: c(29.999), goal: g(false) })).toBe("29.9%");

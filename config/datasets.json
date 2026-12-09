@@ -1,5 +1,5 @@
 {
-  "_about": "Registry of every dataset the tool uses, stands in for, or plans to use. status: packaged (in the v1.1 data package and used), derived (computed here from packaged data), approximate (a real dataset standing in for the right one), synthetic (made up until the real data arrives), planned (agreed, not yet received), candidate (worth discussing). planRef is left blank for the comparison with the project plan. scripts/build_app_data.py refuses to use a source missing from this list, and docs/app/datasets.md is rendered from it (scripts/render_datasets.py).",
+  "_about": "Registry of every dataset the tool uses, stands in for, or plans to use. status: packaged (in the v1.1 data package and used), fetched (real data read from its source when the tool's data is built; not in the package), derived (computed here from packaged data), approximate (a real dataset standing in for the right one), synthetic (made up until the real data arrives), planned (agreed, not yet received), candidate (worth discussing). planRef is left blank for the comparison with the project plan. scripts/build_app_data.py and scripts/build_context.py refuse to use a source missing from this list, and docs/app/datasets.md is rendered from it (scripts/render_datasets.py).",
   "asOf": "2026-12-05",
   "datasets": [
     {
@@ -45,7 +45,20 @@
     {
       "id": "parks-properties", "name": "Parks properties", "provider": "NYC Parks",
       "source": "NYC Open Data enfh-gkve, layer parks_properties", "vintage": "live, Oct 2026", "license": "NYC Open Data terms",
-      "status": "packaged", "usedFor": ["park land (streets and parks)", "playgrounds (approximate)", "heat surface mix (green share)"], "appFiles": ["ground.json"], "caveats": "", "planRef": ""
+      "status": "packaged", "usedFor": ["park land (streets and parks)", "playgrounds (approximate)", "heat surface mix (green share)", "surrounding city (parks outside the district)"], "appFiles": ["ground.json", "context.json"],
+      "caveats": "Parks outside the district and its 300 m buffer are read from the live dataset when the tool's data is built, not from the package.", "planRef": ""
+    },
+    {
+      "id": "borough-boundaries", "name": "Borough boundaries (water areas excluded)", "provider": "NYC DCP",
+      "source": "NYC Open Data gthc-hcne", "vintage": "live at build (Dec 2026)", "license": "NYC Open Data terms",
+      "status": "fetched", "usedFor": ["surrounding city (land outside the district)"], "appFiles": ["context.json"],
+      "caveats": "Shown as flat light-gray context only, simplified to about 10 m. Land outside the five boroughs is not shown.", "planRef": ""
+    },
+    {
+      "id": "street-centerline", "name": "Street centerlines (CSCL)", "provider": "NYC OTI",
+      "source": "NYC Open Data inkn-q76z, rw_type 1, 2, 3 and 9 (streets, highways, bridges, ramps)", "vintage": "live at build (Dec 2026)", "license": "NYC Open Data terms",
+      "status": "fetched", "usedFor": ["surrounding city (streets within 3.5 km of the district)"], "appFiles": ["context.json"],
+      "caveats": "Shown as thin gray lines that fade with distance. Not used for any figure; the district's own streets come from LION and the roadbed polygons.", "planRef": ""
     },
     {
       "id": "forestry-tree-points", "name": "Street and park tree points", "provider": "NYC Parks Forestry (ForMS 2.0)",
@@ -67,7 +80,7 @@
     {
       "id": "landcover-2021", "name": "Land cover 2021, 6 inch", "provider": "TNC / UVM",
       "source": "landcover_2021_6in_<cd>.tif", "vintage": "2021", "license": "CC BY-NC-SA 4.0",
-      "status": "planned", "usedFor": ["heat surface mix (should replace the polygon approximation)"], "appFiles": [], "caveats": "", "planRef": ""
+      "status": "packaged", "usedFor": ["which lot sites stand on paved ground (the Paved ground switch)", "heat surface mix (planned: should replace the polygon approximation)"], "appFiles": [], "caveats": "Read at 4 ft from the raster's overviews. Class 7, other impervious, counts as paved: parking lots, paved yards and driveways, not roads or buildings.", "planRef": ""
     },
     {
       "id": "bus-stops", "name": "Bus stops", "provider": "MTA (GTFS or bus stop shapefile)",
@@ -125,9 +138,15 @@
     },
     {
       "id": "planting-spaces", "name": "Street tree planting spaces", "provider": "NYC Parks Forestry",
-      "source": "candidate: Forestry Planting Spaces, NYC Open Data 82zj-84is (verify). Fetch with scripts/fetch_priority_places.py", "vintage": "", "license": "",
-      "status": "synthetic", "usedFor": ["street candidate sites ('Fill planned street tree sites')"], "appFiles": [],
-      "caveats": "Street sites are generated along curb lines for now. Needs the real planting spaces: blocked from the cloud session.", "planRef": ""
+      "source": "Forestry Planting Spaces, NYC Open Data 82zj-84is, rows tagged to each district's community board. Fetch with scripts/planting_land.py --fetch", "vintage": "updated through Jul 2026 (fetched Dec 8, 2026)", "license": "NYC Open Data terms of use",
+      "status": "fetched", "usedFor": ["street-tree sites: every street space Parks records as Empty (the Street trees switch)"], "appFiles": [],
+      "caveats": "Only spaces Parks already records. New tree pits cut into sidewalks that have none are not counted. Status Empty - DNP (do not plant) is left out.", "planRef": ""
+    },
+    {
+      "id": "tnc-practical-canopy-2026", "name": "Practical Canopy for New York City, 2026 release", "provider": "The Nature Conservancy (Treglia and Leu)",
+      "source": "Zenodo record 22117856: spatial layer (GeoPackage) and summary tables. Clipped and turned into tree sites by scripts/planting_land.py", "vintage": "2026 (canopy and land cover 2021)", "license": "CC BY-NC-SA 3.0",
+      "status": "derived", "usedFor": ["lot, park and median tree sites: TNC's plantable ground, sites spaced by the rule config siting.sites names (Public land, Backyards and businesses switches)", "paved-ground sites: paved ground on lots at least 14 ft wide that TNC puts no canopy over (the Paved ground switch)"], "appFiles": [],
+      "caveats": "TNC maps area of potential canopy, not tree sites; the sites are placed here at a fixed spacing with a 27 ft crown. TNC counts nothing that needs depaving: the paved-ground sites are ours. Non-commercial license.", "planRef": ""
     },
     {
       "id": "tree-sizes", "name": "Typical mature tree dimensions", "provider": "U.S. Forest Service (e.g. Urban Tree Database)",
@@ -139,7 +158,7 @@
       "id": "canopy-targets", "name": "Canopy targets", "provider": "NYC Urban Forest Plan (Apr 2026)",
       "source": "config/app.json districts[].target", "vintage": "2026", "license": "",
       "status": "approximate", "usedFor": ["default canopy target per district"], "appFiles": ["config.json"],
-      "caveats": "Citywide 30% by 2040 used for every district; whether the plan sets district targets is unverified (nyc.gov blocked from the cloud session).", "planRef": ""
+      "caveats": "Citywide 30% by 2040 (plan p. 15) used for every district. The plan sets no target for a community district, a neighborhood or a borough (checked Dec 8, 2026).", "planRef": ""
     },
     {
       "id": "technion-shade", "name": "Shade model outputs", "provider": "Technion BDAR lab",
@@ -150,7 +169,7 @@
     {
       "id": "infrared-heat", "name": "Felt heat simulations", "provider": "Infrared.City",
       "source": "Infrared.City API (precompute only, quota-guarded)", "vintage": "", "license": "",
-      "status": "planned", "usedFor": ["baseline heat", "heat for every stored setting (29 per district)"], "appFiles": ["heat_base.u8"],
+      "status": "planned", "usedFor": ["baseline heat", "heat for every stored setting (16 per district)"], "appFiles": ["heat_base.u8"],
       "caveats": "A synthetic stand-in function produces heat until the API is wired.", "planRef": ""
     },
     {

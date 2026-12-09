@@ -8,6 +8,12 @@ the cost figures behind them. The Product Brief (D4) carries the same changes as
 > slider settings, its acceptance test and the Simulated or Estimated label are dropped (proposed,
 > to settle with the heat budget). The surrogate model and `canopy train` are gone from the code,
 > and every stored setting reports heat `basis` "simulated".
+>
+> **Update, later on Dec 8.** The prototype was rebuilt around four switches
+> ([ui-rescope.md](ui-rescope.md)): 16 settings per district, one of them the district today. One
+> full build is then the 15 settings with trees plus the baseline, 16 × 1,480 ≈ **23,680 tokens**,
+> inside one month of the Pro license (30,000). With three switches it was 8 × 1,480 ≈ 11,840. The
+> figures of 29 settings and 44,400 tokens below are the earlier design's.
 
 ## Decisions
 

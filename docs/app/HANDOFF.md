@@ -18,6 +18,21 @@ earlier strategies and the heat estimate are gone. The Settings, Heat and engine
 section 2 are updated to match, and section 5 is superseded. The rest of this file is left as
 written.
 
+## Update, later on Dec 8: four switches
+
+The owner then asked for a rebuild of the prototype, recorded at the top of
+[ui-rescope.md](ui-rescope.md). A setting is now a district and four switches in any combination
+(street trees; public land; backyards and businesses; paved ground): 16 per district, 48 in all
+(results `r8`, config schema 5). The 30% goal is a yardstick, not a stopping point. The priorities have no
+control and are the same for everyone. The rebuild is on staging and the landing page was rewritten and
+published to match (Dec 8); the Brief, deck and work plan still describe three strategies and
+three sliders. Where the Settings and Heat rows below say 29 and 87, read 16 and 48.
+
+**Update, Dec 9.** The tree sites are real: Parks' empty street spaces and TNC plantable and wide
+paved ground at the proposed spacing (`scripts/planting_land.py`, which must run before
+`scripts/build_app_data.py`). Crowns are see-through outlines in the Shade, Heat and Who would plant
+views. See the README, Planting sites, for the 30% finding and its sensitivity test.
+
 ## 1. What this session holds
 
 - **The repository**, branch `claude/aws-stack-scaffolding-ebsvxh` (no pull request open). Last

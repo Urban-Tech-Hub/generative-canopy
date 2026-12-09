@@ -1,11 +1,10 @@
 // The view lives in the URL hash so any plan can be shared as a link, e.g.
-//   #d=202&s=goal&p=1.1.1&h=16&m=shade&c=planted&cam=-73.8885,40.8124,16.2,-24,52
-// s is the canopy strategy (streets, public or goal); p lists the priority slider positions in
-// config order, kept even where the strategy does not use them so they come back with "goal";
-// cam is lon,lat,zoom,bearing,pitch. Bad values fall back to defaults; old links with a planting
-// level (l) or a retired strategy open on the defaults.
+//   #d=202&s=street.public&h=16&m=shade&c=planted&cam=-73.8885,40.8124,16.2,-24,52
+// s lists the switches that are on (street, public, private), or "none"; cam is
+// lon,lat,zoom,bearing,pitch. Bad values fall back to defaults; old links with one of the retired
+// cumulative strategies (s=goal), slider positions (p) or a planting level (l) open on the defaults.
 
-import { defaultPriorities } from "../lib/scenario";
+import { defaultStrategies } from "../lib/scenario";
 import type { AppConfig, ScenarioInput, View } from "../lib/types";
 
 export type Mode = "priorities" | "shade" | "heat" | "who";
@@ -28,8 +27,7 @@ export function defaults(cfg: AppConfig, district?: string): UrlState {
   return {
     scenario: {
       district: d.id,
-      strategy: cfg.defaultStrategy,
-      priorities: defaultPriorities(cfg),
+      strategies: defaultStrategies(cfg),
     },
     hour: cfg.defaultHour,
     mode: "shade",
@@ -41,8 +39,7 @@ export function defaults(cfg: AppConfig, district?: string): UrlState {
 export function encode(s: UrlState, cfg: AppConfig): string {
   const p = new URLSearchParams();
   p.set("d", s.scenario.district);
-  p.set("s", s.scenario.strategy);
-  p.set("p", cfg.priorities.map((t) => s.scenario.priorities[t.id] ?? 0).join("."));
+  p.set("s", cfg.strategies.filter((t) => s.scenario.strategies[t.id]).map((t) => t.id).join(".") || "none");
   p.set("h", String(s.hour));
   p.set("m", s.mode);
   p.set("c", s.view);
@@ -54,11 +51,10 @@ export function decode(hash: string, cfg: AppConfig): UrlState {
   const p = new URLSearchParams(hash.replace(/^#/, ""));
   const out = defaults(cfg, p.get("d") ?? undefined);
   const sc = out.scenario;
-  const s = p.get("s");
-  if (s && cfg.strategies.some((x) => x.id === s)) sc.strategy = s;
-  const pos = p.get("p")?.split(".");
-  if (pos && pos.length === cfg.priorities.length && pos.every((v) => /^\d$/.test(v) && Number(v) < cfg.priorityPositions.length)) {
-    cfg.priorities.forEach((pr, i) => (sc.priorities[pr.id] = Number(pos[i])));
+  const on = p.get("s")?.split(".");
+  const ids = cfg.strategies.map((x) => x.id);
+  if (on && (p.get("s") === "none" || (on.every((id) => ids.includes(id)) && new Set(on).size === on.length))) {
+    for (const id of ids) sc.strategies[id] = on.includes(id) ? 1 : 0;
   }
   const h = Number(p.get("h"));
   if (p.has("h") && cfg.hours.includes(h)) out.hour = h;

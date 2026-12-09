@@ -1,7 +1,7 @@
 // Shapes of the files the pipeline writes (scripts/build_app_data.py and canopy_pipeline.run).
 // Coordinates in district files are integer decimeters east/north of the district origin.
 
-/** One of the three sliders a board sees; it gathers one or more priority components. */
+/** One of the three priorities, the same for every board; it gathers one or more priority components. */
 export interface Priority {
   id: string;
   label: string;
@@ -17,35 +17,25 @@ export interface PriorityComponent {
   source?: string;
 }
 
-export interface PriorityPosition {
-  label: string; // "Off", "On", "×2"
-  long: string;
-  weight: number;
-}
-
 export interface PlaceLayer {
   id: string;
   label: string;
+  one?: string; // the name of a single place, for the hover label
   radiusM: number;
   component: string | null;
   source?: string;
 }
 
-export type StrategyId = "streets" | "public" | "goal";
-
-/** One of the three canopy strategies; each includes the one before it. */
+/** One of the switches: a kind of land that gets a tree in every plantable site. */
 export interface Strategy {
-  id: StrategyId;
+  id: string;
+  tier: string; // the landTiers id it plants
   label: string;
   blurb: string;
   whoActs: string;
-  land: string[]; // landTiers ids, a prefix of the fixed order street, public, private
-  stop: "all" | "canopyGoal";
-  prioritiesApply: boolean; // false: the sliders change nothing and are shown switched off
-  prioritiesNote: string;
 }
 
-/** Street sites, public land, private land: the fixed order every strategy plants in. */
+/** Street sites, public land, private land, paved ground: one switch each. */
 export interface LandTier {
   id: string;
   label: string;
@@ -133,9 +123,7 @@ export interface AppConfig {
   districts: DistrictConfig[];
   priorities: Priority[];
   priorityComponents: PriorityComponent[];
-  priorityPositions: PriorityPosition[];
-  priorityPresets: { id: string; label: string; positions: Record<string, number> }[];
-  defaultPreset: string;
+  startOrder: { bands: string[] }; // where-to-start bands, first to last
   placeLayers: PlaceLayer[];
   landClasses: LandClass[];
   whoPlants: WhoPlantsCategory[];
@@ -144,7 +132,7 @@ export interface AppConfig {
   treeSizes: { id: string; label?: string; crownDiameterM: number; heightM: number }[];
   landTiers: LandTier[];
   strategies: Strategy[];
-  defaultStrategy: StrategyId;
+  defaultStrategies: string[]; // the switches that are on when the tool opens
   shadeIndices: { connected: boolean; credit: string; limit: string };
   heatDisplay: {
     index: string;
@@ -197,7 +185,7 @@ export interface DistrictMeta {
     treesToday: number;
     candidates: number;
     candidatesInDistrict?: number;
-    ladder?: LadderRungs & { priorities: Record<string, number>; firstReachedBy: FirstReachedBy };
+    parts?: Pick<Parts, "goalPct" | "switches" | "all">;
   };
   canopyGoal: CanopyGoal;
   placeSources?: Record<string, string>; // per place layer: "synthetic: ...", "approximate: ..." or "fetched: ..."
@@ -214,14 +202,28 @@ export interface PlaceFeature {
   polys?: MultiPolygonDm;
 }
 
+/**
+ * The surrounding city, drawn flat and light gray so the district does not float in empty space.
+ * It carries no figures. Absent in data built before Dec 2026.
+ */
+export interface CityContext {
+  land: MultiPolygonDm; // the five boroughs' land near the district
+  focus: MultiPolygonDm; // the district and its 300 m buffer, where the tool's own layers are drawn
+  buffer?: MultiPolygonDm; // the buffer alone: drawn for its shadows, never planted or counted
+  parks: MultiPolygonDm;
+  /** Street centerlines outside the focus area: flat [x, y, ...] in decimeters, strength 0..255, 1 = highway or bridge. */
+  streets: { l: number[][]; a: number[]; m: number[] };
+}
+
 /** Everything the map needs for one district, decoded. */
 export interface DistrictData {
   meta: DistrictMeta;
-  buildings: { h: number[]; p: MultiPolygonDm[] };
+  buildings: { h: number[]; p: MultiPolygonDm[]; in?: number[] }; // in: 1 inside the district line, 0 in the buffer
   ground: { road: MultiPolygonDm[]; sidewalk: MultiPolygonDm[]; plaza: MultiPolygonDm[]; park: MultiPolygonDm[] };
   lots: { classes: string[]; c: number[]; p: MultiPolygonDm[]; pc?: number[] };
-  trees: { x: number[]; y: number[]; h: number[]; r: number[] };
+  trees: { x: number[]; y: number[]; h: number[]; r: number[]; in?: number[] };
   places: { layers: string[]; components: string[]; features: PlaceFeature[] };
+  context: CityContext | null;
   sidewalk: Uint32Array; // flat 2 m grid cells, row 0 = south
   sidewalkNear: Uint8Array; // bit k = within reach of priority component k
   shadeBase: Uint8Array; // [hour][sidewalk cell] 0..255
@@ -250,29 +252,12 @@ export interface WhoGroupRow {
   share: number;
 }
 
-export interface LadderRung {
-  trees: number;
-  privateTrees?: number;
-  canopyPct: number;
-  reached: boolean;
-}
-
-export interface LadderRungs {
-  streets: LadderRung;
-  public: LadderRung;
-  goal: LadderRung;
-  full: LadderRung; // every plantable site, private land included: room left beyond the goal
-}
-
-/** Where the canopy goal is first reached: "today", a strategy id, "full", or null if never. */
-export type FirstReachedBy = "today" | StrategyId | "full" | null;
-
-/** The district's three strategies plus every plantable site, for one set of slider positions. */
-export interface Ladder {
+/** What each switch adds on its own, and all of them together, against the 30% yardstick. */
+export interface Parts {
   goalPct: number;
-  firstReachedBy: FirstReachedBy;
-  priorities: Record<string, number>;
-  rungs: LadderRungs;
+  todayPct: number;
+  switches: Record<string, { trees: number; canopyPts: number }>;
+  all: { trees: number; canopyPct: number; reached: boolean };
 }
 
 export interface Summary {
@@ -281,19 +266,12 @@ export interface Summary {
   synthetic: boolean;
   createdAt: string;
   district: { id: string; name: string };
-  strategy: { id: StrategyId; label: string; prioritiesApply: boolean };
-  preset: string | null;
+  strategies: { on: string[]; labels: string[] }; // the switches that are on
   trees: { new: number; byTier: Record<string, number>; bySize: Record<string, number> };
-  canopy: { todayPct: number; afterPct: number; addedM2: number; fullPct: number };
-  goal: {
-    pct: number;
-    reached: boolean;
-    firstReachedBy: FirstReachedBy;
-    publicAloneReaches: boolean;
-    fallsShort: boolean;
-    privateTreesNeeded: number | null;
-  };
-  ladder: Ladder;
+  canopy: { todayPct: number; afterPct: number; addedM2: number; allPct: number }; // allPct: with every switch on
+  /** The yardstick: the citywide goal, and how far this setting gets. */
+  goal: { pct: number; reached: boolean; shortByPts: number; allReaches: boolean };
+  parts: Parts;
   shade: {
     hours: number[];
     window: string;
@@ -304,6 +282,8 @@ export interface Summary {
     windowAfter: number;
     newlyShadedM2ByHour: number[];
     nearPriority: { id: string; label: string; sidewalkM2: number; today: number | null; after: number | null }[];
+    /** Near any priority place, all priorities together: the headline of the Priorities step. */
+    nearAnyPriority: { sidewalkM2: number; today: number | null; after: number | null };
   };
   heat: {
     window: string;
@@ -333,6 +313,8 @@ export interface Sites {
   y: number[];
   cls: number[];
   size: number[];
+  start: number[]; // where-to-start band per tree, 0 = first (config startOrder.bands)
+  paved?: number[]; // 1 = on paved ground that would be opened up
   classes: string[];
   sizes: string[];
   crownDiameterM: number[];
@@ -350,8 +332,7 @@ export interface ResultArrays {
 /** A setting: what a board chooses. Every part is a discrete choice, so every setting is stored. */
 export interface ScenarioInput {
   district: string;
-  strategy: string;
-  priorities: Record<string, number>; // slider id -> position 0, 1 or 2
+  strategies: Record<string, number>; // switch id -> 0 (off) or 1 (on)
 }
 
 export interface NormalizedScenario extends ScenarioInput {

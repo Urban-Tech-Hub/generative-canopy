@@ -72,6 +72,14 @@ export function gridBounds(g: GridDef): [number, number, number, number] {
   return [g.x0, g.y0, g.x0 + g.nx * g.cell, g.y0 + g.ny * g.cell];
 }
 
+/** Longitude/latitude to meter offsets east/north of an origin: the inverse of offsetToLngLat. */
+export function lngLatToOffset(origin: { lon: number; lat: number }, lng: number, lat: number): [number, number] {
+  const R = 6378137;
+  const y = ((lat - origin.lat) * Math.PI) / 180 * R;
+  const x = ((lng - origin.lon) * Math.PI) / 180 * R * Math.cos((origin.lat * Math.PI) / 180);
+  return [x, y];
+}
+
 /** Meter offsets east/north of an origin to longitude/latitude (local tangent plane). */
 export function offsetToLngLat(origin: { lon: number; lat: number }, x: number, y: number): [number, number] {
   const R = 6378137;

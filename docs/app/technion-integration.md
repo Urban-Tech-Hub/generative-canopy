@@ -7,7 +7,8 @@ public files on Dec 7.
 
 > **Superseded in part (note added Dec 8, 2026).** Late on Dec 7 the approach changed. Technion's
 > prediction model supplies SI and SAI for **every planting plan** (29 per district, 87 in
-> all, since the design locked on Dec 8), from the tree layouts UTH's placement engine produces; the engine is deterministic, so each
+> all, in the design locked on Dec 8; 15 per district with trees, 45 in all, since the rebuild
+> around four switches later that day, see [ui-rescope.md](ui-rescope.md)), from the tree layouts UTH's placement engine produces; the engine is deterministic, so each
 > setting has one fixed layout. **No full USAM runs are planned**, and the three-options framing is
 > dropped. Still open, for the Dec 9 call: whether the lab runs the model on UTH's files or shares it
 > for UTH to run. The Product Brief (Shade layer) is the current record. The sections below that
