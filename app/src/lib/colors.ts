@@ -34,7 +34,7 @@ export const C = {
   plaza: "#dde1dd",
   park: "#d9ead0",
   building: "#f4f5f3",
-  boundary: "#14120f",
+  boundary: "#565b55", // the district outline: a mid gray, so it frames without dominating
 };
 
 
