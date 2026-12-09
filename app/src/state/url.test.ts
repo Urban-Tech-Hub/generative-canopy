@@ -17,10 +17,18 @@ describe("URL state", () => {
   });
 
   it("round-trips nothing switched on", () => {
-    const s = defaults(cfg);
+    const s = defaults(cfg, "202");
     s.scenario.strategies = { street: 0, public: 0, private: 0, paved: 0 };
     expect(encode(s, cfg)).toContain("s=none");
     expect(decode(encode(s, cfg), cfg)).toEqual(s);
+  });
+
+  it("opens empty: no district chosen, no switches on, no hash", () => {
+    const d = decode("", cfg);
+    expect(d.chosen).toBe(false);
+    expect(Object.values(d.scenario.strategies).some((v) => v)).toBe(false);
+    expect(encode(d, cfg)).toBe("");
+    expect(decode("#d=305", cfg).chosen).toBe(true);
   });
 
   it("opens on the shade view with the default switches", () => {

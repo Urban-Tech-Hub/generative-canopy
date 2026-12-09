@@ -7,19 +7,21 @@ import { MapboxOverlay } from "@deck.gl/mapbox";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { C, COOLER_LUT, HEAT_LUT, SHADE_LUT } from "../lib/colors";
 import { bbox, lngLatToOffset, offsetToLngLat } from "../lib/geom";
 import { coolerValues, paint, paintPriority, paintShadeWithGain, sidewalkShade, spread } from "../lib/raster";
+import { loadOverview, type Overview } from "../lib/data";
 import type { DistrictData } from "../lib/types";
 import type { Quad } from "../lib/viewstats";
-import { usePlaceholderResults, useStore, useView } from "../state/store";
+import { useLayersOn, usePlaceholderResults, useStore, useView } from "../state/store";
 import { buildLayers, newTrees, prepare, priorityComponentMask, tooltip } from "./layers";
+import { OV_WATER, overviewLayers } from "./overview";
 
 const STYLE: maplibregl.StyleSpecification = {
   version: 8,
   sources: {},
-  layers: [{ id: "background", type: "background", paint: { "background-color": "#eef1ee" } }],
+  layers: [{ id: "background", type: "background", paint: { "background-color": OV_WATER } }], // the opening citywide map's water
 };
 
 // MapLibre 6 loads its worker by URL; let Vite bundle it next to the app.
@@ -38,8 +40,15 @@ export function MapView() {
   // the setting's results; while the next setting loads, the previous one's (same district) so
   // the planted trees do not flash away. Never after a failed read.
   const shown = usePlaceholderResults();
-  const mode = useStore((s) => s.mode);
+  const chosen = useStore((s) => s.chosen);
+  const layersOn = useLayersOn();
+  // no result layers until a district is chosen and a switch is on: the district as it is
+  const mode = useStore((s) => (layersOn ? s.mode : "base"));
   const view = useView();
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const shownOverview = useRef(false); // the overview has been on screen: fly into a district
+  const overviewRef = useRef<Overview | null>(null); // the same, for the event listeners
   const hour = useStore((s) => s.hour);
 
   // results belong to the district on screen only once both have loaded
@@ -102,17 +111,23 @@ export function MapView() {
       const d = useStore.getState().district;
       if (d) fitDistrict(map, d, true);
     };
+    const onOverview = () => {
+      const ov = overviewRef.current;
+      if (ov) fitOverview(map, ov, true);
+    };
     map.on("moveend", onMove);
     map.on("resize", onMove);
     window.addEventListener("canopy:camera", onUrl);
     window.addEventListener("canopy:fly", onFly);
     window.addEventListener("canopy:fit", onFit);
+    window.addEventListener("canopy:overview", onOverview);
     return () => {
       map.off("moveend", onMove);
       map.off("resize", onMove);
       window.removeEventListener("canopy:camera", onUrl);
       window.removeEventListener("canopy:fly", onFly);
       window.removeEventListener("canopy:fit", onFit);
+      window.removeEventListener("canopy:overview", onOverview);
     };
   }, []);
 
@@ -120,9 +135,32 @@ export function MapView() {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !d) return;
+    if (!useStore.getState().chosen) return;
     if (jumpToCamera(map, useStore.getState().camera)) return;
-    fitDistrict(map, d, false);
+    fitDistrict(map, d, shownOverview.current);
   }, [d]);
+
+  // The opening map: the boroughs and the pilot districts, until a district is chosen
+  useEffect(() => {
+    if (chosen || overview) return;
+    let live = true;
+    loadOverview(cfg).then(
+      (ov) => {
+        if (!live) return;
+        overviewRef.current = ov;
+        setOverview(ov);
+        const map = mapRef.current;
+        if (map && !useStore.getState().chosen) fitOverview(map, ov, false);
+      },
+      (e: Error) => console.error("overview", e),
+    );
+    return () => {
+      live = false;
+    };
+  }, [cfg, chosen, overview]);
+  useEffect(() => {
+    if (!chosen) shownOverview.current = true;
+  }, [chosen]);
 
   // The view on the ground, for the in-view figures. A jump to where the camera already is
   // fires no moveend, so set it whenever a district arrives as well.
@@ -136,11 +174,11 @@ export function MapView() {
   // With the surrounding city drawn, what is left behind it is water
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !d) return;
-    const paintIt = () => map.setPaintProperty("background", "background-color", d.context ? C.water : "#eef1ee");
+    if (!map || (chosen && !d)) return;
+    const paintIt = () => map.setPaintProperty("background", "background-color", !chosen ? OV_WATER : d?.context ? C.water : "#eef1ee");
     if (map.isStyleLoaded()) paintIt();
-    else map.once("load", paintIt);
-  }, [d]);
+    else map.once("styledata", paintIt);
+  }, [d, chosen]);
 
   const sidewalkImage = useMemo(() => {
     if (!d || !p) return null;
@@ -187,6 +225,20 @@ export function MapView() {
   useEffect(() => {
     const overlay = overlayRef.current;
     if (!overlay) return;
+    if (!chosen) {
+      const map = mapRef.current;
+      overlay.setProps({
+        layers: overview ? overviewLayers(overview, hovered, (id) => useStore.getState().setDistrict(id)) : [],
+        getTooltip: null,
+        onHover: (info: { layer?: { id: string } | null; object?: { id: string } }) => {
+          const id = info.layer?.id === "overview-districts" && info.object ? info.object.id : null;
+          setHovered(id);
+          if (map) map.getCanvas().style.cursor = id ? "pointer" : "";
+        },
+      } as never);
+      return;
+    }
+    mapRef.current && (mapRef.current.getCanvas().style.cursor = "");
     if (!d || !p) {
       overlay.setProps({ layers: [] });
       return;
@@ -194,8 +246,9 @@ export function MapView() {
     overlay.setProps({
       layers: buildLayers({ cfg, d, p, mode, view, sidewalkImage, heatImage, fresh }),
       getTooltip: tooltip(cfg, d, result) as never,
-    });
-  }, [cfg, d, p, mode, view, sidewalkImage, heatImage, fresh, result]);
+      onHover: () => {},
+    } as never);
+  }, [cfg, chosen, overview, hovered, d, p, mode, view, sidewalkImage, heatImage, fresh, result]);
 
   return <div ref={el} className="map" aria-label="Map of the district" role="region" />;
 }
@@ -207,6 +260,17 @@ function viewQuad(map: maplibregl.Map, origin: { lon: number; lat: number }): Qu
     const ll = map.unproject(pt);
     return lngLatToOffset(origin, ll.lng, ll.lat);
   });
+}
+
+/** The pilot districts on the citywide map, flat and north up, clear of the side panels. */
+function fitOverview(map: maplibregl.Map, ov: Overview, fly: boolean) {
+  const [w, s, e, n] = ov.bounds;
+  const wide = window.innerWidth > 900;
+  const cam = map.cameraForBounds([[w, s], [e, n]], { padding: wide ? { top: 90, bottom: 70, left: 300, right: 360 } : 30, bearing: 0, pitch: 0 });
+  if (!cam) return;
+  const to = { ...cam, bearing: 0, pitch: 0 };
+  if (fly) map.flyTo({ ...to, duration: 1200, essential: true });
+  else map.jumpTo(to);
 }
 
 /** The whole district in view, clear of the side panels; flown to, or jumped to on load. */

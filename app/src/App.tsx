@@ -8,15 +8,18 @@ import { ControlPanel } from "./panels/ControlPanel";
 import { DetailPanel } from "./panels/DetailPanel";
 import { HoldToday, TodayTag } from "./panels/HoldToday";
 import { ResultsPanel } from "./panels/Results";
-import { settingKey, useStore } from "./state/store";
+import { settingKey, useLayersOn, useStore } from "./state/store";
 
 export function App() {
   const cfg = useStore((s) => s.cfg)!;
   const scenario = useStore((s) => s.scenario)!;
   const districtError = useStore((s) => s.districtError);
+  const chosen = useStore((s) => s.chosen);
+  const layersOn = useLayersOn();
 
-  // District geometry and baselines
+  // District geometry and baselines, once a district is chosen (the opening map is citywide)
   useEffect(() => {
+    if (!chosen) return;
     let live = true;
     const { setDistrictData } = useStore.getState();
     loadDistrict(cfg, scenario.district).then(
@@ -26,11 +29,12 @@ export function App() {
     return () => {
       live = false;
     };
-  }, [cfg, scenario.district]);
+  }, [cfg, scenario.district, chosen]);
 
   // The setting's stored results: one static read, nothing is computed
   const key = settingKey(scenario);
   useEffect(() => {
+    if (!chosen) return;
     const ac = new AbortController();
     const { setRun, setResult } = useStore.getState();
     setRun({ kind: "loading", key });
@@ -51,7 +55,7 @@ export function App() {
     });
     return () => ac.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cfg, key]);
+  }, [cfg, key, chosen]);
 
   return (
     <div className="app">
@@ -62,14 +66,14 @@ export function App() {
         </div>
         <div className="hud__top">
           <Banner />
-          <HoldToday />
-          <TodayTag />
+          {layersOn && <HoldToday />}
+          {layersOn && <TodayTag />}
         </div>
         <div className="hud__right">
           <ResultsPanel />
         </div>
       </div>
-      {districtError && (
+      {chosen && districtError && (
         <div className="fatal" role="alert">
           {districtError}
         </div>

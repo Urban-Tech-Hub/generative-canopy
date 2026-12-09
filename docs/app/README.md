@@ -157,10 +157,15 @@ zoom; heat is still drawn as 10 m cells. Around each district the surrounding ci
 and street centerlines from NYC Open Data, `context.json`) is drawn flat in light gray; it carries
 no figures. The screen has:
 
-- one 3D, Tree Folio style view (there is no plan view);
+- an empty start: the tool opens on a flat citywide map of the five boroughs with the three pilot
+  districts to click (`data/v1/overview.json`, written by `build_app_data.py`), no district chosen
+  and no switch on. The results panel lists the two steps (choose a district, choose where to
+  plant); no result layer and no "Hold to see today" until both are done. A link with a district in
+  it opens on that district;
+- one 3D, Tree Folio style view of a chosen district (there is no plan view);
 - the choices on the left: district, a Jump to list (about a dozen places per district, from
   `config/jump_to.json`, built by `scripts/build_jump_to.py`), the four switches, and "Clear choices
-  and start a new scenario" (every switch off, the whole district on the map);
+  and start a new scenario" (back to the empty start; dimmed until something is chosen);
 - the results on the right, for the whole district or the part in view (a switch at the top;
   In view needs the map zoomed in): two sentences on trees and tree cover, the yardstick, then four
   topics that are also the map views (Priority places, Shade, Heat, Who would plant). One topic is

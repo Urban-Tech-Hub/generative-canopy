@@ -61,6 +61,7 @@ export function resultStatus(s: ResultFields): ResultStatus {
 
 interface Store {
   cfg: AppConfig | null;
+  chosen: boolean; // a district has been picked; until then the map shows the citywide overview
   scenario: ScenarioInput | null;
   hour: number;
   mode: Mode;
@@ -97,6 +98,7 @@ interface Store {
 
 export const useStore = create<Store>((set, get) => ({
   cfg: null,
+  chosen: false,
   scenario: null,
   hour: 16,
   mode: "shade",
@@ -117,14 +119,27 @@ export const useStore = create<Store>((set, get) => ({
     set({ cfg, ...fromUrl(decode(hash, cfg)) });
   },
   setDistrict(id) {
-    const { scenario } = get();
-    if (!scenario || id === scenario.district) return;
+    const { scenario, chosen } = get();
+    if (!scenario) return;
+    if (id === scenario.district) {
+      // the district already loaded behind the overview: just open it
+      if (!chosen) {
+        set({ chosen: true, camera: null });
+        window.dispatchEvent(new CustomEvent("canopy:fit"));
+      }
+      return;
+    }
+    set({ chosen: true });
     // the switches carry over to the new district
     set({ scenario: { ...scenario, district: id }, district: null, summary: null, arrays: null, resultKey: null, camera: null, viewQuad: null });
   },
   toggleStrategy(id) {
     const { scenario } = get();
-    if (scenario) set({ scenario: { ...scenario, strategies: { ...scenario.strategies, [id]: scenario.strategies[id] ? 0 : 1 } } });
+    if (!scenario) return;
+    const strategies = { ...scenario.strategies, [id]: scenario.strategies[id] ? 0 : 1 };
+    // with every switch off "Hold to see today" goes away, so it must not stay held
+    const anyOn = Object.values(strategies).some((v) => v === 1);
+    set({ scenario: { ...scenario, strategies }, ...(anyOn ? {} : { peekToday: false, detailOpen: false }) });
   },
   setHour: (hour) => set({ hour }),
   setMode: (mode) => set({ mode }),
@@ -132,13 +147,13 @@ export const useStore = create<Store>((set, get) => ({
   setDetailOpen: (detailOpen) => set({ detailOpen }),
   setScope: (scope) => set({ scope }),
   clearChoices() {
-    // a new scenario in the same district: every switch off, the opening hour and topic, the
-    // whole district on the map (MapView listens for canopy:fit)
+    // back to the opening state: no district chosen, every switch off, the opening hour and
+    // topic, the citywide map (MapView listens for canopy:overview)
     const { scenario, cfg } = get();
     if (!scenario || !cfg) return;
     const off = Object.fromEntries(cfg.strategies.map((s) => [s.id, 0]));
-    set({ scenario: { ...scenario, strategies: off }, hour: cfg.defaultHour, mode: "priorities", peekToday: false, detailOpen: false, scope: "district" });
-    window.dispatchEvent(new CustomEvent("canopy:fit"));
+    set({ chosen: false, scenario: { ...scenario, strategies: off }, hour: cfg.defaultHour, mode: "shade", peekToday: false, detailOpen: false, scope: "district", camera: null });
+    window.dispatchEvent(new CustomEvent("canopy:overview"));
   },
   setCamera: (camera) => set({ camera }),
   setViewQuad: (viewQuad) => set({ viewQuad }),
@@ -163,6 +178,14 @@ export function useView(): View {
   return bestView(mode, peek);
 }
 
+/**
+ * Whether the results layers and figures are on: a district is chosen and at least one switch is
+ * on. Until then the map shows no result layers and the results panel says what to choose.
+ */
+export function useLayersOn(): boolean {
+  return useStore((s) => s.chosen && !!s.scenario && Object.values(s.scenario.strategies).some((v) => v === 1));
+}
+
 /** resultStatus() for the setting on screen, as a hook. */
 export function useResultStatus(): ResultStatus {
   return resultStatus(useStore(useShallow(resultFields)));
@@ -174,15 +197,15 @@ export function usePlaceholderResults(): Results | null {
 }
 
 function fromUrl(s: UrlState) {
-  return { scenario: s.scenario, hour: s.hour, mode: s.mode, camera: s.camera };
+  return { chosen: s.chosen, scenario: s.scenario, hour: s.hour, mode: s.mode, camera: s.camera };
 }
 
 /** Keep the URL hash in step with the view, without adding history entries. */
 export function syncUrl(): () => void {
   return useStore.subscribe((st) => {
     if (!st.cfg || !st.scenario) return;
-    const h = encode({ scenario: st.scenario, hour: st.hour, mode: st.mode, camera: st.camera }, st.cfg);
-    if (h !== window.location.hash) history.replaceState(null, "", h);
+    const h = encode({ chosen: st.chosen, scenario: st.scenario, hour: st.hour, mode: st.mode, camera: st.camera }, st.cfg);
+    if (h !== window.location.hash) history.replaceState(null, "", h || window.location.pathname + window.location.search);
   });
 }
 

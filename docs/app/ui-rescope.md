@@ -245,3 +245,14 @@ The owner found the first build harder to read than before, and asked for these 
   Heat Vulnerability Index; subway stations by number of lines; DOT plazas; the largest parks),
   from `scripts/build_jump_to.py`.
 - "Clear choices and start a new scenario" turns every switch off and shows the whole district.
+- The district outline is a thin mid gray instead of near-black.
+
+## Update, Dec 9 (night): an empty start
+
+The tool opens with nothing chosen: a flat citywide map of the boroughs with the three pilot
+districts to click, no switch on, no result layer, and no "Hold to see today". The results panel
+says what to do (1. choose a district, 2. choose where to plant) and ticks each step; with a
+district and no planting the map shows the district as it is and tree cover today. Clear choices
+goes back to this start and is dimmed until something is chosen. Links that name a district still
+open on it. `defaultStrategies` is now empty.
+

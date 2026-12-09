@@ -10,7 +10,7 @@ import { allOfThem, canopyAfter, listWords, noTreesNote, shareRise } from "../li
 import { isZoomedIn, useInViewFigures, type InViewFigures } from "./InView";
 import { formatHour } from "../lib/sun";
 import type { AppConfig, Summary } from "../lib/types";
-import { useResultStatus, useStore, useView } from "../state/store";
+import { useLayersOn, useResultStatus, useStore, useView } from "../state/store";
 import type { Mode } from "../state/url";
 import { PlaceSymbol } from "./Chrome";
 import { HourControl } from "./SunPanel";
@@ -268,6 +268,36 @@ function ScopeSwitch({ canView, scope }: { canView: boolean; scope: "district" |
   );
 }
 
+/** Before anything is chosen: what to do first, with each step ticked once it is done. */
+function GetStarted({ cfg, s }: { cfg: AppConfig; s: Summary | null }) {
+  const chosen = useStore((st) => st.chosen);
+  const id = useStore((st) => st.scenario?.district);
+  const district = chosen ? cfg.districts.find((d) => d.id === id) : undefined;
+  return (
+    <div className="start" aria-live="polite">
+      <ol className="start__steps">
+        <li className={district ? "done" : "now"}>
+          <b>Choose a district</b>
+          <span>{district ? `${district.name}: ${district.neighborhoods}.` : "On the left, or click one of the three on the map."}</span>
+        </li>
+        <li className={district ? "now" : ""}>
+          <b>Choose where to plant</b>
+          <span>Switch on one or more kinds of land: street trees, public land, backyards and businesses, paved ground.</span>
+        </li>
+      </ol>
+      {district && s && s.district.id === district.id && (
+        <p className="start__today">
+          Tree cover today: <b>{pct0(s.canopy.todayPct)}</b>.
+        </p>
+      )}
+      <p className="start__then">
+        The results show here: how many trees, tree cover against the 30% citywide goal, and what changes for priority places,
+        shade, heat and who would plant.
+      </p>
+    </div>
+  );
+}
+
 export function ResultsPanel() {
   const cfg = useStore((s) => s.cfg)!;
   const mode = useStore((s) => s.mode);
@@ -282,21 +312,23 @@ export function ResultsPanel() {
   const figures = useInViewFigures(s, arrays, hour);
   const canView = isZoomedIn(figures?.v ?? null);
   const inv = scopeAsked === "view" && canView ? figures : null;
+  const layersOn = useLayersOn();
 
   return (
     <section className="panel panel--results" aria-label="What this planting changes">
       <p className="label">What it changes</p>
-      {status.kind === "loading" && (
+      {!layersOn && <GetStarted cfg={cfg} s={s} />}
+      {layersOn && status.kind === "loading" && (
         <p className="muted" role="status">
           Loading…
         </p>
       )}
-      {status.kind === "error" && (
+      {layersOn && status.kind === "error" && (
         <p className="status status--error" role="alert">
           {status.message}
         </p>
       )}
-      {s && (
+      {layersOn && s && (
         <>
           <ScopeSwitch canView={canView} scope={inv ? "view" : "district"} />
           {scopeAsked === "view" && !canView && <p className="scope__note">Zoom in to see figures for part of the district.</p>}

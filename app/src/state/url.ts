@@ -4,7 +4,8 @@
 // lon,lat,zoom,bearing,pitch. Bad values fall back to defaults; old links with one of the retired
 // cumulative strategies (s=goal), slider positions (p) or a planting level (l) open on the defaults.
 // Each view shows one picture (bestView), so the retired Today / Planted / Change parameter (c) is
-// ignored.
+// ignored. With no district in the hash the tool opens empty: the citywide map, no district chosen,
+// no switches on (`chosen` false), and writes no hash until a district is picked.
 
 import { defaultStrategies } from "../lib/scenario";
 import type { AppConfig, ScenarioInput, View } from "../lib/types";
@@ -12,6 +13,7 @@ import type { AppConfig, ScenarioInput, View } from "../lib/types";
 export type Mode = "priorities" | "shade" | "heat" | "who";
 
 export interface UrlState {
+  chosen: boolean; // a district has been picked (from the hash, or on screen)
   scenario: ScenarioInput;
   hour: number;
   mode: Mode;
@@ -35,6 +37,7 @@ const MODES: Mode[] = ["priorities", "shade", "heat", "who"];
 export function defaults(cfg: AppConfig, district?: string): UrlState {
   const d = cfg.districts.find((x) => x.id === district) ?? cfg.districts[0];
   return {
+    chosen: cfg.districts.some((x) => x.id === district),
     scenario: {
       district: d.id,
       strategies: defaultStrategies(cfg),
@@ -46,6 +49,7 @@ export function defaults(cfg: AppConfig, district?: string): UrlState {
 }
 
 export function encode(s: UrlState, cfg: AppConfig): string {
+  if (!s.chosen) return "";
   const p = new URLSearchParams();
   p.set("d", s.scenario.district);
   p.set("s", cfg.strategies.filter((t) => s.scenario.strategies[t.id]).map((t) => t.id).join(".") || "none");

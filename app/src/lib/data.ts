@@ -39,6 +39,20 @@ export function loadConfig(dataVersion = "v1"): Promise<AppConfig> {
   return configPromise;
 }
 
+/** The opening citywide map (scripts/build_app_data.py, build_overview): lon/lat rings. */
+export interface Overview {
+  boroughs: [number, number][][][]; // each a polygon: outer ring, then holes
+  districts: { id: string; label: string; at: [number, number]; rings: [number, number][][][] }[];
+  bounds: [number, number, number, number]; // the pilot districts: west, south, east, north
+}
+
+let overviewPromise: Promise<Overview> | null = null;
+
+export function loadOverview(cfg: AppConfig): Promise<Overview> {
+  overviewPromise ??= getJson<Overview>(`data/${cfg.dataVersion}/overview.json`);
+  return overviewPromise;
+}
+
 const districtCache = new Map<string, Promise<DistrictData>>();
 
 export function loadDistrict(cfg: AppConfig, id: string): Promise<DistrictData> {

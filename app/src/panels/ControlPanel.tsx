@@ -54,8 +54,10 @@ function JumpTo({ places }: { places: JumpPlace[] }) {
 export function ControlPanel() {
   const cfg = useStore((s) => s.cfg)!;
   const scenario = useStore((s) => s.scenario)!;
+  const chosen = useStore((s) => s.chosen);
   const { setDistrict, toggleStrategy, clearChoices } = useStore.getState();
   const anyOn = cfg.strategies.some((s) => (scenario.strategies[s.id] ?? 0) === 1);
+  const anything = chosen || anyOn;
 
   return (
     <aside className="panel panel--pick" aria-label="Choose a district and where to plant">
@@ -68,8 +70,8 @@ export function ControlPanel() {
           <button
             key={d.id}
             role="radio"
-            aria-checked={d.id === scenario.district}
-            className={d.id === scenario.district ? "on" : ""}
+            aria-checked={chosen && d.id === scenario.district}
+            className={chosen && d.id === scenario.district ? "on" : ""}
             onClick={() => setDistrict(d.id)}
             title={`${d.name}: ${d.neighborhoods}`}
           >
@@ -77,7 +79,7 @@ export function ControlPanel() {
           </button>
         ))}
       </div>
-      <JumpTo key={scenario.district} places={cfg.jumpTo?.[scenario.district] ?? []} />
+      {chosen && <JumpTo key={scenario.district} places={cfg.jumpTo?.[scenario.district] ?? []} />}
 
       <p className="label" id="switches-label">2. Plant trees on</p>
       <ul className="opts opts--check" role="group" aria-labelledby="switches-label" aria-describedby="switches-note">
@@ -96,7 +98,7 @@ export function ControlPanel() {
       <p className="pick__note" id="switches-note">
         Switch on any combination. Each plants every site of its kind, so a combination is its parts added together.
       </p>
-      <button className="btn-clear" onClick={clearChoices} disabled={!anyOn} title="Turn every switch off and show the whole district">
+      <button className="btn-clear" onClick={clearChoices} disabled={!anything} title="Turn every switch off and go back to the citywide map">
         Clear choices and start a new scenario
       </button>
     </aside>

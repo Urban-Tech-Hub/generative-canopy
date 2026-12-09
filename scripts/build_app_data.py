@@ -4,6 +4,7 @@ Reads package/<cd>/vectors_<cd>.gpkg and tree_canopy_2021_<cd>.gpkg and writes, 
 build/app-data/ (the same layout as the S3 data bucket):
 
     data/v1/config.json                    config/app.json + the dataset registry + config/jump_to.json, for browsers
+    data/v1/overview.json                  the opening citywide map: borough outlines and the pilot districts
     data/v1/<cd>/meta.json                 frame, grids, sun, district stats
     data/v1/<cd>/{buildings,ground,lots,trees,places}.json   base layers (decimeters, local frame);
                                            buildings and trees carry in = 1 inside the district line
@@ -632,6 +633,31 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
     log(cd, "done")
 
 
+def build_overview(cfg, store):
+    """The opening map: the five boroughs and the pilot districts, lon/lat, simplified."""
+    def rings(geom, tol):
+        g = shapely.simplify(geom, tol, preserve_topology=True)
+        polys = list(g.geoms) if g.geom_type == "MultiPolygon" else [g]
+        return [[[[round(x, 5), round(y, 5)] for x, y in r.coords] for r in [p.exterior, *p.interiors]] for p in polys]
+
+    boroughs = gpd.read_file(ROOT / "package" / "context" / "borough_boundaries.geojson").to_crs(4326)
+    cds = gpd.read_file(ROOT / "data" / "generative-canopy-community-districts.geojson").to_crs(4326)
+    districts = []
+    for d in cfg["districts"]:
+        row = cds[cds.boro_cd.astype(str) == d["id"]]
+        if len(row):
+            g = row.geometry.union_all()
+            c = g.representative_point()
+            districts.append({"id": d["id"], "label": d["short"], "at": [round(c.x, 5), round(c.y, 5)], "rings": rings(g, 0.00005)})
+    out = {
+        "boroughs": [r for g in boroughs.geometry for r in rings(g, 0.0004)],
+        "districts": districts,
+        "bounds": [round(v, 5) for v in cds.total_bounds],
+    }
+    write_json(store, f"data/{cfg['dataVersion']}/overview.json", out)
+    log("overview:", len(out["boroughs"]), "borough parts,", len(districts), "districts")
+
+
 def trees_xy(trees):
     return np.stack([trees["x"], trees["y"]], 1)
 
@@ -640,6 +666,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cd", nargs="*")
     ap.add_argument("--out", default=str(ROOT / "build" / "app-data"))
+    ap.add_argument("--shared-only", action="store_true", help="write config.json and overview.json only, no districts")
     a = ap.parse_args()
     cfg = load_config()
     reg = json.loads((ROOT / "config" / "datasets.json").read_text())
@@ -649,9 +676,10 @@ def main():
         raise SystemExit(f"register these datasets in config/datasets.json first: {missing}")
     store = LocalStore(a.out)
     for d in cfg["districts"]:
-        if a.cd and d["id"] not in a.cd:
+        if a.shared_only or (a.cd and d["id"] not in a.cd):
             continue
         build_district(cfg, d, store)
+    build_overview(cfg, store)
     # the "Jump to" places per district (scripts/build_jump_to.py), when they have been built
     jump = ROOT / "config" / "jump_to.json"
     jump_to = {k: v for k, v in json.loads(jump.read_text()).items() if not k.startswith("_")} if jump.exists() else {}

@@ -216,7 +216,7 @@ export interface LayerContext {
   cfg: AppConfig;
   d: DistrictData;
   p: Prepared;
-  mode: Mode;
+  mode: Mode | "base"; // base: the district as it is, no result layers (nothing chosen yet)
   view: View;
   sidewalkImage: ImageData | null;
   heatImage: ImageData | null;
@@ -224,7 +224,7 @@ export interface LayerContext {
 }
 
 /** True where crowns are see-through: the Shade and Heat views, which are about the ground under them. */
-export function isGhostCanopy(mode: Mode): boolean {
+export function isGhostCanopy(mode: Mode | "base"): boolean {
   return mode === "shade" || mode === "heat";
 }
 
@@ -233,7 +233,7 @@ export function isGhostCanopy(mode: Mode): boolean {
 export const GHOST_OPACITY = { today: 0.3, outside: 0.2, planted: 0.5, change: 0.62 };
 
 /** True where the change view shows the new trees in the highlight color (shade and heat). */
-export function isChangeHighlight(mode: Mode, view: View): boolean {
+export function isChangeHighlight(mode: Mode | "base", view: View): boolean {
   return view === "change" && (mode === "shade" || mode === "heat");
 }
 

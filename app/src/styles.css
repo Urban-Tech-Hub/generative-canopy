@@ -305,12 +305,25 @@ input[type="range"]::-moz-range-thumb { width: 11px; height: 11px; border-radius
 }
 
 /* Jump to, and clear choices (left panel) */
-.jump { display: block; margin: 8px 0 2px; }
+.jump { display: block; margin: 8px 0 18px; }
 .jump .label { display: block; margin-bottom: 4px; }
 .jump select { width: 100%; font: inherit; font-size: 12.5px; padding: 5px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--paper); color: inherit; }
-.btn-clear { display: block; width: 100%; margin-top: 10px; padding: 6px 8px; font: inherit; font-size: 12.5px; background: none; border: 1px dashed var(--line-strong); border-radius: var(--radius); color: inherit; cursor: pointer; }
-.btn-clear:hover:not(:disabled) { border-style: solid; }
-.btn-clear:disabled { opacity: 0.45; cursor: default; }
+#switches-label { margin-top: 18px; }
+.btn-clear { display: block; width: 100%; margin-top: 12px; padding: 7px 8px; font: inherit; font-size: 12.5px; font-weight: 700; border-radius: var(--radius); cursor: pointer; background: var(--canopy-text); border: 1px solid var(--canopy-text); color: #fff; transition: background 0.15s, color 0.15s, opacity 0.15s; }
+.btn-clear:hover:not(:disabled) { background: #1f5a0b; }
+.btn-clear:disabled { background: transparent; border: 1px dashed var(--line-strong); color: var(--text-faint); font-weight: 400; opacity: 0.55; cursor: default; }
+
+/* before anything is chosen: what to do first (results panel) */
+.start__steps { list-style: none; margin: 6px 0 10px; padding: 0; counter-reset: step; }
+.start__steps li { position: relative; padding: 0 0 10px 30px; counter-increment: step; color: var(--text-faint); }
+.start__steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line-strong); display: grid; place-items: center; font-size: 11.5px; font-weight: 700; }
+.start__steps li.now { color: var(--text); }
+.start__steps li.now::before { background: var(--text); color: var(--bg); border-color: var(--text); }
+.start__steps li.done::before { content: "✓"; background: var(--canopy-text); color: #fff; border-color: var(--canopy-text); }
+.start__steps b { display: block; font-size: 14px; }
+.start__steps span { display: block; font-size: 12.5px; line-height: 1.4; }
+.start__today { margin: 0 0 8px; font-size: 13px; }
+.start__then { margin: 0 0 10px; font-size: 12px; line-height: 1.4; color: var(--text-faint); }
 
 /* the hour slider, tucked away in the Shade topic */
 .more-hour { margin: 2px 0 6px; font-size: 12px; }
