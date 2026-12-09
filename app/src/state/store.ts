@@ -5,7 +5,7 @@ import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import type { AppConfig, DistrictData, ResultArrays, ScenarioInput, Summary, View } from "../lib/types";
 import type { Quad } from "../lib/viewstats";
-import { decode, encode, type Mode, type UrlState } from "./url";
+import { bestView, decode, encode, type Mode, type UrlState } from "./url";
 
 /** The state of reading one setting's results; `key` names the setting it is about. */
 export type RunState = { kind: "loading"; key: string | null } | { kind: "ready"; key: string } | { kind: "error"; key: string; message: string };
@@ -64,7 +64,9 @@ interface Store {
   scenario: ScenarioInput | null;
   hour: number;
   mode: Mode;
-  view: View;
+  peekToday: boolean; // "see today" held (or tapped on); not in the URL
+  detailOpen: boolean; // the Detailed outcomes panel
+  scope: "district" | "view"; // the results panel's figures: whole district or the map view; not in the URL
   camera: string | null; // "lon,lat,zoom,bearing,pitch", kept in the URL
   viewQuad: Quad | null; // the map view on the ground, meters from the district origin; not in the URL
   aboutOpen: boolean;
@@ -81,7 +83,10 @@ interface Store {
   toggleStrategy(id: string): void;
   setHour(h: number): void;
   setMode(m: Mode): void;
-  setView(v: View): void;
+  setPeekToday(p: boolean): void;
+  setDetailOpen(o: boolean): void;
+  setScope(s: "district" | "view"): void;
+  clearChoices(): void;
   setCamera(c: string | null): void;
   setViewQuad(q: Quad | null): void;
   setAboutOpen(o: boolean): void;
@@ -95,7 +100,9 @@ export const useStore = create<Store>((set, get) => ({
   scenario: null,
   hour: 16,
   mode: "shade",
-  view: "planted",
+  peekToday: false,
+  detailOpen: false,
+  scope: "district",
   camera: null,
   viewQuad: null,
   aboutOpen: false,
@@ -121,7 +128,18 @@ export const useStore = create<Store>((set, get) => ({
   },
   setHour: (hour) => set({ hour }),
   setMode: (mode) => set({ mode }),
-  setView: (view) => set({ view }),
+  setPeekToday: (peekToday) => set({ peekToday }),
+  setDetailOpen: (detailOpen) => set({ detailOpen }),
+  setScope: (scope) => set({ scope }),
+  clearChoices() {
+    // a new scenario in the same district: every switch off, the opening hour and topic, the
+    // whole district on the map (MapView listens for canopy:fit)
+    const { scenario, cfg } = get();
+    if (!scenario || !cfg) return;
+    const off = Object.fromEntries(cfg.strategies.map((s) => [s.id, 0]));
+    set({ scenario: { ...scenario, strategies: off }, hour: cfg.defaultHour, mode: "priorities", peekToday: false, detailOpen: false, scope: "district" });
+    window.dispatchEvent(new CustomEvent("canopy:fit"));
+  },
   setCamera: (camera) => set({ camera }),
   setViewQuad: (viewQuad) => set({ viewQuad }),
   setAboutOpen: (aboutOpen) => set({ aboutOpen }),
@@ -138,6 +156,13 @@ const resultFields = (s: Store): ResultFields => ({
   run: s.run,
 });
 
+/** What the map shows: the view's own picture, or today while "see today" is held. */
+export function useView(): View {
+  const mode = useStore((s) => s.mode);
+  const peek = useStore((s) => s.peekToday);
+  return bestView(mode, peek);
+}
+
 /** resultStatus() for the setting on screen, as a hook. */
 export function useResultStatus(): ResultStatus {
   return resultStatus(useStore(useShallow(resultFields)));
@@ -149,14 +174,14 @@ export function usePlaceholderResults(): Results | null {
 }
 
 function fromUrl(s: UrlState) {
-  return { scenario: s.scenario, hour: s.hour, mode: s.mode, view: s.view, camera: s.camera };
+  return { scenario: s.scenario, hour: s.hour, mode: s.mode, camera: s.camera };
 }
 
 /** Keep the URL hash in step with the view, without adding history entries. */
 export function syncUrl(): () => void {
   return useStore.subscribe((st) => {
     if (!st.cfg || !st.scenario) return;
-    const h = encode({ scenario: st.scenario, hour: st.hour, mode: st.mode, view: st.view, camera: st.camera }, st.cfg);
+    const h = encode({ scenario: st.scenario, hour: st.hour, mode: st.mode, camera: st.camera }, st.cfg);
     if (h !== window.location.hash) history.replaceState(null, "", h);
   });
 }

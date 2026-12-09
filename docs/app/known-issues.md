@@ -37,7 +37,7 @@ not cover. "Run" means the reviewer reproduced it; "read" means it was confirmed
 | 1 | **Anyone can start runs without limit.** `POST /api/scenarios` has one shared limit of 10 requests a second and nothing per visitor. Each new setting starts a run and stores about 2 MB for good. A script could start hundreds of thousands of runs a day (the reviewer's estimate: about $300 and 1.5 TB a day) and lock real visitors out. No request can reach Infrared.city, so this is AWS cost only. **Recommended:** now that every setting is prebuilt, take the route and the on-demand pipeline out of the public stack (item 9 in [WAITING-ON-YOU.md](WAITING-ON-YOU.md)). That also removes issues 4, 5, 14 and 16. | `infra/app/template.yaml:127-135`, `pipeline/src/canopy_pipeline/api.py:37-56` | read |
 | 2 | **Fixed Dec 7.** The full deploy stopped after the data upload, before the app upload (`gz: unbound variable`). | `scripts/deploy_app.sh:92` | run |
 | 3 | **On phones the map does not frame the district.** The fit assumes 620 px of side panels, so on a 390 px screen it is skipped: Bronx 2 sits in a corner and Brooklyn 5 shows an empty map. | `app/src/map/MapView.tsx:110-111` | run |
-| 4 | **Old numbers under a new title.** While a run is queued, or after it fails, the results panel and map keep the previous setting's trees and numbers with no "working" mark. | `app/src/panels/ResultsPanel.tsx:39`, `app/src/state/store.ts:86,98` | run |
+| 4 | **Old numbers under a new title.** While a run is queued, or after it fails, the results panel and map keep the previous setting's trees and numbers with no "working" mark. | `app/src/panels/Results.tsx`, `app/src/state/store.ts:86,98` | run |
 | 5 | **A failed request cannot be retried** without reloading the page; one failed status check is enough. | `app/src/App.tsx:31-51`, `app/src/lib/api.ts:54-68` | run |
 
 ## Results that are wrong or can go stale
@@ -47,7 +47,7 @@ not cover. "Run" means the reviewer reproduced it; "read" means it was confirmed
 | 6 | **A quarter to a third of new trees are placed outside the district**, in the 300 m buffer (Queens 4: 37%, Brooklyn 5: 26%, Bronx 2: 23% at a 30% target). They count in the tree total and in "who plants"; shade and heat summaries also cover the buffer. Only canopy inside the district counts toward the target. | `pipeline/src/canopy_pipeline/select.py:63,115`, `scripts/build_app_data.py:329,398` | run |
 | 7 | **The results version lives in three places** that a deploy does not keep in step. After a bump, the browser can keep loading old results while the server hashes with the new version; the app only logs a warning. | `scripts/deploy_app.sh:145-146`, `pipeline/Dockerfile:18`, `app/src/lib/api.ts:56-57` | run |
 | 8 | **"Immutable" results can be replaced** by a later upload under the same name, and browsers keep the old copy for up to a year. | `scripts/deploy_app.sh:108,115` | read |
-| 9 | **A missing shade share shows as "0%"** (for example public housing in Queens 4, which has no such places in the data). | `app/src/panels/ResultsPanel.tsx:158` | run |
+| 9 | **A missing shade share shows as "0%"** (for example public housing in Queens 4, which has no such places in the data). | `app/src/panels/DetailPanel.tsx` | run |
 | 10 | **Results can be labelled `technion-drop` when the stand-in shade answered.** | `pipeline/src/canopy_pipeline/shade/__init__.py:102-128` | run |
 
 ## Technion raster drop (the optional route)

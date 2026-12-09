@@ -30,8 +30,17 @@ three sliders. Where the Settings and Heat rows below say 29 and 87, read 16 and
 
 **Update, Dec 9.** The tree sites are real: Parks' empty street spaces and TNC plantable and wide
 paved ground at the proposed spacing (`scripts/planting_land.py`, which must run before
-`scripts/build_app_data.py`). Crowns are see-through outlines in the Shade, Heat and Who would plant
-views. See the README, Planting sites, for the 30% finding and its sensitivity test.
+`scripts/build_app_data.py`). Crowns keep their 3D shape and are see-through in the Shade and Heat
+views; Who would plant shows solid colored crowns. See the README, Planting sites, for the 30%
+finding and its sensitivity test. Later the same day the interface was simplified after a design
+interview with the owner (`docs/app/ui-rescope.md`, last update): each view shows one picture, a
+"Hold to see today" control replaces Today / Planted / Change, and the results panel is a plain
+headline with four outcome cards, the exact figures moving to a Detailed outcomes panel. After the
+owner tried it, the layout was reworked again: choices left, results right, the view tabs merged
+into the results as topics, and the plant-first ordering removed. A second round added a Whole
+district / In view switch, a Jump to list per district (`scripts/build_jump_to.py`, writing
+`config/jump_to.json`; run it before `build_app_data.py`), a Clear choices button, green new trees in
+Shade and Heat, and dropped the heat-cell outlines (ui-rescope.md, last update).
 
 ## 1. What this session holds
 

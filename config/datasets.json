@@ -180,8 +180,27 @@
     },
     {
       "id": "heat-vulnerability", "name": "Heat Vulnerability Index", "provider": "NYC DOHMH",
-      "source": "to discuss", "vintage": "", "license": "",
-      "status": "candidate", "usedFor": ["possible priority weighting"], "appFiles": [], "caveats": "", "planRef": ""
+      "source": "Heat Vulnerability Index Rankings by ZIP code area (ZCTA 2020), NYC Open Data 4mhf-duep; ZIP code areas from Modified ZCTA boundaries, pri4-ifjk. Fetch with scripts/build_jump_to.py --fetch", "vintage": "fetched Dec 9, 2026", "license": "NYC Open Data terms of use",
+      "status": "fetched", "usedFor": ["the Jump to list: each neighborhood's index, 1 to 5, carried from ZIP code areas by area"], "appFiles": ["config.json (jumpTo)"],
+      "caveats": "Ranked by ZIP code area, not neighborhood: a neighborhood's value is the area-weighted average, rounded. Not used as a priority weight.", "planRef": ""
+    },
+    {
+      "id": "nta-2020", "name": "Neighborhood Tabulation Areas 2020", "provider": "NYC DCP",
+      "source": "NYC Open Data 9nt8-h7nd; tree cover per NTA from TNC Practical Canopy 2026 summary tables. Fetch with scripts/build_jump_to.py --fetch", "vintage": "2020 boundaries (fetched Dec 9, 2026)", "license": "NYC Open Data terms of use",
+      "status": "fetched", "usedFor": ["the Jump to list: residential neighborhoods at least 30% inside the district, least tree cover first"], "appFiles": ["config.json (jumpTo)"],
+      "caveats": "Tree cover is TNC's 2021 figure for the whole neighborhood, which may reach past the district.", "planRef": ""
+    },
+    {
+      "id": "subway-stations", "name": "Subway stations", "provider": "MTA",
+      "source": "MTA Subway Stations, data.ny.gov 39hk-dx4f. Fetch with scripts/build_jump_to.py --fetch", "vintage": "fetched Dec 9, 2026", "license": "NY Open Data terms of use",
+      "status": "fetched", "usedFor": ["the Jump to list: stations inside the district, most lines first, a station complex once"], "appFiles": ["config.json (jumpTo)"],
+      "caveats": "Daytime routes only.", "planRef": ""
+    },
+    {
+      "id": "dot-pedestrian-plazas", "name": "Pedestrian plazas", "provider": "NYC DOT",
+      "source": "DOT Pedestrian Plazas, layer dot_pedestrian_plazas in each district package", "vintage": "as packaged", "license": "NYC Open Data terms of use",
+      "status": "fetched", "usedFor": ["the Jump to list: plazas inside the district (with the district's largest parks, from Parks properties)"], "appFiles": ["config.json (jumpTo)"],
+      "caveats": "", "planRef": ""
     }
   ]
 }

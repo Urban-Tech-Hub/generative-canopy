@@ -158,12 +158,27 @@ and street centerlines from NYC Open Data, `context.json`) is drawn flat in ligh
 no figures. The screen has:
 
 - one 3D, Tree Folio style view (there is no plan view);
-- three views of the map: Today, Planted and Change, opening on Planted;
-- four modes: Priorities, Shade, Heat and Who would plant;
-- an hour scrubber from 8 AM to 5 PM, shown with the Shade mode (there is no afternoon average);
-- one headline for the mode on screen, with the assumptions line under it. Everything else (shade
-  near each priority, heat-stress bands, room left beyond 30%, the ten land types) is in the About
-  the data dialog;
+- the choices on the left: district, a Jump to list (about a dozen places per district, from
+  `config/jump_to.json`, built by `scripts/build_jump_to.py`), the four switches, and "Clear choices
+  and start a new scenario" (every switch off, the whole district on the map);
+- the results on the right, for the whole district or the part in view (a switch at the top;
+  In view needs the map zoomed in): two sentences on trees and tree cover, the yardstick, then four
+  topics that are also the map views (Priority places, Shade, Heat, Who would plant). One topic is
+  open at a time, with only its own figure, legend and controls. Shares are given as a percent
+  increase over today ("+9%, 33% → 36%"), heat in °F;
+- Shade: sidewalk in sun and shade with the new trees, the newly shaded sidewalk in its own color,
+  today's trees gray and the new ones green, see-through; the hour slider (8 AM to 5 PM) is under a
+  closed "Change the hour" in the topic;
+- Heat: blue where the street feels cooler with the new trees, deeper blue the cooler (changes under
+  `heatDisplay.aboutTheSameC` left out; full blue at `changeScaleC`), today's trees gray and the new
+  ones green, see-through. While today is held (or with nothing switched on) it shows today's
+  felt-heat surface instead, cool blue to hot red, with its own legend;
+- Who would plant: the new trees colored by who controls the land (the land itself is not
+  tinted), led by who would plant the most (`whoGroups[].who`);
+- one "Hold to see today" control for comparing with the district as it is (hold it, or tap once
+  to keep today on until the next tap; space bar on a keyboard);
+- a Detailed outcomes panel with the exact figures; About the data holds the assumptions and
+  sources;
 - six who-would-plant groups on the map (`whoGroups`); the ten land types (`whoPlants`) are in
   About the data.
 

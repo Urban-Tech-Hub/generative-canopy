@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { AppConfig } from "../lib/types";
-import { decode, defaults, encode } from "./url";
+import { bestView, decode, defaults, encode } from "./url";
 
 const cfg = JSON.parse(readFileSync(new URL("../../../config/app.json", import.meta.url), "utf8")) as AppConfig;
 
@@ -11,7 +11,6 @@ describe("URL state", () => {
     s.scenario.strategies = { street: 0, public: 1, private: 1, paved: 1 };
     s.hour = 9;
     s.mode = "who";
-    s.view = "change";
     s.camera = "-73.8885,40.8124,16.2,-24,52";
     expect(encode(s, cfg)).toContain("s=public.private.paved");
     expect(decode(encode(s, cfg), cfg)).toEqual(s);
@@ -24,9 +23,9 @@ describe("URL state", () => {
     expect(decode(encode(s, cfg), cfg)).toEqual(s);
   });
 
-  it("opens on the planted view with the default switches", () => {
+  it("opens on the shade view with the default switches", () => {
     const d = defaults(cfg);
-    expect(d.view).toBe("planted");
+    expect(d.mode).toBe("shade");
     expect(Object.keys(d.scenario.strategies).filter((k) => d.scenario.strategies[k])).toEqual(cfg.defaultStrategies);
     expect(encode(d, cfg)).not.toMatch(/[#&][lp]=/);
   });
@@ -42,6 +41,19 @@ describe("URL state", () => {
     expect(decode("#d=305&s=people-wait&l=goal&p=1.1.1", cfg)).toEqual(defaults(cfg, "305"));
     expect(decode("#d=404&s=goal&p=2.0.1", cfg)).toEqual(defaults(cfg, "404"));
     expect(decode("#d=404&s=streets&l=full", cfg)).toEqual(defaults(cfg, "404"));
+  });
+
+  it("ignores the retired Today / Planted / Change parameter", () => {
+    expect(decode("#d=202&m=heat&c=today", cfg)).toEqual({ ...defaults(cfg, "202"), mode: "heat" });
+    expect(encode(defaults(cfg), cfg)).not.toContain("c=");
+  });
+
+  it("shows each view's own picture, or today while it is held", () => {
+    expect(bestView("priorities")).toBe("planted");
+    expect(bestView("shade")).toBe("change");
+    expect(bestView("heat")).toBe("change");
+    expect(bestView("who")).toBe("planted");
+    expect(bestView("who", true)).toBe("today");
   });
 
   it("keeps an old link that names a switch still in use", () => {

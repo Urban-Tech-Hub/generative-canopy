@@ -280,20 +280,20 @@
   ],
   "_whoPlants": "The ten land types of the Product Brief (Who would plant): who controls the land, who would plant, and the Urban Forest Plan actions. Shown in About the data; the map uses whoGroups. The roster is a draft until NY4P reviews it.",
   "whoGroups": [
-    { "id": "streets", "label": "Streets and sidewalks", "color": "#0072b2", "public": true, "members": ["streets"] },
-    { "id": "parks", "label": "Parks", "color": "#882255", "public": true, "members": ["parks"] },
-    { "id": "public_housing", "label": "Public housing", "color": "#e69f00", "public": true, "members": ["nycha"] },
+    { "id": "streets", "label": "Streets and sidewalks", "who": "NYC Parks", "color": "#0072b2", "public": true, "members": ["streets"] },
+    { "id": "parks", "label": "Parks", "who": "NYC Parks", "color": "#882255", "public": true, "members": ["parks"] },
+    { "id": "public_housing", "label": "Public housing", "who": "NYCHA", "color": "#e69f00", "public": true, "members": ["nycha"] },
     {
       "id": "schools_public",
-      "label": "Schools and other public sites",
+      "label": "Schools and other public sites", "who": "Schools and other public agencies",
       "color": "#cc79a7",
       "public": true,
       "members": ["schoolyards", "other_city", "state_federal"]
     },
-    { "id": "homes", "label": "Homes and apartment buildings", "color": "#009e73", "public": false, "members": ["houses", "multifamily"] },
+    { "id": "homes", "label": "Homes and apartment buildings", "who": "Homeowners and building owners", "color": "#009e73", "public": false, "members": ["houses", "multifamily"] },
     {
       "id": "institutions_business",
-      "label": "Institutions and businesses",
+      "label": "Institutions and businesses", "who": "Institutions and business owners",
       "color": "#d55e00",
       "public": false,
       "members": ["institutions", "commercial_industrial"]

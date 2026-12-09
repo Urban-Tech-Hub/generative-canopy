@@ -3,10 +3,11 @@ import { fetchScenario, NotBuilt, RunFailed } from "./lib/api";
 import { loadDistrict, loadResultArrays } from "./lib/data";
 import { ScenarioError } from "./lib/scenario";
 import { MapView } from "./map/MapView";
-import { AboutData, Banner, Legend, ModeBar } from "./panels/Chrome";
+import { AboutData, Banner } from "./panels/Chrome";
 import { ControlPanel } from "./panels/ControlPanel";
-import { HeadlinePanel, TitlePanel } from "./panels/ResultsPanel";
-import { SunPanel } from "./panels/SunPanel";
+import { DetailPanel } from "./panels/DetailPanel";
+import { HoldToday, TodayTag } from "./panels/HoldToday";
+import { ResultsPanel } from "./panels/Results";
 import { settingKey, useStore } from "./state/store";
 
 export function App() {
@@ -57,21 +58,15 @@ export function App() {
       <MapView />
       <div className="hud">
         <div className="hud__left">
-          <TitlePanel />
-          <HeadlinePanel />
+          <ControlPanel />
         </div>
         <div className="hud__top">
           <Banner />
-          <ModeBar />
+          <HoldToday />
+          <TodayTag />
         </div>
         <div className="hud__right">
-          <ControlPanel />
-        </div>
-        <div className="hud__bottom-left">
-          <SunPanel />
-        </div>
-        <div className="hud__bottom">
-          <Legend />
+          <ResultsPanel />
         </div>
       </div>
       {districtError && (
@@ -79,6 +74,7 @@ export function App() {
           {districtError}
         </div>
       )}
+      <DetailPanel />
       <AboutData />
     </div>
   );

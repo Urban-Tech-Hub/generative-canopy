@@ -1,0 +1,315 @@
+{
+ "_about": "Written by scripts/build_jump_to.py: places per district the map can fly to. Neighborhoods are 2020 NTAs with TNC 2021 tree cover and the Heat Vulnerability Index (ZIP code areas, by area); stations from MTA Subway Stations; plazas from DOT Pedestrian Plazas.",
+ "202": [
+  {
+   "kind": "neighborhood",
+   "label": "Hunts Point",
+   "note": "6% tree cover, heat vulnerability 5 of 5",
+   "lon": -73.885419,
+   "lat": 40.811789,
+   "zoom": 15.4,
+   "canopyPct": 6.4,
+   "hvi": 5
+  },
+  {
+   "kind": "neighborhood",
+   "label": "Longwood",
+   "note": "17% tree cover, heat vulnerability 5 of 5",
+   "lon": -73.898337,
+   "lat": 40.819,
+   "zoom": 15.4,
+   "canopyPct": 16.9,
+   "hvi": 5
+  },
+  {
+   "kind": "station",
+   "label": "Intervale Av",
+   "note": "2 5 trains",
+   "lon": -73.896736,
+   "lat": 40.822181,
+   "zoom": 16.6
+  },
+  {
+   "kind": "station",
+   "label": "Simpson St",
+   "note": "2 5 trains",
+   "lon": -73.893064,
+   "lat": 40.824073,
+   "zoom": 16.6
+  },
+  {
+   "kind": "station",
+   "label": "E 149 St",
+   "note": "6 train",
+   "lon": -73.904098,
+   "lat": 40.812118,
+   "zoom": 16.6
+  },
+  {
+   "kind": "station",
+   "label": "Hunts Point Av",
+   "note": "6 train",
+   "lon": -73.890549,
+   "lat": 40.820948,
+   "zoom": 16.6
+  },
+  {
+   "kind": "station",
+   "label": "Longwood Av",
+   "note": "6 train",
+   "lon": -73.896435,
+   "lat": 40.816104,
+   "zoom": 16.6
+  },
+  {
+   "kind": "station",
+   "label": "Whitlock Av",
+   "note": "6 train",
+   "lon": -73.886283,
+   "lat": 40.826525,
+   "zoom": 16.6
+  },
+  {
+   "kind": "plaza",
+   "label": "Del Valle Square Plaza",
+   "note": "Pedestrian plaza on East 163rd St",
+   "lon": -73.890789,
+   "lat": 40.820899,
+   "zoom": 17.2
+  },
+  {
+   "kind": "park",
+   "label": "Barretto Point Park",
+   "note": "Park, 12 acres",
+   "lon": -73.888393,
+   "lat": 40.80509,
+   "zoom": 16.4
+  },
+  {
+   "kind": "park",
+   "label": "Bill Rainey Park",
+   "note": "Park, 8 acres",
+   "lon": -73.897152,
+   "lat": 40.819436,
+   "zoom": 16.4
+  },
+  {
+   "kind": "park",
+   "label": "Concrete Plant Park",
+   "note": "Park, 6 acres",
+   "lon": -73.885213,
+   "lat": 40.825386,
+   "zoom": 16.4
+  }
+ ],
+ "305": [
+  {
+   "kind": "neighborhood",
+   "label": "East New York-New Lots",
+   "note": "16% tree cover, heat vulnerability 5 of 5",
+   "lon": -73.883772,
+   "lat": 40.661232,
+   "zoom": 15.4,
+   "canopyPct": 15.8,
+   "hvi": 5
+  },
+  {
+   "kind": "neighborhood",
+   "label": "East New York (North)",
+   "note": "17% tree cover, heat vulnerability 5 of 5",
+   "lon": -73.8888,
+   "lat": 40.672916,
+   "zoom": 15.4,
+   "canopyPct": 16.8,
+   "hvi": 5
+  },
+  {
+   "kind": "neighborhood",
+   "label": "Cypress Hills",
+   "note": "19% tree cover, heat vulnerability 4 of 5",
+   "lon": -73.876348,
+   "lat": 40.683407,
+   "zoom": 15.4,
+   "canopyPct": 18.5,
+   "hvi": 4
+  },
+  {
+   "kind": "neighborhood",
+   "label": "Spring Creek-Starrett City",
+   "note": "19% tree cover, heat vulnerability 4 of 5",
+   "lon": -73.882786,
+   "lat": 40.650193,
+   "zoom": 15.4,
+   "canopyPct": 18.9,
+   "hvi": 4
+  },
+  {
+   "kind": "neighborhood",
+   "label": "East New York-City Line",
+   "note": "20% tree cover, heat vulnerability 4 of 5",
+   "lon": -73.86528,
+   "lat": 40.66906,
+   "zoom": 15.4,
+   "canopyPct": 20.2,
+   "hvi": 4
+  },
+  {
+   "kind": "station",
+   "label": "Alabama Av",
+   "note": "J Z trains",
+   "lon": -73.898654,
+   "lat": 40.676992,
+   "zoom": 16.6
+  },
+  {
+   "kind": "station",
+   "label": "Crescent St",
+   "note": "J Z trains",
+   "lon": -73.873785,
+   "lat": 40.683194,
+   "zoom": 16.6
+  },
+  {
+   "kind": "station",
+   "label": "Euclid Av",
+   "note": "A C trains",
+   "lon": -73.872106,
+   "lat": 40.675377,
+   "zoom": 16.6
+  },
+  {
+   "kind": "station",
+   "label": "Norwood Av",
+   "note": "J Z trains",
+   "lon": -73.880039,
+   "lat": 40.68141,
+   "zoom": 16.6
+  },
+  {
+   "kind": "plaza",
+   "label": "New Lots Plaza",
+   "note": "Pedestrian plaza on Ashford Street",
+   "lon": -73.883109,
+   "lat": 40.6663,
+   "zoom": 17.2
+  },
+  {
+   "kind": "park",
+   "label": "Highland Park",
+   "note": "Park, 45 acres",
+   "lon": -73.885824,
+   "lat": 40.685005,
+   "zoom": 16.4
+  },
+  {
+   "kind": "park",
+   "label": "Spring Creek Park",
+   "note": "Park, 43 acres",
+   "lon": -73.863494,
+   "lat": 40.654104,
+   "zoom": 16.4
+  }
+ ],
+ "404": [
+  {
+   "kind": "neighborhood",
+   "label": "Corona",
+   "note": "14% tree cover, heat vulnerability 4 of 5",
+   "lon": -73.859506,
+   "lat": 40.743405,
+   "zoom": 15.4,
+   "canopyPct": 13.8,
+   "hvi": 4
+  },
+  {
+   "kind": "neighborhood",
+   "label": "Elmhurst",
+   "note": "17% tree cover, heat vulnerability 3 of 5",
+   "lon": -73.876987,
+   "lat": 40.738765,
+   "zoom": 15.4,
+   "canopyPct": 16.8,
+   "hvi": 3
+  },
+  {
+   "kind": "station",
+   "label": "Jackson Hts-Roosevelt Av / 74 St-Broadway",
+   "note": "7 E F M R trains",
+   "lon": -73.891366,
+   "lat": 40.746746,
+   "zoom": 16.6
+  },
+  {
+   "kind": "station",
+   "label": "Elmhurst Av",
+   "note": "M R trains",
+   "lon": -73.882017,
+   "lat": 40.742454,
+   "zoom": 16.6
+  },
+  {
+   "kind": "station",
+   "label": "Grand Av-Newtown",
+   "note": "M R trains",
+   "lon": -73.877223,
+   "lat": 40.737015,
+   "zoom": 16.6
+  },
+  {
+   "kind": "station",
+   "label": "Woodhaven Blvd",
+   "note": "M R trains",
+   "lon": -73.869229,
+   "lat": 40.733106,
+   "zoom": 16.6
+  },
+  {
+   "kind": "station",
+   "label": "103 St-Corona Plaza",
+   "note": "7 train",
+   "lon": -73.8627,
+   "lat": 40.749865,
+   "zoom": 16.6
+  },
+  {
+   "kind": "station",
+   "label": "Junction Blvd",
+   "note": "7 train",
+   "lon": -73.869527,
+   "lat": 40.749145,
+   "zoom": 16.6
+  },
+  {
+   "kind": "plaza",
+   "label": "Corona Plaza",
+   "note": "Pedestrian plaza on Roosevelt Avenue",
+   "lon": -73.862328,
+   "lat": 40.749644,
+   "zoom": 17.2
+  },
+  {
+   "kind": "park",
+   "label": "Elmhurst Park",
+   "note": "Park, 6 acres",
+   "lon": -73.885037,
+   "lat": 40.729516,
+   "zoom": 16.4
+  },
+  {
+   "kind": "park",
+   "label": "Park Of The Americas",
+   "note": "Park, 3 acres",
+   "lon": -73.861923,
+   "lat": 40.748563,
+   "zoom": 16.4
+  },
+  {
+   "kind": "park",
+   "label": "Hoffman Park",
+   "note": "Park, 3 acres",
+   "lon": -73.872054,
+   "lat": 40.732707,
+   "zoom": 16.4
+  }
+ ]
+}

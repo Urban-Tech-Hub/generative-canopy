@@ -64,6 +64,7 @@ export interface WhoPlantsCategory {
 export interface WhoGroup {
   id: string;
   label: string;
+  who: string; // who would plant on this land, in a few words ("NYC Parks")
   color: string;
   public: boolean;
   members: string[];
@@ -107,6 +108,18 @@ export interface Dataset {
   planRef: string;
 }
 
+/** A place the map can fly to from the "Jump to" list (scripts/build_jump_to.py). */
+export interface JumpPlace {
+  kind: "neighborhood" | "station" | "plaza" | "park";
+  label: string;
+  note: string;
+  lon: number;
+  lat: number;
+  zoom: number;
+  canopyPct?: number | null;
+  hvi?: number | null;
+}
+
 export interface AppConfig {
   schemaVersion: number;
   dataVersion: string;
@@ -133,6 +146,7 @@ export interface AppConfig {
   landTiers: LandTier[];
   strategies: Strategy[];
   defaultStrategies: string[]; // the switches that are on when the tool opens
+  jumpTo?: Record<string, JumpPlace[]>; // per district id, added by build_app_data.py from config/jump_to.json
   shadeIndices: { connected: boolean; credit: string; limit: string };
   heatDisplay: {
     index: string;

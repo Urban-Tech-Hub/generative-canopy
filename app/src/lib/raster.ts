@@ -149,6 +149,25 @@ export function paintGain(
 }
 
 /**
+ * The Shade view: sidewalk in sun and shade with the new trees (on the sun-to-shade scale), and
+ * the sidewalk they newly shade at this hour in its own color, so the change reads against the
+ * whole layer rather than on an empty map.
+ */
+export function paintShadeWithGain(
+  rgba: Uint8ClampedArray,
+  offsets: Uint32Array,
+  today: Uint8Array,
+  planted: Uint8Array,
+  lut: Lut,
+  minGain = 64, // a quarter of a cell newly shaded
+): Uint8ClampedArray {
+  paint(rgba, offsets, planted, lut);
+  const on = hex(C.newShade);
+  for (let i = 0; i < offsets.length; i++) if (planted[i] - today[i] >= minGain) rgba.set(on, offsets[i]);
+  return rgba;
+}
+
+/**
  * How much cooler each heat cell gets, 0..255 over `fullScale` byte units. 0 (drawn as no change)
  * where it is not cooler, or cooler by less than `minCooler` byte units.
  */

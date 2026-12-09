@@ -190,3 +190,58 @@ plant sites placed on TNC's plantable ground and on wide paved ground at the pro
 17,120 trees, 10.0% → 24.5%; Brooklyn 5 36,465 trees, 18.6% → 30.1%; Queens 4 11,766 trees,
 15.3% → 24.2%. Without paved ground: 14.2%, 25.1% and 19.9%. See the README, Planting sites.
 In the Shade, Heat and Who would plant views every crown is now drawn as a see-through outline.
+
+## Update, Dec 9: simplifying the views and the results panel
+
+Decided by the owner in a design interview on Dec 9, and built the same day. The figures on the
+cards only show a change in words ("3 in 10 → 4 in 10") when it is at least 5 points; smaller
+rises read "4 in 10, a little more than today", so rounding never makes a jump.
+
+| Question | Decision | Owner's note |
+|---|---|---|
+| Map views | Four tabs stay; each shows its best picture. The Today / Planted / Change switch goes. Priorities: where to start. Shade: sidewalks that gain shade. Heat: where it gets cooler. Who would plant: trees coloured by who acts | |
+| Comparing with today | One "hold to see today" control | Make it clear the control must be held; say how it works on a phone |
+| Shade and heat | Stay two views | Apples and oranges; hard to reconcile in space and time |
+| Hour slider | Stays, in the Shade view only | |
+| Who would plant | Its own map view, solid coloured crowns | |
+| Results panel | A plain headline and outcome cards; the rest of today's panel moves to a "Detailed outcomes" panel that opens on demand | |
+| What leads | Trees and tree cover against the 30% goal | |
+| In view / Whole district | A chip that appears when zoomed in | |
+| Figures | Plain counts ("1 in 3 sidewalks"), °F | |
+| Where to start | Kept in the Priorities view | |
+| First screen is for | Community board members | |
+
+## Update, Dec 9 (later): after the owner tried it
+
+The owner found the first build harder to read than before, and asked for these changes, all built:
+
+- Choices on the left (district, switches), results on the right.
+- The view tabs and the results are one panel: four topics, one open at a time, each with only its
+  own figure, legend and controls. The tab bar and the bottom legend are gone; the hour slider sits
+  in the Shade topic.
+- Shade and Heat looked broken: their change-only maps were nearly empty (with street trees and
+  public land in Bronx 2, about 3% of sidewalk gains shade). They now show the whole layer with the
+  new trees, and mark the change on it: newly shaded sidewalk in its own color, and an outline on
+  each heat cell that gets cooler.
+- Who would plant colors the new trees only, not the land, and leads with who would plant the most
+  (NYC Parks, NYCHA, schools and other public agencies, homeowners, institutions and businesses).
+- Shares as a percent increase over today instead of "4 in 10".
+- The goal and private-land line under the yardstick is gone.
+- The plant-first ordering (where to start) is removed for now. The pipeline still computes it
+  (`sites.start`); nothing shows it.
+
+## Update, Dec 9 (evening): second round
+
+- Shade and Heat: new trees green, today's trees gray, both see-through. The heat-cell outlines are
+  gone. The Heat view now shows only where it gets cooler, in blue (the owner's choice: blue should
+  mean "gets cooler"). Hold to see today shows today's felt-heat surface, cool blue to hot red, so
+  the range of heat is still there for comparison.
+- The hour slider is under a closed "Change the hour" in the Shade topic.
+- A Whole district / In view switch at the top of the results replaces the map chip. In view
+  covers the new trees (and who would plant them), shade at the hour and the heat change on all
+  ground in view; Priority places stays a district figure and says so. Tree cover stays a district
+  figure.
+- Jump to: about a dozen places per district (neighborhoods with the least tree cover, with the
+  Heat Vulnerability Index; subway stations by number of lines; DOT plazas; the largest parks),
+  from `scripts/build_jump_to.py`.
+- "Clear choices and start a new scenario" turns every switch off and shows the whole district.

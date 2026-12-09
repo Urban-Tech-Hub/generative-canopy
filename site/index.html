@@ -126,7 +126,8 @@ figcaption .label { font-size: 12px; margin-right: 4px; }
 .legend li { display: flex; align-items: center; gap: 9px; }
 .legend i { flex: none; width: 15px; height: 15px; border-radius: 2px; background: var(--c); }
 .legend i.dot { border-radius: 50%; }
-.legend i.num { width: 22px; height: 22px; border-radius: 50%; background: var(--text); color: var(--bg); font: 700 12.5px/22px var(--font); text-align: center; font-style: normal; }
+.legend .syms { display: inline-flex; gap: 3px; flex: none; }
+.legend .sym { width: 22px; height: 22px; display: block; }
 
 /* felt-heat scale */
 .heatscale { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; margin: 18px 0 0; max-width: 520px; }
@@ -141,19 +142,33 @@ figcaption .label { font-size: 12px; margin-right: 4px; }
 .ui > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% 55%; }
 .panel { position: absolute; background: var(--panel); box-shadow: var(--shadow-panel); border-radius: var(--radius); padding: 15px 17px; font-size: 13px; line-height: 1.4; color: var(--text-dim); }
 .panel .label { font-size: 10.5px; margin: 0 0 7px; }
-.col { position: absolute; top: 14px; left: 14px; width: 178px; display: flex; flex-direction: column; gap: 12px; }
-.col .panel { position: relative; }
-.panel--title b { display: block; font-size: 22px; line-height: 1.05; font-weight: 400; color: var(--text); margin-bottom: 10px; }
-.panel--title b span { color: var(--canopy-text); }
-.panel--title strong { display: block; font-size: 14.5px; line-height: 1.3; color: var(--text); }
-.panel--title .ex { margin-top: 12px; }
-.fig { margin: 0; }
-.fig div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-top: 1px solid var(--line); font-size: 12px; }
-.fig dt { color: var(--text-faint); }
-.fig dd { margin: 0; font-weight: 700; color: var(--text); white-space: nowrap; }
+.panel .ttl { display: block; font-size: 20px; line-height: 1.05; font-weight: 400; color: var(--text); margin-bottom: 12px; }
+.panel .ttl span { color: var(--canopy-text); }
 .panel .hint { margin: -3px 0 4px; font-size: 11.5px; line-height: 1.35; color: var(--text-faint); }
-.panel--pick { top: 14px; right: 14px; width: 284px; }
-.panel--view { padding-bottom: 5px; }
+.panel--pick { top: 14px; left: 14px; width: 236px; }
+.panel--res { top: 14px; right: 14px; width: 236px; }
+.panel--res .lead { margin: 0; font-size: 13px; line-height: 1.4; color: var(--text); }
+.panel--res .lead strong { font-weight: 700; }
+.panel--res .lead .g { color: var(--canopy-text); }
+.topics { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.topics li { padding: 6px 8px; border-bottom: 1px solid var(--line); border-left: 3px solid transparent; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); }
+.topics li.on { border-left-color: var(--c); background: color-mix(in srgb, var(--c) 10%, transparent); color: var(--text); }
+.topics li div { margin-top: 5px; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.topics li b { display: block; font-size: 20px; line-height: 1.1; color: var(--text); }
+.topics li span { display: block; font-size: 11.5px; line-height: 1.35; color: var(--text-dim); }
+.topics li em { display: flex; align-items: center; gap: 4px; margin-top: 5px; font-style: normal; font-size: 10.5px; color: var(--text-faint); }
+.topics li em i { width: 9px; height: 9px; border-radius: 2px; margin-left: 4px; }
+.topics li em i:first-child { margin-left: 0; }
+.seg--2 { grid-template-columns: repeat(2, 1fr); margin-bottom: 8px; font-size: 10.5px; }
+.seg--2 span { white-space: nowrap; }
+.topics li em { flex-wrap: wrap; row-gap: 3px; }
+.panel .jump { margin: -4px 0 12px; padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius); font-size: 11px; color: var(--text-dim); }
+.panel .clear { margin: 8px 0 0; padding: 4px 6px; border: 1px dashed var(--line-strong); border-radius: var(--radius); font-size: 11px; text-align: center; color: var(--text-dim); }
+.topics li small.hr { display: block; margin-top: 3px; font-size: 10.5px; color: var(--text-faint); }
+.topics li em i.dot { border-radius: 50%; }
+.panel--res .more { margin: 8px 0 0; font-size: 11.5px; font-weight: 700; color: var(--canopy-text); text-align: center; }
+.holdpill { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px 6px 9px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line-strong); box-shadow: var(--shadow-panel); font-size: 12px; font-weight: 700; color: var(--text); }
+.holdpill svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line-strong); border-radius: var(--radius); margin-bottom: 12px; font-size: 11.5px; text-align: center; }
 .seg span { padding: 5px 2px; }
 .seg span + span { border-left: 1px solid var(--line-strong); }
@@ -174,13 +189,6 @@ figcaption .label { font-size: 12px; margin-right: 4px; }
 .yard .today { background: var(--canopy-text); }
 .yard .goal { left: 75%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); border-radius: 0; }
 .yard small { position: absolute; left: 75%; top: 13px; transform: translateX(-50%); font-size: 10px; white-space: nowrap; color: var(--text-dim, #4a463e); }
-.panel--sun { left: 14px; bottom: 14px; width: 260px; padding-bottom: 12px; }
-.panel--sun p { margin: 0 0 4px; font-size: 13px; }
-.panel--sun p b { font-size: 15px; color: var(--text); margin-right: 8px; }
-.panel--sun p em { font-style: normal; color: var(--sun-text); margin-right: 8px; }
-.panel--sun p small { font-size: 10px; letter-spacing: 0.1em; }
-.panel--sun svg { display: block; width: 100%; height: auto; }
-.band { height: 9px; border-radius: 2px; margin-top: 6px; background: linear-gradient(90deg, #3d4a5c, #5c7a52 22%, #6bc43a 45%, #b9b04a 62%, #c8853a 80%, #5a4a4a); }
 
 /* limits */
 .limits { background: #edf2ea; }
@@ -223,10 +231,6 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
 
 @media (max-height: 640px) and (min-width: 901px) {
   .welcome__credit { font-size: 14px; }
-}
-@media (max-width: 1240px) and (min-width: 1061px) {
-  .panel--sun { width: 178px; }
-  .panel--sun p small { display: none; }
 }
 @media (max-width: 1060px) {
   .step:has(.ui) { grid-template-columns: 1fr; gap: 28px; }
@@ -295,10 +299,9 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
   .ui { aspect-ratio: auto; display: flex; flex-direction: column; }
   .ui > img { position: static; height: 210px; }
   .panel { position: static; width: auto; box-shadow: none; border-top: 1px solid var(--line); border-radius: 0; background: var(--bg); }
-  .col { display: contents; }
-  .panel--title, .panel--sun { display: none; }
-  .panel--view { order: 1; padding-bottom: 3px; }
-  .panel--pick { order: 2; }
+  .panel--pick { order: 1; }
+  .panel--res { order: 2; }
+  .holdpill { display: none; }
   .slide { grid-template-columns: minmax(0, 1fr) 96px 24px; font-size: 13px; margin-top: 8px; }
   .slide b { font-size: 12px; }
   .seg, .opts span { font-size: 12.5px; }
@@ -407,7 +410,7 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
       <div>
         <h2>Choose a strategy, see the shade</h2>
         <div class="prose">
-          <p>The tool will not ask anyone to place individual trees. A user picks a district and switches on the kinds of land to plant, in any combination. The tool places the trees and shows what changes from today: where the shade falls, how much cooler the street feels, and who would need to be involved. Every combination is worked out ahead of time, so each choice shows its result at once.</p>
+          <p>The tool will not ask anyone to place individual trees. A user picks a district and switches on the kinds of land to plant, in any combination. The tool places the trees and shows what changes from today: where the shade falls, how much cooler the street feels, and who would need to be involved. Every combination is worked out ahead of time, so each choice shows its result at once. Results read as two plain sentences, then one topic at a time (priority places, shade, heat, who would plant), each with its own map; the exact figures are one click away.</p>
         </div>
         <p class="note">The images below are conceptual renderings, drawn in the style of Tree Folio NYC. They show no real data and are not planting proposals.</p>
       </div>
@@ -417,45 +420,41 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
       <div>
         <span class="step__n">01</span>
         <h3>Choose where to plant</h3>
-        <p>Four switches, one for each kind of land, make up a strategy. Street trees fills every open street-tree site, the kind of planting NYC Parks’ Neighborhood Tree Planting Program has done block by block since 2025 (<a href="https://www.nyc.gov/assets/climate/downloads/pdfs/NYC-Urban-Forest-Plan-2026.pdf">Urban Forest Plan</a>, p. 70). Public land is what parks, public housing, schools and other public agencies could plant on their own ground. Backyards and businesses is private land. Paved ground is parking lots and paved yards that would have to be opened up first. The citywide goal of 30% canopy by 2040 is a yardstick: each combination shows how far it would take the district, and whether even all four together would get there.</p>
+        <p>Four switches, one for each kind of land, make up a strategy. Street trees fills every open street-tree site, the kind of planting NYC Parks’ Neighborhood Tree Planting Program has done block by block since 2025 (<a href="https://www.nyc.gov/assets/climate/downloads/pdfs/NYC-Urban-Forest-Plan-2026.pdf">Urban Forest Plan</a>, p. 70). Public land is what parks, public housing, schools and other public agencies could plant on their own ground. Backyards and businesses is private land. Paved ground is parking lots and paved yards that would have to be opened up first. The citywide goal of 30% canopy by 2040 is a yardstick: each combination shows how far it would take the district’s tree cover, and whether even all four together would get there.</p>
       </div>
       <figure>
-        <div class="frame ui" role="img" aria-label="Mock-up of the tool: a 3D view of a block with a panel for choosing a district and switching on any of four kinds of land to plant, a switch between today, planted and change views, example figures for the chosen combination with a bar that marks the 30% goal, and a sun and date control.">
+        <div class="frame ui" role="img" aria-label="Mock-up of the tool: a 3D view of a block; on the left, a panel for choosing a district, jumping to a place in it, switching on any of four kinds of land to plant, and clearing the choices; on the right, the results, for the whole district or the part in view: two plain sentences on new trees and tree cover, a bar that marks the 30% goal, and four topics that are also the map views (priority places, shade, heat, who would plant), with shade open; and a Hold to see today button.">
           <img src="assets/hero.svg" alt="" loading="lazy" width="2800" height="1400">
-          <div class="col" aria-hidden="true">
-          <div class="panel panel--title">
-            <b>Generative <span>Canopy</span></b>
-            <p class="label">Planting on</p>
-            <strong>Street trees + Public land</strong>
-            <p class="label ex">Example figures</p>
-            <dl class="fig"><div><dt>New trees</dt><dd>3,700</dd></div><div><dt>Canopy</dt><dd>10% → 13%</dd></div></dl>
-            <div class="yard"><i class="after" style="width:32.5%"></i><i class="today" style="width:25%"></i><i class="goal"></i><small>30% goal</small></div>
-            <p class="hint">17 points short of the citywide goal</p>
-          </div>
-          <div class="panel panel--view">
-            <p class="label">View</p>
-            <div class="seg"><span>Today</span><span class="on">Planted</span><span>Change</span></div>
-          </div>
-          </div>
           <div class="panel panel--pick" aria-hidden="true">
-            <p class="label">District</p>
+            <b class="ttl">Generative <span>Canopy</span></b>
+            <p class="label">1. Choose a district</p>
             <div class="seg"><span class="on">Bronx 2</span><span>Brooklyn 5</span><span>Queens 4</span></div>
-            <p class="label">Plant trees on</p>
+            <div class="jump"><span>Jump to: a place in the district…</span></div>
+            <p class="label">2. Plant trees on</p>
             <ul class="opts opts--check">
               <li class="on"><b>Street trees</b><span>A tree in every open street-tree site</span></li>
               <li class="on"><b>Public land</b><span>Parks, public housing, public schools</span></li>
               <li><b>Backyards and businesses</b><span>Homes, apartment buildings, institutions</span></li>
               <li><b>Paved ground</b><span>Parking lots and paved yards, opened up</span></li>
             </ul>
-            <p class="hint">Switch on any combination.</p>
+            <p class="clear">Clear choices and start a new scenario</p>
           </div>
-          <div class="panel panel--sun" aria-hidden="true">
-            <p><b>4:00 PM</b><em>July 21</em><small class="label">Sun 47.2°</small></p>
-            <svg viewBox="0 0 250 46" fill="none"><path d="M6 30 Q125 -18 244 30" stroke="#e8b54a" stroke-width="1"/><path d="M6 30H244" stroke="#1418163d" stroke-width="1"/><circle cx="217.5" cy="20.5" r="5.5" fill="#e8b54a" stroke="#7a5209"/><text x="6" y="43" fill="#4a463e" font-size="9.5" font-family="Helvetica Neue, Arial, sans-serif">8 AM</text><text x="244" y="43" fill="#4a463e" font-size="9.5" text-anchor="end" font-family="Helvetica Neue, Arial, sans-serif">5 PM</text></svg>
-            <div class="band"></div>
+          <div class="panel panel--res" aria-hidden="true">
+            <p class="label">What it changes</p>
+            <div class="seg seg--2"><span class="on">Whole district</span><span>In view</span></div>
+            <p class="lead">Planting street trees and public land adds about <strong>3,700</strong> trees. Tree cover goes from 10% to <strong class="g">13%</strong>.</p>
+            <div class="yard"><i class="after" style="width:32.5%"></i><i class="today" style="width:25%"></i><i class="goal"></i><small>30% citywide goal</small></div>
+            <ul class="topics">
+              <li style="--c:#cc79a7">Priority places</li>
+              <li class="on" style="--c:#0072b2">Shade<div><b>+9%</b><span>more sidewalk in shade than today, at 4 p.m.</span><small class="hr">▸ Change the hour</small><em><i style="background:#e8b54a"></i>Sun <i style="background:#0072b2"></i>Shade <i style="background:#009e73"></i>Newly shaded <i class="dot" style="background:#6bc43a"></i>New trees</em></div></li>
+              <li style="--c:#d55e00">Heat</li>
+              <li style="--c:#2a6f10">Who would plant</li>
+            </ul>
+            <p class="more">Detailed outcomes</p>
           </div>
+          <div class="holdpill" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V11m0-.5a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-1a6 6 0 0 1-4.9-2.5L4.6 15a1.5 1.5 0 0 1 2.4-1.8L9 15.5"/></svg>Hold to see today</div>
         </div>
-        <figcaption><span class="label">Conceptual mock-up.</span> Its figures are made-up examples, not results. The names of the switches are working names. Each district has 16 combinations, all built ahead of time, so nothing is computed when a switch moves and no tree is placed by hand.</figcaption>
+        <figcaption><span class="label">Conceptual mock-up.</span> Its figures are made-up examples, not results. The names of the switches are working names. Choices are on the left and results on the right. Jump to flies the map to a neighborhood with little tree cover, a subway station, a plaza or a park; the results can follow the part of the district in view. Each topic opens its map view and shows only its own figures and legend, with the hour tucked away under Shade; the exact figures are under Detailed outcomes. Each district has 16 combinations, all built ahead of time, so nothing is computed when a switch moves and no tree is placed by hand.</figcaption>
       </figure>
     </div>
 
@@ -463,17 +462,17 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
       <div>
         <span class="step__n">02</span>
         <h3>See where shade matters most</h3>
-        <p>Three priorities name the places where shade matters most: homes, schools and care, and bus stops and busy sidewalks. They are the same for every board and every district. For each combination the tool reports how much of the sidewalk near these places is in shade, and it marks where to start: the trees that would bring the most new shade to hot, exposed sidewalks near these places come first. That is an order, not a schedule. The tool models no budget and no years.</p>
+        <p>Three priorities name the places where shade matters most: homes, schools and care, and bus stops and busy sidewalks. They are the same for every board and every district. For each combination the tool reports how much more of the sidewalk near these places would be in shade than today.</p>
       </div>
       <figure>
-        <div class="frame"><img src="assets/priority-places.svg" loading="lazy" width="2200" height="1400" alt="An illustrative block with pins numbered one to three, one number for each priority, and the sidewalks near them highlighted."></div>
+        <div class="frame"><img src="assets/priority-places.svg" loading="lazy" width="2200" height="1400" alt="An illustrative block with pins marking homes, public housing, a school, an older adult center, bus stops and a subway entrance, each with its own symbol, and the sidewalks near them highlighted."></div>
         <ul class="legend">
-          <li><i class="num">1</i>Homes</li>
-          <li><i class="num">2</i>Schools and care</li>
-          <li><i class="num">3</i>Bus stops and busy sidewalks</li>
+          <li><span class="syms"><svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#14120f"/><g transform="translate(2.4 2.4) scale(.8)"><path d="M12 5.2 5.2 11.2h1.9v7.4h9.8v-7.4h1.9Z M10.6 14.2h2.8v4.4h-2.8Z" fill="#fff" fill-rule="evenodd"/></g></svg><svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#14120f"/><g transform="translate(2.4 2.4) scale(.8)"><path d="M7.8 5.4h8.4v13.2H7.8Z M9.5 7.1h1.9v1.8H9.5Z M12.6 7.1h1.9v1.8h-1.9Z M9.5 10.3h1.9v1.8H9.5Z M12.6 10.3h1.9v1.8h-1.9Z M9.5 13.5h1.9v1.8H9.5Z M12.6 13.5h1.9v1.8h-1.9Z M11 16.5h2v2.1h-2Z" fill="#fff" fill-rule="evenodd"/></g></svg></span>Homes</li>
+          <li><span class="syms"><svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#14120f"/><g transform="translate(2.4 2.4) scale(.8)"><path d="M12 5.6 4.6 9.6 12 13.6l7.4-4Z M7.6 12.7v2.9c0 1 2 2.1 4.4 2.1s4.4-1.1 4.4-2.1v-2.9L12 15.1Z M18.3 10.4h1v4.3h-1Z" fill="#fff" fill-rule="evenodd"/></g></svg><svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#14120f"/><g transform="translate(2.4 2.4) scale(.8)"><path d="M9.3 6.7a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0Z" fill="#fff" fill-rule="evenodd"/><path d="M11.1 9.6v4.7 M11.1 14.3l-1.9 4.2 M11.1 14.3l1.7 4.2 M11.1 10.6l3.5 1.9 M15.2 12.2v6.3" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></svg></span>Schools and care</li>
+          <li><span class="syms"><svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#14120f"/><g transform="translate(2.4 2.4) scale(.8)"><path d="M8.6 5.8h6.8a1.6 1.6 0 0 1 1.6 1.6v8.1H7V7.4a1.6 1.6 0 0 1 1.6-1.6Z M8.5 7.6h7v3.6h-7Z M8.3 12.7h1.8v1.3H8.3Z M13.9 12.7h1.8v1.3h-1.8Z M7.9 15.5h2.2v2.2H7.9Z M13.9 15.5h2.2v2.2h-2.2Z" fill="#fff" fill-rule="evenodd"/></g></svg><svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#14120f"/><g transform="translate(2.4 2.4) scale(.8)"><path d="M10 5.2h4a3 3 0 0 1 3 3v6a1.8 1.8 0 0 1-1.8 1.8H8.8A1.8 1.8 0 0 1 7 14.2v-6a3 3 0 0 1 3-3Z M8.7 8h6.6v3.3H8.7Z M8.7 13.5a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0Z M13.5 13.5a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0Z M9.1 16.6h1.6l-1.5 2.2H7.6Z M13.3 16.6h1.6l1.5 2.2h-1.6Z" fill="#fff" fill-rule="evenodd"/></g></svg></span>Bus stops and busy sidewalks</li>
           <li><i style="--c:#cc79a7"></i>Sidewalks near priority places</li>
         </ul>
-        <figcaption><span class="label">Conceptual rendering.</span> Not real data. Here the pins marked 1 are homes and a public housing campus, those marked 2 are a school and an older adult center, and those marked 3 are bus stops and a subway entrance.</figcaption>
+        <figcaption><span class="label">Conceptual rendering.</span> Not real data. Each pin carries the symbol the tool uses for that kind of place: homes and a public housing campus, a school and an older adult center, bus stops and a subway entrance.</figcaption>
       </figure>
     </div>
 
@@ -481,7 +480,7 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
       <div>
         <span class="step__n">03</span>
         <h3>Compare the shade, before and after</h3>
-        <p>The tool places the trees for the chosen combination, shows them at mature size, and compares the shade with the shade there today, hour by hour from 8 a.m. to 5 p.m. on a clear summer day. The shade analysis for streets and sidewalks comes from the Big Data in Architectural Research Lab at the Technion, whose Shade Index measures how much of a street is shaded.</p>
+        <p>The tool places the trees for the chosen combination, shows them at mature size, and compares the shade with the shade there today, hour by hour from 8 a.m. to 5 p.m. on a clear summer day. The Shade view marks the sidewalk that gains shade; holding the “Hold to see today” button shows the block as it is now, so the two can be compared at a glance. The shade analysis for streets and sidewalks comes from the Big Data in Architectural Research Lab at the Technion, whose Shade Index measures how much of a street is shaded.</p>
       </div>
       <figure>
         <div class="ba">
@@ -503,11 +502,11 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
       <div>
         <span class="step__n">04</span>
         <h3>See where it gets cooler</h3>
-        <p>For each combination, heat modeling with Infrared.city shows how much cooler the street would feel on a hot summer afternoon. One map shows the change from today. Because shadows move through the afternoon, and shaded pavement stays cooler and gives off less heat, the benefit reaches somewhat beyond the shade a tree casts at any one moment. Most of it stays close to the trees.</p>
+        <p>For each combination, heat modeling with Infrared.city shows how much cooler the street would feel on a hot summer afternoon. The map colors in blue the places that would feel cooler with the new trees, deeper blue where the change is larger; holding “Hold to see today” shows how hot each place feels now, from cool to hot. Because shadows move through the afternoon, and shaded pavement stays cooler and gives off less heat, the benefit reaches somewhat beyond the shade a tree casts at any one moment. Most of it stays close to the trees.</p>
       </div>
       <figure>
         <div class="frame"><img src="assets/heat-change.svg" loading="lazy" width="2200" height="1400" alt="The block with the new trees at mature size, under a grid colored by how much cooler each cell feels than today: the cells under and next to the new trees are coolest, and cells far from them do not change."><span class="chip label">Change from today</span></div>
-        <p class="says"><span class="label">What the tool will say, for example</span>About 2 °C cooler where new shade falls, on a hot July afternoon</p>
+        <p class="says"><span class="label">What the tool will say, for example</span>About 2 °F cooler where new shade falls, on a hot July afternoon</p>
         <div class="heatscale">
           <span>No change</span>
           <i aria-hidden="true"></i>
@@ -521,10 +520,10 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
       <div>
         <span class="step__n">05</span>
         <h3>See who would have to plant</h3>
-        <p>Much of the room for new canopy is off the street, on land the Parks Department does not control. The switches follow who would act: street trees need only NYC Parks, public land needs other public agencies, backyards and businesses need private owners, and paved ground can belong to either. Each combination shows how many of its trees fall in each of the six groups below, so a board leaves with conversations to start.</p>
+        <p>Much of the room for new canopy is off the street, on land the Parks Department does not control. The switches follow who would act: street trees need only NYC Parks, public land needs other public agencies, backyards and businesses need private owners, and paved ground can belong to either. Each combination says first who would plant the most of its trees, then how they split across the six groups below, so a board leaves with conversations to start.</p>
       </div>
       <figure>
-        <div class="frame"><img src="assets/who-plants.svg" loading="lazy" width="2200" height="1400" alt="The block with land and new trees colored by who controls the land, in six groups."></div>
+        <div class="frame"><img src="assets/who-plants.svg" loading="lazy" width="2200" height="1400" alt="The block with the new trees colored by who controls the land, in six groups."></div>
         <ul class="legend">
           <li><i style="--c:#0072b2"></i>Streets and sidewalks</li>
           <li><i style="--c:#882255"></i>Parks</li>

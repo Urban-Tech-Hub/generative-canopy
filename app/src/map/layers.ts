@@ -7,7 +7,7 @@
 
 import { COORDINATE_SYSTEM, type Layer, type PickingInfo } from "@deck.gl/core";
 import { BitmapLayer, IconLayer, LineLayer, PathLayer, ScatterplotLayer, SolidPolygonLayer } from "@deck.gl/layers";
-import { C, hex, START_COLORS, type RGBA } from "../lib/colors";
+import { C, hex, type RGBA } from "../lib/colors";
 import { gridBounds, linePath, outlinePaths, polygons, type PolyRecord } from "../lib/geom";
 import { fringePairs, pixelOffsets } from "../lib/raster";
 import { placeIcons } from "./icons";
@@ -50,7 +50,7 @@ export interface TreeSet {
 const prepared = new WeakMap<DistrictData, Prepared>();
 
 /** Index of the who-plants group (the six on the map) for each land class id. */
-function groupOfLandClass(cfg: AppConfig): Map<string, number> {
+export function groupOfLandClass(cfg: AppConfig): Map<string, number> {
   const out = new Map<string, number>();
   for (const lc of cfg.landClasses) out.set(lc.id, cfg.whoGroups.findIndex((g) => g.members.includes(lc.whoPlants)));
   return out;
@@ -154,7 +154,6 @@ export interface NewTrees {
   radius: Float32Array;
   trunk: Float32Array;
   whoColor: Uint8Array; // RGBA per tree, by who controls the land
-  startColor: Uint8Array; // RGBA per tree, by where-to-start band
 }
 
 const newTreeCache = new WeakMap<ResultArrays, NewTrees>();
@@ -169,8 +168,6 @@ export function newTrees(cfg: AppConfig, r: ResultArrays): NewTrees {
   const radius = new Float32Array(n);
   const trunk = new Float32Array(n * 6);
   const whoColor = new Uint8Array(n * 4);
-  const startColor = new Uint8Array(n * 4);
-  const bandColor = START_COLORS.map((c) => hex(c, 240));
   const group = groupOfLandClass(cfg);
   const clsColor = s.classes.map((cls) => hex(cfg.whoGroups[group.get(cls) ?? -1]?.color ?? "#8a8f8a", 235));
   for (let i = 0; i < n; i++) {
@@ -182,9 +179,8 @@ export function newTrees(cfg: AppConfig, r: ResultArrays): NewTrees {
     radius[i] = rr;
     trunk.set([x, y, 0, x, y, h - 1.6 * rr], i * 6);
     whoColor.set(clsColor[s.cls[i]], i * 4);
-    startColor.set(bandColor[Math.min(s.start?.[i] ?? 0, bandColor.length - 1)], i * 4);
   }
-  t = { n, pos3d, pos2d, radius, trunk, whoColor, startColor };
+  t = { n, pos3d, pos2d, radius, trunk, whoColor };
   newTreeCache.set(r, t);
   return t;
 }
@@ -227,24 +223,14 @@ export interface LayerContext {
   fresh: NewTrees | null; // null while results load, or when showing today
 }
 
-/** True where crowns are drawn as see-through outlines: the views about what lies under them. */
+/** True where crowns are see-through: the Shade and Heat views, which are about the ground under them. */
 export function isGhostCanopy(mode: Mode): boolean {
-  return mode === "shade" || mode === "heat" || mode === "who";
+  return mode === "shade" || mode === "heat";
 }
 
-const GHOST_FILL_ALPHA = 16;
-const ghostFills = new WeakMap<Uint8Array, Uint8Array>();
-
-/** The same per-tree colors with the faint ghost alpha, made once per color array. */
-function ghostFill(colors: Uint8Array): Uint8Array {
-  let out = ghostFills.get(colors);
-  if (!out) {
-    out = colors.slice();
-    for (let i = 3; i < out.length; i += 4) out[i] = GHOST_FILL_ALPHA;
-    ghostFills.set(colors, out);
-  }
-  return out;
-}
+/** How opaque a see-through crown is: today's trees faintest, new trees clearer, and the new trees
+ *  of a change view (in the highlight color) clearest, so what a setting adds still stands out. */
+export const GHOST_OPACITY = { today: 0.3, outside: 0.2, planted: 0.5, change: 0.62 };
 
 /** True where the change view shows the new trees in the highlight color (shade and heat). */
 export function isChangeHighlight(mode: Mode, view: View): boolean {
@@ -252,7 +238,7 @@ export function isChangeHighlight(mode: Mode, view: View): boolean {
 }
 
 export function buildLayers(ctx: LayerContext): Layer[] {
-  const { cfg, p, mode, fresh } = ctx;
+  const { p, mode, fresh } = ctx;
   const coords = { coordinateSystem: COORDINATE_SYSTEM.METER_OFFSETS, coordinateOrigin: p.origin };
   const layers: Layer[] = [];
 
@@ -300,21 +286,6 @@ export function buildLayers(ctx: LayerContext): Layer[] {
   }
 
   layers.push(ground("park", hex(C.park)), ground("plaza", hex(C.plaza)), ground("road", hex(C.road)));
-
-  if (mode === "who") {
-    layers.push(
-      new SolidPolygonLayer<PolyRecord<{ who: number }>>({
-        id: "lots-who",
-        ...coords,
-        data: p.lots,
-        getPolygon: (r) => r.polygon as never,
-        positionFormat: "XY",
-        getFillColor: (r) => (r.props.who >= 0 ? hex(cfg.whoGroups[r.props.who].color, 70) : [0, 0, 0, 0]),
-        parameters: FLAT,
-        updateTriggers: { getFillColor: cfg.whoGroups.map((w) => w.color).join() },
-      }),
-    );
-  }
 
   if (mode === "priorities") {
     layers.push(
@@ -423,25 +394,25 @@ export function buildLayers(ctx: LayerContext): Layer[] {
     }),
   );
 
-  // Today's canopy, then the new trees at mature size. In a change view today's canopy goes pale
-  // and the new trees take the highlight color, so what the strategy adds is the one thing that
-  // stands out. The who-plants and priorities steps keep their own colors.
-  // In the Priorities step the new trees are colored by where to start, on the same pale scene.
-  // Where the map is about the ground (shade, heat, who would plant) every crown is a ghost: an
-  // outline with a faint fill, so the sidewalks, heat and lots under the trees stay readable.
+  // Today's canopy, then the new trees at mature size, in green. In the Shade and Heat views today's
+  // canopy goes gray, so the new trees are what stands out; Who would plant colors the new trees
+  // by who controls the land.
+  // In the Shade and Heat views, which are about the ground, every crown keeps its 3D shape but is
+  // see-through (GHOST_OPACITY), so the sidewalks and heat under the trees stay readable.
   const highlight = isChangeHighlight(mode, ctx.view) && fresh !== null;
-  const startOrder = mode === "priorities" && fresh !== null;
   const ghost = isGhostCanopy(mode);
-  const muted = mode === "who" || highlight || startOrder;
+  const muted = mode === "who" || highlight;
   const todayColor = ghost
-    ? muted ? hex(C.todayCanopyGhost, 150) : hex(C.canopyText, 150)
+    ? muted ? hex(C.todayCanopyGhost) : hex(C.canopyText)
     : muted ? hex(C.todayCanopyMuted, 190) : hex(C.canopyText, 225);
-  layers.push(...treeLayers("trees-outside", coords, p.trees.outside, hex(C.outside, 70), null, false, "", ghost));
-  layers.push(...treeLayers("trees-today", coords, p.trees.inside, todayColor, null, true, "", ghost));
+  const g = (o: number) => (ghost ? o : null);
+  layers.push(...treeLayers("trees-outside", coords, p.trees.outside, hex(C.outside, ghost ? 255 : 70), null, false, "", g(GHOST_OPACITY.outside)));
+  layers.push(...treeLayers("trees-today", coords, p.trees.inside, todayColor, null, true, "", g(GHOST_OPACITY.today)));
   if (fresh) {
-    const perTree = mode === "who" ? fresh.whoColor : startOrder ? fresh.startColor : null;
-    const color = highlight ? hex(C.change, 235) : hex(C.canopy, 240);
-    layers.push(...treeLayers("trees-new", coords, fresh, color, perTree, true, mode, ghost, 1.5));
+    const perTree = mode === "who" ? fresh.whoColor : null;
+    // new trees are green everywhere; in Shade and Heat they are see-through, over gray today's trees
+    const color = hex(C.canopy, ghost ? 255 : 240);
+    layers.push(...treeLayers("trees-new", coords, fresh, color, perTree, true, mode, g(highlight ? GHOST_OPACITY.change : GHOST_OPACITY.planted)));
   }
 
   if (mode === "priorities") {
@@ -477,9 +448,9 @@ function treeLayers(
   colors: Uint8Array | null,
   trunks = true,
   colorKey = "",
-  ghost = false,
-  lineWidth = 1,
+  ghostOpacity: number | null = null,
 ): Layer[] {
+  const ghost = ghostOpacity !== null;
   const out: Layer[] = [];
   if (trunks) {
     out.push(
@@ -499,11 +470,8 @@ function treeLayers(
       }),
     );
   }
-  const fill = colors ? (ghost ? ghostFill(colors) : colors) : null;
-  const ghostColor: RGBA = [color[0], color[1], color[2], GHOST_FILL_ALPHA];
-  const Crowns = ghost ? ScatterplotLayer : CrownLayer;
   out.push(
-    new Crowns({
+    new CrownLayer({
       id,
       ...coords,
       data: {
@@ -511,24 +479,18 @@ function treeLayers(
         attributes: {
           getPosition: { value: t.pos3d, size: 3 },
           getRadius: { value: t.radius, size: 1 },
-          ...(fill ? { getFillColor: { value: fill, size: 4, normalized: true } } : {}),
-          ...(colors && ghost ? { getLineColor: { value: colors, size: 4, normalized: true } } : {}),
+          ...(colors ? { getFillColor: { value: colors, size: 4, normalized: true } } : {}),
         },
       } as never,
-      ...(fill ? {} : { getFillColor: ghost ? ghostColor : color }),
-      ...(ghost && !colors ? { getLineColor: color } : {}),
+      ...(colors ? {} : { getFillColor: color }),
       radiusUnits: "meters",
-      stroked: ghost,
-      lineWidthUnits: "pixels",
-      getLineWidth: lineWidth,
+      stroked: false,
       billboard: true,
       pickable: true,
-      // a ghost writes no depth, so the crowns behind it and the ground stay visible through it
+      opacity: ghostOpacity ?? 1,
+      // a see-through crown writes no depth, so the crowns behind it and the ground show through
       parameters: ghost ? { depthWriteEnabled: false } : {},
-      updateTriggers: {
-        getFillColor: `${colors ? `per-tree:${colorKey}` : color.join()}:${ghost}`,
-        getLineColor: `${colors ? `per-tree:${colorKey}` : color.join()}:${ghost}`,
-      },
+      updateTriggers: { getFillColor: colors ? `per-tree:${colorKey}` : color.join() },
     }),
   );
   return out;
@@ -544,7 +506,7 @@ export function tooltip(cfg: AppConfig, d: DistrictData | null, r: ResultArrays 
       const who = cfg.whoPlants.find((w) => w.id === cls?.whoPlants);
       const size = cfg.treeSizes[s.size[index]];
       return {
-        text: `New tree\n${size?.label ?? s.sizes[s.size[index]]}: ${size?.crownDiameterM} m crown at maturity\n${cls?.label ?? ""}\nWho would plant: ${who?.whoWouldPlant ?? ""}${s.paved?.[index] ? "\nOn paved ground that would be opened up" : ""}\nWhere to start: ${(cfg.startOrder.bands[s.start?.[index] ?? 0] ?? "").toLowerCase()}`,
+        text: `New tree\n${size?.label ?? s.sizes[s.size[index]]}: ${size?.crownDiameterM} m crown at maturity\n${cls?.label ?? ""}\nWho would plant: ${who?.whoWouldPlant ?? ""}${s.paved?.[index] ? "\nOn paved ground that would be opened up" : ""}`,
       };
     }
     if ((id === "trees-today" || id === "trees-outside") && d) {

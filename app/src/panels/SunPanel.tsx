@@ -1,31 +1,29 @@
-// Time of day on the design day (the mock-up's sun panel). Shown with the shade step only:
-// felt heat is one afternoon figure and has no hour.
+// Time of day on the design day, inside the Shade topic of the results panel: felt heat is one
+// afternoon figure and has no hour, so the control belongs to shade only.
 
 import { formatHour } from "../lib/sun";
 import { useStore } from "../state/store";
 
-export function SunPanel() {
+export function HourControl() {
   const cfg = useStore((s) => s.cfg)!;
   const hour = useStore((s) => s.hour);
   const district = useStore((s) => s.district);
-  const mode = useStore((s) => s.mode);
   const setHour = useStore.getState().setHour;
   const hours = cfg.hours;
-  if (mode !== "shade") return null;
 
   const i = Math.max(0, hours.indexOf(hour));
   const elev = district?.meta.sun[i]?.elevation ?? null;
-  // the sun's path over the hours shown, drawn like the mock-up
+  // the sun's path over the hours shown
   const t = i / (hours.length - 1);
   const bx = (1 - t) ** 2 * 6 + 2 * (1 - t) * t * 125 + t ** 2 * 244;
   const by = (1 - t) ** 2 * 30 + 2 * (1 - t) * t * -18 + t ** 2 * 30;
 
   return (
-    <section className="panel panel--sun" aria-label="Time of day">
+    <div className="hour" role="group" aria-label="Time of day">
       <p>
         <b>{formatHour(hours[i])}</b>
         <em>{cfg.designDay.label}</em>
-        {elev !== null && <small className="label">Sun {elev.toFixed(1)}°</small>}
+        {elev !== null && <small className="label">Sun {elev.toFixed(0)}°</small>}
       </p>
       <svg viewBox="0 0 250 34" fill="none" aria-hidden="true">
         <path d="M6 30 Q125 -18 244 30" stroke="#e8b54a" strokeWidth="1" />
@@ -46,6 +44,6 @@ export function SunPanel() {
         <span>{formatHour(hours[0]).replace(":00", "")}</span>
         <span>{formatHour(hours[hours.length - 1]).replace(":00", "")}</span>
       </div>
-    </section>
+    </div>
   );
 }

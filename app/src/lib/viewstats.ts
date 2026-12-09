@@ -116,6 +116,9 @@ export interface ViewInputs {
   quad: Quad;
   /** New tree sites, decimeters from the district origin. */
   sites: { x: number[]; y: number[] };
+  /** Optional: each site's who-would-plant group (index, -1 for none) and how many groups. */
+  siteGroup?: ArrayLike<number>;
+  groups?: number;
   /** Afternoon-window shade per sidewalk cell, 0..255, today and with the new trees. */
   shadeToday: Uint8Array;
   shadeAfter: Uint8Array;
@@ -130,6 +133,8 @@ export interface ViewStats {
   districtShare: number;
   areaM2: number;
   trees: number;
+  /** New trees in view per who-would-plant group, when siteGroup was given. */
+  treesByGroup: number[];
   /** Share of sidewalk in shade, 0..1, or null when no sidewalk is in view. */
   shadeToday: number | null;
   shadeAfter: number | null;
@@ -159,7 +164,13 @@ export function viewStats(v: ViewInputs): ViewStats {
   }
 
   let trees = 0;
-  for (let i = 0; i < v.sites.x.length; i++) if (hit(v.sites.x[i] / 10, v.sites.y[i] / 10)) trees++;
+  const treesByGroup = new Array<number>(v.groups ?? 0).fill(0);
+  for (let i = 0; i < v.sites.x.length; i++) {
+    if (!hit(v.sites.x[i] / 10, v.sites.y[i] / 10)) continue;
+    trees++;
+    const gi = v.siteGroup?.[i] ?? -1;
+    if (gi >= 0 && gi < treesByGroup.length) treesByGroup[gi]++;
+  }
 
   let sw = 0, today = 0, after = 0;
   for (let i = 0; i < ix.swX.length; i++) {
@@ -180,6 +191,7 @@ export function viewStats(v: ViewInputs): ViewStats {
     districtShare: ix.insideCells > 0 ? cells / ix.insideCells : 0,
     areaM2: cells * g.cell * g.cell,
     trees,
+    treesByGroup,
     shadeToday: sw > 0 ? today / sw / 255 : null,
     shadeAfter: sw > 0 ? after / sw / 255 : null,
     heatChangeC: hc > 0 ? (dHeat / hc / 255) * (v.rangeC[1] - v.rangeC[0]) : null,

@@ -10,9 +10,10 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useMemo, useRef } from "react";
 import { C, COOLER_LUT, HEAT_LUT, SHADE_LUT } from "../lib/colors";
 import { bbox, lngLatToOffset, offsetToLngLat } from "../lib/geom";
-import { coolerValues, paint, paintGain, paintPriority, sidewalkShade, spread } from "../lib/raster";
+import { coolerValues, paint, paintPriority, paintShadeWithGain, sidewalkShade, spread } from "../lib/raster";
+import type { DistrictData } from "../lib/types";
 import type { Quad } from "../lib/viewstats";
-import { usePlaceholderResults, useStore } from "../state/store";
+import { usePlaceholderResults, useStore, useView } from "../state/store";
 import { buildLayers, newTrees, prepare, priorityComponentMask, tooltip } from "./layers";
 
 const STYLE: maplibregl.StyleSpecification = {
@@ -38,12 +39,11 @@ export function MapView() {
   // the planted trees do not flash away. Never after a failed read.
   const shown = usePlaceholderResults();
   const mode = useStore((s) => s.mode);
-  const view = useStore((s) => s.view);
+  const view = useView();
   const hour = useStore((s) => s.hour);
 
   // results belong to the district on screen only once both have loaded
   const result = shown && d && shown.summary.district.id === d.meta.id ? shown.arrays : null;
-  const heatRange = shown?.summary.heat.rangeC;
   const showAfter = view !== "today" && result !== null;
   const showChange = view === "change" && result !== null;
 
@@ -59,14 +59,14 @@ export function MapView() {
       attributionControl: false,
       canvasContextAttributes: { antialias: true },
     });
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
-    map.addControl(new maplibregl.ScaleControl({ unit: "imperial" }), "bottom-right");
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-left");
+    map.addControl(new maplibregl.ScaleControl({ unit: "imperial" }), "bottom-left");
     map.addControl(
       new maplibregl.AttributionControl({
         compact: true,
         customAttribution: "NYC DCP, NYC OTI, NYC Parks, TNC / UVM canopy 2021 · see About the data",
       }),
-      "bottom-right",
+      "bottom-left",
     );
     const overlay = new MapboxOverlay({ interleaved: false, layers: [] });
     map.addControl(overlay as unknown as maplibregl.IControl);
@@ -93,13 +93,26 @@ export function MapView() {
       useStore.getState().setViewQuad(viewQuad(map, d.meta.origin));
     };
     const onUrl = (e: Event) => jumpToCamera(map, (e as CustomEvent<string | null>).detail);
+    // "Jump to" a place, and back to the whole district (also after "Clear choices")
+    const onFly = (e: Event) => {
+      const { lon, lat, zoom } = (e as CustomEvent<{ lon: number; lat: number; zoom: number }>).detail;
+      map.flyTo({ center: [lon, lat], zoom, pitch: PITCH_3D, bearing: BEARING_3D, duration: 1400, essential: true });
+    };
+    const onFit = () => {
+      const d = useStore.getState().district;
+      if (d) fitDistrict(map, d, true);
+    };
     map.on("moveend", onMove);
     map.on("resize", onMove);
     window.addEventListener("canopy:camera", onUrl);
+    window.addEventListener("canopy:fly", onFly);
+    window.addEventListener("canopy:fit", onFit);
     return () => {
       map.off("moveend", onMove);
       map.off("resize", onMove);
       window.removeEventListener("canopy:camera", onUrl);
+      window.removeEventListener("canopy:fly", onFly);
+      window.removeEventListener("canopy:fit", onFit);
     };
   }, []);
 
@@ -108,12 +121,7 @@ export function MapView() {
     const map = mapRef.current;
     if (!map || !d) return;
     if (jumpToCamera(map, useStore.getState().camera)) return;
-    const [x0, y0, x1, y1] = bbox(d.meta.boundary);
-    const sw = offsetToLngLat(d.meta.origin, x0, y0);
-    const ne = offsetToLngLat(d.meta.origin, x1, y1);
-    const wide = window.innerWidth > 900;
-    const cam = map.cameraForBounds([sw, ne], { padding: wide ? { top: 60, bottom: 60, left: 280, right: 340 } : 24 });
-    if (cam) map.jumpTo({ ...cam, zoom: (cam.zoom ?? 13) + 0.35, pitch: PITCH_3D, bearing: BEARING_3D });
+    fitDistrict(map, d, false);
   }, [d]);
 
   // The view on the ground, for the in-view figures. A jump to where the camera already is
@@ -145,7 +153,7 @@ export function MapView() {
       if (!showAfter) paint(p.swRgba, p.swOffsets, today, SHADE_LUT);
       else {
         const planted = sidewalkShade(d.shadeBase, d.sidewalk.length, hi, [hi], { pos: result!.shadePos, values: result!.shadeAfter });
-        if (showChange) paintGain(p.swRgba, p.swOffsets, today, planted);
+        if (showChange) paintShadeWithGain(p.swRgba, p.swOffsets, today, planted, SHADE_LUT);
         else paint(p.swRgba, p.swOffsets, planted, SHADE_LUT);
       }
     } else return null;
@@ -153,20 +161,26 @@ export function MapView() {
     return new ImageData(p.swRgba, g.nx, g.ny);
   }, [cfg, d, p, mode, hour, showAfter, showChange, result]);
 
+  const heatRange = shown?.summary.heat.rangeC;
+  const noNewTrees = (shown?.summary.trees.new ?? 0) === 0;
   const heatImage = useMemo(() => {
     if (!d || !p || mode !== "heat") return null;
     const g = d.meta.grid10;
-    if (showChange) {
-      // heat bytes run 0..255 over the summary's range (the config's stand-in range as a fallback)
+    if (!showAfter || noNewTrees) {
+      // today (held, or nothing switched on): the felt-heat surface as it is, cool blue to hot red
+      paint(p.heatRgba, p.heatOffsets, d.heatBase, HEAT_LUT);
+    } else {
+      // with new trees: only where the street feels cooler, in blue, deeper the cooler. Changes
+      // smaller than about-the-same are left out, as the panel reads them "about the same".
+      // Heat bytes run 0..255 over the summary's range (the config's stand-in range as a fallback).
       const [lo, hi] = heatRange ?? cfg.heatDisplay.standinRangeC;
       const bytesPerC = 255 / (hi - lo);
-      const fullScale = cfg.heatDisplay.changeScaleC * bytesPerC;
-      // smaller changes read "about the same" in the headline, so the map leaves them out too
-      const minCooler = cfg.heatDisplay.aboutTheSameC * bytesPerC;
-      paint(p.heatRgba, p.heatOffsets, coolerValues(d.heatBase, result!.heatAfter, fullScale, minCooler), COOLER_LUT);
-    } else paint(p.heatRgba, p.heatOffsets, showAfter ? result!.heatAfter : d.heatBase, HEAT_LUT);
+      const cooler = coolerValues(d.heatBase, result!.heatAfter, cfg.heatDisplay.changeScaleC * bytesPerC, cfg.heatDisplay.aboutTheSameC * bytesPerC);
+      paint(p.heatRgba, p.heatOffsets, cooler, COOLER_LUT);
+    }
     return new ImageData(p.heatRgba, g.nx, g.ny);
-  }, [cfg, d, p, mode, showAfter, showChange, result, heatRange]);
+  }, [cfg, d, p, mode, showAfter, noNewTrees, result, heatRange]);
+
 
   const fresh = useMemo(() => (result && showAfter ? newTrees(cfg, result) : null), [cfg, result, showAfter]);
 
@@ -193,6 +207,19 @@ function viewQuad(map: maplibregl.Map, origin: { lon: number; lat: number }): Qu
     const ll = map.unproject(pt);
     return lngLatToOffset(origin, ll.lng, ll.lat);
   });
+}
+
+/** The whole district in view, clear of the side panels; flown to, or jumped to on load. */
+function fitDistrict(map: maplibregl.Map, d: DistrictData, fly: boolean) {
+  const [x0, y0, x1, y1] = bbox(d.meta.boundary);
+  const sw = offsetToLngLat(d.meta.origin, x0, y0);
+  const ne = offsetToLngLat(d.meta.origin, x1, y1);
+  const wide = window.innerWidth > 900;
+  const cam = map.cameraForBounds([sw, ne], { padding: wide ? { top: 60, bottom: 60, left: 280, right: 340 } : 24 });
+  if (!cam) return;
+  const to = { ...cam, zoom: (cam.zoom ?? 13) + 0.35, pitch: PITCH_3D, bearing: BEARING_3D };
+  if (fly) map.flyTo({ ...to, duration: 1200, essential: true });
+  else map.jumpTo(to);
 }
 
 function jumpToCamera(map: maplibregl.Map, cam: string | null): boolean {

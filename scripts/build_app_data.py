@@ -3,7 +3,7 @@
 Reads package/<cd>/vectors_<cd>.gpkg and tree_canopy_2021_<cd>.gpkg and writes, under
 build/app-data/ (the same layout as the S3 data bucket):
 
-    data/v1/config.json                    config/app.json + the dataset registry, for browsers
+    data/v1/config.json                    config/app.json + the dataset registry + config/jump_to.json, for browsers
     data/v1/<cd>/meta.json                 frame, grids, sun, district stats
     data/v1/<cd>/{buildings,ground,lots,trees,places}.json   base layers (decimeters, local frame);
                                            buildings and trees carry in = 1 inside the district line
@@ -652,7 +652,10 @@ def main():
         if a.cd and d["id"] not in a.cd:
             continue
         build_district(cfg, d, store)
-    write_json(store, f"data/{cfg['dataVersion']}/config.json", {**cfg, "datasets": reg["datasets"]})
+    # the "Jump to" places per district (scripts/build_jump_to.py), when they have been built
+    jump = ROOT / "config" / "jump_to.json"
+    jump_to = {k: v for k, v in json.loads(jump.read_text()).items() if not k.startswith("_")} if jump.exists() else {}
+    write_json(store, f"data/{cfg['dataVersion']}/config.json", {**cfg, "datasets": reg["datasets"], "jumpTo": jump_to})
     log("wrote", a.out)
 
 

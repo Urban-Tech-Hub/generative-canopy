@@ -7,12 +7,12 @@ The `Plan ref` column is for matching each entry to the planning documents.
 | Status | Meaning | Count |
 |---|---|---|
 | packaged | Real data in the v1.1 package, used as is | 11 |
-| fetched | Real data read from its source when the tool's data is built; not in the package | 3 |
+| fetched | Real data read from its source when the tool's data is built; not in the package | 7 |
 | derived | Computed here from packaged data | 1 |
 | approximate | Stand-in built from real data until the proper source is fetched | 7 |
 | synthetic | Made up so the tool runs end to end; replace before any real use | 4 |
 | planned | Will be used; not wired in yet | 3 |
-| candidate | Under discussion | 2 |
+| candidate | Under discussion | 1 |
 
 ## Packaged
 
@@ -37,6 +37,10 @@ The `Plan ref` column is for matching each entry to the planning documents.
 | **Borough boundaries (water areas excluded)** `borough-boundaries` | NYC DCP, live at build (Dec 2026) | NYC Open Data gthc-hcne | surrounding city (land outside the district) | context.json | Shown as flat light-gray context only, simplified to about 10 m. Land outside the five boroughs is not shown. |  |
 | **Street centerlines (CSCL)** `street-centerline` | NYC OTI, live at build (Dec 2026) | NYC Open Data inkn-q76z, rw_type 1, 2, 3 and 9 (streets, highways, bridges, ramps) | surrounding city (streets within 3.5 km of the district) | context.json | Shown as thin gray lines that fade with distance. Not used for any figure; the district's own streets come from LION and the roadbed polygons. |  |
 | **Street tree planting spaces** `planting-spaces` | NYC Parks Forestry, updated through Jul 2026 (fetched Dec 8, 2026) | Forestry Planting Spaces, NYC Open Data 82zj-84is, rows tagged to each district's community board. Fetch with scripts/planting_land.py --fetch | street-tree sites: every street space Parks records as Empty (the Street trees switch) |  | Only spaces Parks already records. New tree pits cut into sidewalks that have none are not counted. Status Empty - DNP (do not plant) is left out. |  |
+| **Heat Vulnerability Index** `heat-vulnerability` | NYC DOHMH, fetched Dec 9, 2026 | Heat Vulnerability Index Rankings by ZIP code area (ZCTA 2020), NYC Open Data 4mhf-duep; ZIP code areas from Modified ZCTA boundaries, pri4-ifjk. Fetch with scripts/build_jump_to.py --fetch | the Jump to list: each neighborhood's index, 1 to 5, carried from ZIP code areas by area | config.json (jumpTo) | Ranked by ZIP code area, not neighborhood: a neighborhood's value is the area-weighted average, rounded. Not used as a priority weight. |  |
+| **Neighborhood Tabulation Areas 2020** `nta-2020` | NYC DCP, 2020 boundaries (fetched Dec 9, 2026) | NYC Open Data 9nt8-h7nd; tree cover per NTA from TNC Practical Canopy 2026 summary tables. Fetch with scripts/build_jump_to.py --fetch | the Jump to list: residential neighborhoods at least 30% inside the district, least tree cover first | config.json (jumpTo) | Tree cover is TNC's 2021 figure for the whole neighborhood, which may reach past the district. |  |
+| **Subway stations** `subway-stations` | MTA, fetched Dec 9, 2026 | MTA Subway Stations, data.ny.gov 39hk-dx4f. Fetch with scripts/build_jump_to.py --fetch | the Jump to list: stations inside the district, most lines first, a station complex once | config.json (jumpTo) | Daytime routes only. |  |
+| **Pedestrian plazas** `dot-pedestrian-plazas` | NYC DOT, as packaged | DOT Pedestrian Plazas, layer dot_pedestrian_plazas in each district package | the Jump to list: plazas inside the district (with the district's largest parks, from Parks properties) | config.json (jumpTo) |  |  |
 
 ## Derived
 
@@ -78,4 +82,3 @@ The `Plan ref` column is for matching each entry to the planning documents.
 | Dataset | Provider, vintage | Source | Used for | App files | Caveats | Plan ref |
 |---|---|---|---|---|---|---|
 | **Environmental Justice Areas** `ej-areas` | NYC Mayor's Office of Climate and Environmental Justice,  | to discuss | possible equity weighting or display |  | The landing page cites EJ-area canopy figures; not used by the tool yet. |  |
-| **Heat Vulnerability Index** `heat-vulnerability` | NYC DOHMH,  | to discuss | possible priority weighting |  |  |  |

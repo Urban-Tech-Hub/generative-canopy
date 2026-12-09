@@ -77,3 +77,38 @@ export function canopyAfter(s: Pick<Summary, "canopy" | "goal">): string {
   const tenth = Math.round(x * 10) / 10;
   return pct1(tenth >= s.goal.pct ? Math.floor(x * 10) / 10 : tenth);
 }
+
+/** Below this change (5 points) the words show one figure, so rounding never makes a jump. */
+const SHARE_STEP = 0.05;
+
+/**
+ * A share before and after, in the "4 in 10" words a board member would say aloud. When both
+ * round to the same words, or the change is under 5 points (33% to 36% would otherwise read
+ * "3 in 10 → 4 in 10"), the after figure stands alone and `more` says whether it still rose.
+ */
+export function shareChange(today: number, after: number): { today: string; after: string; same: boolean; more: boolean } {
+  const a = inTen(today);
+  const b = inTen(after);
+  return { today: a, after: b, same: a === b || Math.abs(after - today) < SHARE_STEP, more: after - today >= 0.005 };
+}
+
+/** The switches that are on, as words in a sentence: "street-tree sites and public land". */
+export function listWords(labels: string[]): string {
+  const w = labels.map((l) => l.charAt(0).toLowerCase() + l.slice(1));
+  if (w.length <= 1) return w.join("");
+  return `${w.slice(0, -1).join(", ")} and ${w[w.length - 1]}`;
+}
+
+/**
+ * A rise in a share as a percent increase over today: 33% to 36% is "+9%". Below 1% of today the
+ * increase is meaningless, so it is given in points instead ("+0.4 points", relative null).
+ */
+export function shareRise(today: number, after: number): { relative: number | null; words: string } {
+  const d = after - today;
+  if (Math.abs(d) < 0.0005) return { relative: 0, words: "No change" };
+  if (today < 0.01) return { relative: null, words: `${d > 0 ? "+" : "−"}${Math.abs(d * 100).toFixed(1)} points` };
+  const r = d / today;
+  const n = Math.abs(r * 100);
+  const words = `${r > 0 ? "+" : "−"}${n < 1 ? n.toFixed(1) : Math.round(n)}%`;
+  return { relative: r, words };
+}

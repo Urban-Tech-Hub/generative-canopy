@@ -362,18 +362,19 @@ def build_scene() -> Scene:
             else:
                 rowhouses(sc, rng, x0, x1, y0, "S")
                 rowhouses(sc, rng, x0, x1, y1, "N")
-    # priority places: (priority number, x, y, height of the pin's foot). The numbers are the
-    # tool's three priority sliders (config/app.json, priorities), so several pins share one:
-    #   1 homes, 2 schools and care, 3 bus stops and busy sidewalks
+    # priority places: (kind of place, x, y, height of the pin's foot). Each pin carries the
+    # symbol the tool uses for that kind of place (GLYPHS); the three priorities gather them:
+    # homes (home, public housing), schools and care (school, older adult center), bus stops and
+    # busy sidewalks (bus stop, subway entrance)
     sc.places = [
-        (1, 100, 97, 10),  # a row of homes
-        (1, 44, 138, 11),  # more homes
-        (1, 214, 146, 0),  # public housing campus
-        (2, 215, 43, 17),  # school
-        (2, 30, 27.5, 0),  # older adult center, in a storefront
-        (3, 58, 27, 0),  # bus stop
-        (3, 236, 3, 0),  # bus stop
-        (3, 137, 27.5, 0),  # subway entrance
+        ("home", 100, 97, 10),  # a row of homes
+        ("home", 44, 138, 11),  # more homes
+        ("public_housing", 214, 146, 0),  # public housing campus
+        ("school", 215, 43, 17),  # school
+        ("older_adult_center", 30, 27.5, 0),  # older adult center, in a storefront
+        ("bus_stop", 58, 27, 0),  # bus stop
+        ("bus_stop", 236, 3, 0),  # bus stop
+        ("subway_entrance", 137, 27.5, 0),  # subway entrance
     ]
     return sc
 
@@ -553,12 +554,51 @@ STYLE = """
 .n0{stroke:#3f9418}.n1{stroke:#62bd31}.n2{stroke:#93d968}
 .g0{stroke:#858d85}.g1{stroke:#9ea69e}.g2{stroke:#bcc3bc}
 .pin{fill:#14120f;stroke:#f6f8f6;stroke-width:4}.stem{stroke:#14120f;stroke-width:4}
-.num{fill:#f6f8f6;font:700 34px "Helvetica Neue",Arial,Helvetica,sans-serif;text-anchor:middle}
+.gf{fill:#f6f8f6;fill-rule:evenodd}.gs{fill:none;stroke:#f6f8f6;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 """
 for _k, _c in OWNERS.items():
     STYLE += f".o-{_k}{{fill:{_c};opacity:.34}}"
     STYLE += f".{_k}0{{stroke:{mix(_c, '#000000', 0.28)}}}.{_k}1{{stroke:{_c}}}"
     STYLE += f".{_k}2{{stroke:{mix(_c, '#ffffff', 0.38)}}}"
+
+
+# Pictograms on a 24 x 24 box, as in app/src/map/icons.ts (keep the two in step), plus a house
+# for homes, which the tool marks by lot rather than with a pin.
+GLYPHS = {
+    "home": {"fill": "M12 5.2 5.2 11.2h1.9v7.4h9.8v-7.4h1.9Z M10.6 14.2h2.8v4.4h-2.8Z"},
+    "bus_stop": {
+        "fill": "M8.6 5.8h6.8a1.6 1.6 0 0 1 1.6 1.6v8.1H7V7.4a1.6 1.6 0 0 1 1.6-1.6Z M8.5 7.6h7v3.6h-7Z "
+        "M8.3 12.7h1.8v1.3H8.3Z M13.9 12.7h1.8v1.3h-1.8Z M7.9 15.5h2.2v2.2H7.9Z M13.9 15.5h2.2v2.2h-2.2Z",
+    },
+    "subway_entrance": {
+        "fill": "M10 5.2h4a3 3 0 0 1 3 3v6a1.8 1.8 0 0 1-1.8 1.8H8.8A1.8 1.8 0 0 1 7 14.2v-6a3 3 0 0 1 3-3Z "
+        "M8.7 8h6.6v3.3H8.7Z M8.7 13.5a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0Z "
+        "M13.5 13.5a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0Z M9.1 16.6h1.6l-1.5 2.2H7.6Z M13.3 16.6h1.6l1.5 2.2h-1.6Z",
+    },
+    "school": {
+        "fill": "M12 5.6 4.6 9.6 12 13.6l7.4-4Z M7.6 12.7v2.9c0 1 2 2.1 4.4 2.1s4.4-1.1 4.4-2.1v-2.9L12 15.1Z "
+        "M18.3 10.4h1v4.3h-1Z",
+    },
+    "older_adult_center": {
+        "fill": "M9.3 6.7a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0Z",
+        "stroke": "M11.1 9.6v4.7 M11.1 14.3l-1.9 4.2 M11.1 14.3l1.7 4.2 M11.1 10.6l3.5 1.9 M15.2 12.2v6.3",
+    },
+    "public_housing": {
+        "fill": "M7.8 5.4h8.4v13.2H7.8Z M9.5 7.1h1.9v1.8H9.5Z M12.6 7.1h1.9v1.8h-1.9Z M9.5 10.3h1.9v1.8H9.5Z "
+        "M12.6 10.3h1.9v1.8h-1.9Z M9.5 13.5h1.9v1.8H9.5Z M12.6 13.5h1.9v1.8h-1.9Z M11 16.5h2v2.1h-2Z",
+    },
+}
+
+
+def glyph(kind: str, cx: float, cy: float, size: float) -> str:
+    """The pictogram for a kind of place, centred on (cx, cy), size pixels across."""
+    g, k = GLYPHS[kind], size / 24
+    out = f'<g transform="translate({cx - 12 * k:.1f},{cy - 12 * k:.1f}) scale({k:.3f})">'
+    if "fill" in g:
+        out += f'<path class="gf" d="{g["fill"]}"/>'
+    if "stroke" in g:
+        out += f'<path class="gs" d="{g["stroke"]}"/>'
+    return out + "</g>"
 
 
 def render(sc, name, center, size, mode="canopy", new=True, label=""):
@@ -587,13 +627,7 @@ def render(sc, name, center, size, mode="canopy", new=True, label=""):
     )
     for geom, cls in sc.ground:
         add(cls, geom)
-    if mode == "owners":
-        for owner in OWNERS:
-            lots = [g for g, o in sc.lots if o == owner and g.intersects(area)]
-            if owner == "street":
-                lots.append(walks)
-            if lots:
-                add(f"o-{owner}", unary_union(lots))
+    # owners mode colors the new trees only, as the tool does; the land keeps its plain colors
     for cls, segs in sc.lines.items():
         d = "".join(
             "M{},{} {},{}".format(*view.p(*a), *view.p(*b))
@@ -682,9 +716,9 @@ def render(sc, name, center, size, mode="canopy", new=True, label=""):
     if mode == "priority":
         for n, x, y, z in sorted(sc.places, key=lambda q: -depth(q[1], q[2])):
             fx, fy = view.p(x, y, z)
-            el.append(f'<path class="stem" d="M{fx},{fy}v-58"/>')
-            el.append(f'<circle class="pin" cx="{fx}" cy="{fy - 84}" r="30"/>')
-            el.append(f'<text class="num" x="{fx}" y="{fy - 72}">{n}</text>')
+            el.append(f'<path class="stem" d="M{fx},{fy}v-66"/>')
+            el.append(f'<circle class="pin" cx="{fx}" cy="{fy - 108}" r="44"/>')
+            el.append(glyph(n, fx, fy - 108, 70))
     el.append("</svg>")
     path = OUT / f"{name}.svg"
     path.write_text("".join(el))
@@ -781,9 +815,9 @@ def main():
     render(sc, "heat-change", (150, 84), (2200, 1400), "heat-change", True,
            f"{block}, under a grid colored by how much cooler each cell feels with new trees at mature size: most of the change is close to the trees.")  # fmt: skip
     render(sc, "priority-places", (150, 84), (2200, 1400), "priority", False,
-           f"{block}; pins numbered one to three by priority mark places, and the sidewalks near them are highlighted.")  # fmt: skip
+           f"{block}; pins with a symbol for each kind of place (homes, public housing, a school, an older adult center, bus stops, a subway entrance), and the sidewalks near them highlighted.")  # fmt: skip
     render(sc, "who-plants", (150, 84), (2200, 1400), "owners", True,
-           f"{block}; land and new trees are colored by who controls the land.")  # fmt: skip
+           f"{block}; new trees are colored by who controls the land.")  # fmt: skip
     locator()
 
 
