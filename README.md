@@ -31,6 +31,27 @@ To change them, edit that file and run `scripts/deploy_site.sh`; to remove the g
 and run the same command. The page also carries `<meta name="robots" content="noindex">`
 until partners have reviewed it. The data-package page below stays on GitHub Pages.
 
+## Planning tool (staging, in progress)
+
+The interactive tool compares tree-planting strategies by the shade and heat relief they would
+deliver. Its code is in [`app/`](app/) (React + deck.gl), [`pipeline/`](pipeline/) (the
+scenario pipeline) and [`infra/app/`](infra/app/template.yaml) (a CloudFormation stack with its own
+CloudFront address, separate from the landing page). It uses real geometry from this package,
+with synthetic results for now.
+
+- [`docs/app/README.md`](docs/app/README.md): how it works, local development, and deploying from
+  a laptop with `scripts/deploy_app.sh`.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): quickstart for contributors: fork, environment, data, and
+  pull requests.
+- [`docs/app/integration.md`](docs/app/integration.md): where outside work plugs in, with the
+  [planting sites file format](docs/app/planting-sites-contract.md) and the
+  [placement engine API](docs/app/placement-api.md).
+- [`docs/app/datasets.md`](docs/app/datasets.md): the dataset registry, rendered from
+  `config/datasets.json`.
+- [`docs/app/shade-drop-contract.md`](docs/app/shade-drop-contract.md): the file format for the
+  Technion lab's shade results.
+- [`docs/app/WAITING-ON-YOU.md`](docs/app/WAITING-ON-YOU.md): steps that need an operator.
+
 ## What is delivered, per district
 
 | Requested | File | Source |

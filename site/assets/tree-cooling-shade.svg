@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 580" role="img" aria-label="A person in the shade of a tree: the crown stops the sun's rays, the pavement in its shadow stays cooler, and the leaves cool the air a little.">
+<!-- Drawn by scripts/draw_tree_cooling.py -->
+<style>
+.ray{fill:none;stroke:#e8b54a;stroke-width:6;stroke-linecap:round}
+.wave{fill:none;stroke:#d6542b;stroke-width:4;stroke-linecap:round;opacity:.85}
+.vap{fill:none;stroke:#0072b2;stroke-width:4;stroke-linecap:round;opacity:.75}
+.num{fill:#fbfcfb;font:700 23px "Helvetica Neue",Arial,sans-serif;text-anchor:middle}
+</style>
+<defs>
+<marker id="tip" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.6" markerHeight="3.6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e8b54a"/></marker>
+<marker id="vtip" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0072b2"/></marker>
+</defs>
+<rect width="600" height="580" fill="#fbfcfb"/>
+<rect y="500" width="600" height="80" fill="#e6e9e5"/>
+<rect y="500" width="600" height="16" fill="#e8b54a" opacity=".75"/>
+<path d="M244 243L454 321L329 500L64 500Z" fill="#0072b2" opacity=".07"/>
+<rect x="64" y="500" width="265" height="16" fill="#0072b2" opacity=".62"/>
+<path class="wave" d="M2 492q8-10 0-20t0-20"/><path class="wave" d="M369 492q8-10 0-20t0-20t0-20"/><path class="wave" d="M425 492q8-10 0-20t0-20"/>
+<circle cx="492" cy="62" r="70" fill="#e8b54a" opacity=".13"/><circle cx="492" cy="62" r="36" fill="#e8b54a" stroke="#7a5209" stroke-width="3"/><path d="M448 70L436 72M455 36L445 29M484 18L482 6M518 25L525 15M536 54L548 52M529 88L539 95" stroke="#7a5209" stroke-width="3" stroke-linecap="round"/>
+<rect x="341" y="358" width="16" height="142" fill="#5a5247"/>
+<ellipse cx="349" cy="282" rx="118" ry="86" fill="#6bc43a" stroke="#2a6f10" stroke-width="3"/>
+<path class="vap" marker-end="url(#vtip)" d="M231 241q-8-9 0-18t0-20"/>
+<path class="vap" marker-end="url(#vtip)" d="M269 205q-8-9 0-18t0-20"/>
+<path class="vap" marker-end="url(#vtip)" d="M322 186q-8-9 0-18t0-20"/>
+<path class="ray" marker-end="url(#tip)" d="M421 73L338 191"/>
+<path class="ray" marker-end="url(#tip)" d="M463 103L398 197"/>
+<path class="ray" marker-end="url(#tip)" d="M521 143L456 235"/>
+<g fill="#4a463e"><circle cx="259.3" cy="394.4" r="15.4"/><path d="M243.9 414.2h30.8l5.5 48.4h-9.9v37.4h-9.9v-33.0h-2.2v33.0h-9.9v-37.4h-9.9z"/></g>
+<g><circle cx="480" cy="267" r="19" fill="#14120f" stroke="#fbfcfb" stroke-width="3"/><text x="480" y="275" class="num">1</text></g>
+<g><circle cx="98" cy="474" r="19" fill="#14120f" stroke="#fbfcfb" stroke-width="3"/><text x="98" y="482" class="num">2</text></g>
+<g><circle cx="197" cy="197" r="19" fill="#14120f" stroke="#fbfcfb" stroke-width="3"/><text x="197" y="205" class="num">3</text></g>
+</svg>

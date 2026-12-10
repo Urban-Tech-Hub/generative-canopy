@@ -3,14 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Generative Canopy — Future shade, block by block</title>
-<meta name="description" content="Generative Canopy is a planning simulation, in development, that lets New York City community boards compare tree-planting strategies by the shade and heat relief they would deliver on each block.">
+<title>The Generative Canopy — A simulation of New York City’s future urban forest</title>
+<meta name="description" content="The Generative Canopy is a planning simulation, in development, that lets New York City community boards visualize strategies for tree canopy expansion and the shade and heat relief they could deliver on each block.">
 <!-- Preview: kept out of search engines until partners have reviewed the page. Remove the next line to allow indexing. -->
 <meta name="robots" content="noindex">
-<meta property="og:title" content="Generative Canopy">
-<meta property="og:description" content="Comparing tree-planting strategies by the shade and heat relief they deliver, block by block. A pilot in three New York City community districts.">
+<meta property="og:title" content="The Generative Canopy">
+<meta property="og:description" content="Comparing strategies for canopy expansion by the shade and heat relief they deliver, block by block. A pilot in three New York City community districts.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://generativecanopy.urbantech.info/">
+<meta property="og:image" content="https://generativecanopy.urbantech.info/assets/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
 :root {
@@ -73,13 +77,6 @@ h1, h2, h3 { margin: 0; font-weight: 700; letter-spacing: -0.01em; text-wrap: ba
 .welcome__credit { font-size: 15.5px; line-height: 1.55; color: var(--text-dim); margin: 0; padding-top: clamp(12px, 2.2vh, 18px); border-top: 1px solid var(--line); }
 .hero__note { position: absolute; z-index: 2; right: 18px; bottom: 14px; margin: 0; background: var(--panel); padding: 7px 11px; border-radius: var(--radius); font-size: 12px; }
 
-/* at a glance, the band right under the hero */
-.glance { background: var(--paper); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.glance dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
-.glance dl > div { padding: 26px 24px 26px 0; }
-.glance dl > div + div { padding-left: 24px; border-left: 1px solid var(--line); }
-.glance dt { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sun-text); margin-bottom: 6px; }
-.glance dd { margin: 0; font-size: 17px; line-height: 1.5; color: var(--text-dim); }
 
 /* definition rows, after Tree Folio's welcome panel */
 .rows { margin: 0; border-top: 1px solid var(--line); }
@@ -120,51 +117,80 @@ figure { margin: 0; }
 .frame > img { width: 100%; height: auto; }
 figcaption { margin-top: 14px; font-size: 15px; line-height: 1.5; color: var(--text-faint); }
 figcaption .label { font-size: 12px; margin-right: 4px; }
+.cooling { margin-top: 38px; max-width: 920px; }
+.steps-key { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; font-size: 15.5px; line-height: 1.5; color: var(--text-dim); }
+.steps-key li { display: grid; grid-template-columns: 28px 1fr; column-gap: 10px; }
+.steps-key i { font-style: normal; width: 28px; height: 28px; border-radius: 50%; background: var(--text); color: var(--paper); font-weight: 700; font-size: 15px; display: grid; place-items: center; }
+.steps-key b { display: block; color: var(--text); }
 .chip { position: absolute; top: 12px; left: 12px; background: var(--panel); border-radius: var(--radius); padding: 7px 11px; box-shadow: 0 4px 14px -6px #14181647; color: var(--text); }
 .ba { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 16px 0 0; padding: 0; font-size: 15px; color: var(--text-dim); }
 .legend li { display: flex; align-items: center; gap: 9px; }
 .legend i { flex: none; width: 15px; height: 15px; border-radius: 2px; background: var(--c); }
 .legend i.dot { border-radius: 50%; }
-.legend i.num { width: 22px; height: 22px; border-radius: 50%; background: var(--text); color: var(--bg); font: 700 12.5px/22px var(--font); text-align: center; font-style: normal; }
+.legend .syms { display: inline-flex; gap: 3px; flex: none; }
+.legend .sym { width: 22px; height: 22px; display: block; }
 
 /* felt-heat scale */
-.heatscale { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; margin: 18px 0 0; max-width: 620px; }
-.heatscale > span { font-weight: 700; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; }
-.heatscale > span:first-child { color: #2f6299; }
-.heatscale > span:last-child { color: #a8461d; }
-.heatscale i { height: 16px; border-radius: 2px; opacity: .8; background: linear-gradient(90deg, #3a6fa8, #8ab6d6 25%, #f3e3a3 50%, #f2a766 75%, #d6542b); }
+.heatscale { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; margin: 18px 0 0; max-width: 520px; }
+.heatscale > span { font-weight: 700; font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-faint); }
+.heatscale > span:last-child { color: #2f6299; }
+.heatscale i { height: 16px; border-radius: 2px; opacity: .8; border: 1px solid var(--line); background: linear-gradient(90deg, #eceeea, #8ab6d6 50%, #3a6fa8); }
+.says { margin: 18px 0 0; font-size: 22px; line-height: 1.3; font-weight: 700; color: var(--text); }
+.says .label { display: block; margin: 0 0 6px; font-weight: 700; }
 
 /* the mocked-up tool */
-.ui { aspect-ratio: 16 / 10.6; }
+.ui { aspect-ratio: 16 / 13.4; }
 .ui > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% 55%; }
 .panel { position: absolute; background: var(--panel); box-shadow: var(--shadow-panel); border-radius: var(--radius); padding: 15px 17px; font-size: 13px; line-height: 1.4; color: var(--text-dim); }
 .panel .label { font-size: 10.5px; margin: 0 0 7px; }
-.panel--title { top: 14px; left: 14px; width: 178px; }
-.panel--title b { display: block; font-size: 22px; line-height: 1.05; font-weight: 400; color: var(--text); margin-bottom: 14px; }
-.panel--title b span { color: var(--canopy-text); }
-.panel--title strong { display: block; font-size: 14.5px; line-height: 1.3; color: var(--text); }
-.panel--pick { top: 14px; right: 14px; width: 252px; }
-.seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line-strong); border-radius: var(--radius); margin-bottom: 14px; font-size: 11.5px; text-align: center; }
+.panel .ttl { display: block; font-size: 20px; line-height: 1.05; font-weight: 400; color: var(--text); margin-bottom: 12px; }
+.panel .ttl span { color: var(--canopy-text); }
+.panel .hint { margin: -3px 0 4px; font-size: 11.5px; line-height: 1.35; color: var(--text-faint); }
+.panel--pick { top: 14px; left: 14px; width: 236px; }
+.panel--res { top: 14px; right: 14px; width: 236px; }
+.panel--res .lead { margin: 0; font-size: 13px; line-height: 1.4; color: var(--text); }
+.panel--res .lead strong { font-weight: 700; }
+.panel--res .lead .g { color: var(--canopy-text); }
+.topics { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.topics li { padding: 6px 8px; border-bottom: 1px solid var(--line); border-left: 3px solid transparent; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); }
+.topics li.on { border-left-color: var(--c); background: color-mix(in srgb, var(--c) 10%, transparent); color: var(--text); }
+.topics li div { margin-top: 5px; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.topics li b { display: block; font-size: 20px; line-height: 1.1; color: var(--text); }
+.topics li span { display: block; font-size: 11.5px; line-height: 1.35; color: var(--text-dim); }
+.topics li em { display: flex; align-items: center; gap: 4px; margin-top: 5px; font-style: normal; font-size: 10.5px; color: var(--text-faint); }
+.topics li em i { width: 9px; height: 9px; border-radius: 2px; margin-left: 4px; }
+.topics li em i:first-child { margin-left: 0; }
+.seg--2 { grid-template-columns: repeat(2, 1fr); margin-bottom: 8px; font-size: 10.5px; }
+.seg--2 span { white-space: nowrap; }
+.topics li em { flex-wrap: wrap; row-gap: 3px; }
+.panel .jump { margin: -4px 0 12px; padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius); font-size: 11px; color: var(--text-dim); }
+.panel .clear { margin: 8px 0 0; padding: 4px 6px; border: 1px dashed var(--line-strong); border-radius: var(--radius); font-size: 11px; text-align: center; color: var(--text-dim); }
+.topics li small.hr { display: block; margin-top: 3px; font-size: 10.5px; color: var(--text-faint); }
+.topics li em i.dot { border-radius: 50%; }
+.panel--res .more { margin: 8px 0 0; font-size: 11.5px; font-weight: 700; color: var(--canopy-text); text-align: center; }
+.holdpill { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px 6px 9px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line-strong); box-shadow: var(--shadow-panel); font-size: 12px; font-weight: 700; color: var(--text); }
+.holdpill svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line-strong); border-radius: var(--radius); margin-bottom: 12px; font-size: 11.5px; text-align: center; }
 .seg span { padding: 5px 2px; }
 .seg span + span { border-left: 1px solid var(--line-strong); }
 .seg .on { background: var(--text); color: var(--bg); }
-.opts { list-style: none; margin: 0 0 14px; padding: 0; border-top: 1px solid var(--line); }
-.opts li { position: relative; padding: 7px 0 7px 22px; border-bottom: 1px solid var(--line); }
-.opts li::before { content: ""; position: absolute; left: 1px; top: 10px; width: 11px; height: 11px; border: 1px solid var(--line-strong); border-radius: 50%; }
+.opts { list-style: none; margin: 0 0 12px; padding: 0; border-top: 1px solid var(--line); }
+.opts li { position: relative; padding: 6px 0 6px 22px; border-bottom: 1px solid var(--line); }
+.opts li::before { content: ""; position: absolute; left: 1px; top: 9px; width: 11px; height: 11px; border: 1px solid var(--line-strong); border-radius: 50%; }
 .opts li.on::before { border-color: var(--canopy-text); background: radial-gradient(var(--canopy-text) 42%, transparent 46%); }
 .opts b { display: block; font-size: 13px; color: var(--text); font-weight: 500; }
 .opts span { font-size: 11.5px; color: var(--text-faint); }
-.slide { display: grid; grid-template-columns: 100px 1fr; align-items: center; gap: 10px; font-size: 11.5px; margin-top: 6px; }
-.slide i { position: relative; height: 2px; background: var(--line-strong); }
-.slide i::after { content: ""; position: absolute; top: -5px; left: var(--v); width: 11px; height: 11px; margin-left: -6px; border-radius: 50%; background: var(--sun); border: 1px solid var(--sun-text); }
-.panel--sun { left: 14px; bottom: 14px; width: 260px; padding-bottom: 12px; }
-.panel--sun p { margin: 0 0 4px; font-size: 13px; }
-.panel--sun p b { font-size: 15px; color: var(--text); margin-right: 8px; }
-.panel--sun p em { font-style: normal; color: var(--sun-text); margin-right: 8px; }
-.panel--sun p small { font-size: 10px; letter-spacing: 0.1em; }
-.panel--sun svg { display: block; width: 100%; height: auto; }
-.band { height: 9px; border-radius: 2px; margin-top: 6px; background: linear-gradient(90deg, #3d4a5c, #5c7a52 22%, #6bc43a 45%, #b9b04a 62%, #c8853a 80%, #5a4a4a); }
+/* the switches: any combination can be on, so they read as checkboxes */
+.opts--check li::before { border-radius: 2px; top: 8px; width: 12px; height: 12px; }
+.opts--check li.on::before { border-color: var(--canopy-text); background: var(--canopy-text) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.6 6.2l2.3 2.3 4.5-5' fill='none' stroke='%23fff' stroke-width='1.7'/%3E%3C/svg%3E") center / 12px no-repeat; }
+/* the yardstick: canopy today, this combination, and the citywide goal as a mark */
+.yard { position: relative; height: 9px; margin: 9px 0 24px; background: #1418160f; border-radius: 2px; }
+.yard i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px 0 0 2px; }
+.yard .after { background: var(--canopy); }
+.yard .today { background: var(--canopy-text); }
+.yard .goal { left: 75%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); border-radius: 0; }
+.yard small { position: absolute; left: 75%; top: 13px; transform: translateX(-50%); font-size: 10px; white-space: nowrap; color: var(--text-dim, #4a463e); }
 
 /* limits */
 .limits { background: #edf2ea; }
@@ -209,9 +235,10 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
   .welcome__credit { font-size: 14px; }
 }
 @media (max-width: 1060px) {
-  .glance dl { grid-template-columns: 1fr 1fr; }
-  .glance dl > div:nth-child(3) { padding-left: 0; border-left: 0; }
-  .glance dl > div:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .step:has(.ui) { grid-template-columns: 1fr; gap: 28px; }
+  .step:has(.ui) > div:first-child { max-width: 720px; }
+}
+@media (max-width: 1060px) {
 }
 @media (max-width: 900px) {
   section { padding: 60px 0; scroll-margin-top: 22px; }
@@ -250,9 +277,6 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
   .welcome__actions .btn { flex: 1 1 auto; justify-content: center; }
   .welcome__credit { font-size: 15px; }
   .hero__note { top: 10px; bottom: auto; right: 10px; }
-  .glance dl { grid-template-columns: 1fr; }
-  .glance dl > div, .glance dl > div + div { padding: 16px 0; border-left: 0; }
-  .glance dl > div + div { border-top: 1px solid var(--line); }
   .sec h2 { font-size: 30px; }
   .step h3 { font-size: 24px; }
   .step p { font-size: 17px; }
@@ -266,12 +290,19 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
   .stats { grid-template-columns: 1fr; }
   .stats div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
   .ba { grid-template-columns: 1fr; }
+  .steps-key { grid-template-columns: 1fr; gap: 12px; }
   .cards { grid-template-columns: 1fr; }
   .cards > div:nth-child(even) { padding-left: 0; border-left: 0; }
   .ui { aspect-ratio: auto; display: flex; flex-direction: column; }
   .ui > img { position: static; height: 210px; }
   .panel { position: static; width: auto; box-shadow: none; border-top: 1px solid var(--line); border-radius: 0; background: var(--bg); }
-  .panel--title, .panel--sun { display: none; }
+  .panel--pick { order: 1; }
+  .panel--res { order: 2; }
+  .holdpill { display: none; }
+  .slide { grid-template-columns: minmax(0, 1fr) 96px 24px; font-size: 13px; margin-top: 8px; }
+  .slide b { font-size: 12px; }
+  .seg, .opts span { font-size: 12.5px; }
+  .opts b { font-size: 14px; }
   .foot__logo img { height: 60px; }
   .foot nav { flex-direction: column; align-items: stretch; gap: 0; width: 100%; }
   .foot nav a { display: flex; align-items: center; min-height: 46px; border-bottom: 1px solid var(--line); }
@@ -282,12 +313,12 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
 <body>
 
 <header class="bar" id="bar">
-  <a class="bar__mark" href="#top">Generative <span>Canopy</span></a>
+  <a class="bar__mark" href="#top">The Generative <span>Canopy</span></a>
   <button class="bar__menu" type="button" aria-expanded="false" aria-controls="sections"><i aria-hidden="true"></i>Menu</button>
   <nav id="sections" aria-label="Sections">
     <a href="#gap">The challenge</a>
     <a href="#shade">Shade and heat</a>
-    <a href="#how">How it works</a>
+    <a href="#how">Our solution</a>
     <a href="#districts">Districts</a>
     <a href="#partners">Partners</a>
   </nav>
@@ -297,28 +328,17 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
   <img class="hero__img" src="assets/hero.svg" alt="" width="2800" height="1400">
   <div class="hero__inner">
     <div class="welcome">
-      <h1>Generative <span>Canopy</span></h1>
-      <p class="welcome__tag">Future shade, block by block</p>
-      <p class="welcome__lede">Generative Canopy is a planning simulation, now in development, that lets community boards compare tree-planting strategies by the shade and heat relief they would deliver on each block, so that neighborhood priorities help shape how New York City reaches its canopy goal.</p>
+      <h1>The Generative <span>Canopy</span></h1>
+      <p class="welcome__tag">A simulation of New York City’s urban forest</p>
+      <p class="welcome__lede">The Generative Canopy is a planning simulation, now in development, that lets community boards compare tree canopy expansion strategies by the shade and heat relief they would deliver on each block, so that neighborhood priorities help shape how New York City reaches its canopy goal.</p>
       <div class="welcome__actions">
         <a class="btn btn--solid" href="#how">How it works</a>
         <a class="btn" href="#districts">Pilot districts</a>
       </div>
-      <p class="welcome__credit">A project of the <a href="https://urban.tech.cornell.edu/">Urban Tech Hub</a> at Cornell Tech, with <a href="https://www.ny4p.org/">New Yorkers for Parks</a> and the <a href="https://arc.technion.ac.il/labs/big-data-in-architectural-research-lab-bdar/">Technion</a>. Funded by the <a href="https://council.nyc.gov/speaker/">Office of the Speaker of the New York City Council</a>.</p>
+      <p class="welcome__credit">A project of the <a href="https://urban.tech.cornell.edu/">Urban Tech Hub</a> at Cornell Tech and the <a href="https://arc.technion.ac.il/labs/big-data-in-architectural-research-lab-bdar/">Big Data in Architectural Research Lab</a>, and <a href="https://www.ny4p.org/">New Yorkers for Parks</a>. Funded by the <a href="https://council.nyc.gov/speaker/">Office of the Speaker of the New York City Council</a>.</p>
     </div>
   </div>
   <p class="hero__note label">Conceptual rendering</p>
-</div>
-
-<div class="glance">
-  <div class="wrap">
-    <dl>
-      <div><dt>What</dt><dd>A way to compare planting strategies by the shade and heat relief they deliver</dd></div>
-      <div><dt>Where</dt><dd>Three low-canopy community districts in the Bronx, Brooklyn and Queens</dd></div>
-      <div><dt>When</dt><dd>Community board meetings this winter; a public tool in spring 2027</dd></div>
-      <div><dt>Built on</dt><dd><a href="https://www.treefolio.org/">Tree Folio NYC</a>, a digital twin of the city’s urban canopy</dd></div>
-    </dl>
-  </div>
 </div>
 
 <main>
@@ -327,25 +347,18 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
   <div class="wrap sec">
     <p class="label">The challenge</p>
     <div>
-      <h2>A citywide goal still has to land on a block</h2>
+      <h2>What does a citywide goal mean for a single block?</h2>
+      <div class="prose">
+        <p>New York City’s <a href="https://www.nyc.gov/assets/climate/downloads/pdfs/NYC-Urban-Forest-Plan-2026.pdf">Urban Forest Plan</a>, released in April 2026, sets a 30% canopy cover target for the city as a whole. Under-canopied communities are prioritized for planting new trees.</p>
+      </div>
       <div class="stats">
-        <div><b>30%</b><span>tree canopy cover citywide by 2040, the Urban Forest Plan’s target</span></div>
-        <div><b>23.4%</b><span>canopy cover citywide in 2021</span></div>
-        <div><b>19% <small>vs</small> 26%</b><span>canopy cover in Environmental Justice Areas and everywhere else</span></div>
+        <div><b>23.4%</b><span>citywide canopy cover (2021)</span></div>
+        <div><b>19%</b><span>canopy cover in Environmental Justice Areas (2021)</span></div>
+        <div><b>30%</b><span>tree canopy cover citywide (2040 target)</span></div>
       </div>
       <div class="prose">
-        <p>New York City’s <a href="https://www.nyc.gov/assets/climate/downloads/pdfs/NYC-Urban-Forest-Plan-2026.pdf">Urban Forest Plan</a>, released in April 2026, sets a target for the city as a whole. Where the trees go in each neighborhood, and which benefits come first, is still to be worked out. The plan says as much:</p>
-        <blockquote>“On-the-ground assessment will be essential to inform local planting plans.”</blockquote>
-        <p>The starting point is uneven. Environmental Justice Areas have less canopy and fewer places left to plant, so each planting site has to count.</p>
-        <p>Community boards are where neighborhood priorities get voiced. They have had no way to see what a planting strategy would mean on their own streets: where the shade would fall, what each layout trades off, and who would have to be involved. Generative Canopy is meant to give them one.</p>
+        <p>But the hyperlocal decisions about where new trees should go in each neighborhood and on each block are still mostly to be worked out. This is a challenging puzzle. A tree on a bare sidewalk adds more shade than the same tree on a street that already has canopy. But adding shade where people gather matters more. Meanwhile, available planting locations are limited and controlled by diverse stakeholders.</p>
       </div>
-      <p class="label sub">Where it connects to the plan</p>
-      <dl class="rows rows--wide" style="max-width:900px">
-        <div><dt>Action 8.3</dt><dd>Identify new areas for tree planting in low-canopy Environmental Justice communities. Our shade analysis and the boards’ priorities are offered as an input to the City’s work, not a substitute for it.</dd></div>
-        <div><dt>Action 9.2</dt><dd>Involve community boards in urban forestry efforts, public and private.</dd></div>
-        <div><dt>Strategy 6</dt><dd>Expand tree planting on private property.</dd></div>
-      </dl>
-      <p class="note">Generative Canopy is an independent research project. It is not a City planting plan, and nothing on this page represents a commitment by a City agency.</p>
     </div>
   </div>
 </section>
@@ -354,17 +367,23 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
   <div class="wrap sec">
     <p class="label">Shade and heat</p>
     <div>
-      <h2>Shade is the main way trees protect people from heat</h2>
+      <h2>Why do shade trees matter?</h2>
       <div class="prose">
-        <p>Trees do many things for a neighborhood. Generative Canopy focuses on the benefit people feel most directly on a hot day: shade, and the relief from heat that comes with it.</p>
+        <p>Trees provide many benefits for a neighborhood. But their ability to mitigate extreme heat makes them one of our most important tools for adapting to climate change. The Generative Canopy focuses on shade, the benefit people feel most directly on a hot day. On a summer afternoon, the heat a person feels comes more from the sun’s radiation than from air temperature. Trees cool the air only slightly, but they cut that radiant load sharply.</p>
+        <p>Trees also cool the air by evaporating water through their leaves. This effect is small but increases with scale. A single street tree does little, while parks and large connected stands can lower nearby afternoon air temperatures by around a degree Celsius or more, and neighborhoods cool most once local canopy cover passes roughly 40% (<a href="https://doi.org/10.1073/pnas.1817561116">Ziter et al., 2019</a>). Even then, the effect is much smaller than the relief shade gives a person standing in it. This evaporative cooling will be included in future versions of The Generative Canopy.</p>
       </div>
-      <dl class="rows rows--wide" style="max-width:900px">
-        <div><dt>Felt heat</dt><dd>On a summer afternoon, the heat a person feels comes more from the sun’s radiation than from air temperature. Trees cool the air only slightly, but they cut that radiant load sharply. Shade is the main way a tree protects the person standing under it.</dd></div>
-        <div><dt>Local precision</dt><dd>Shade follows from geometry: the position of the sun and the shapes of trees and buildings. It can be computed for a single stoop or bus stop. Stormwater, air quality and carbon are neighborhood or citywide quantities, and others already model them.</dd></div>
-        <div><dt>Heat relief</dt><dd>The project also models how each planting strategy changes the heat people feel at street level, on a 10-meter grid, so that shade can be read in the terms residents experience: which sidewalks, bus stops and schoolyards would be cooler on a hot afternoon.</dd></div>
-        <div><dt>Equity</dt><dd>A tree on a bare sidewalk adds more shade than the same tree on a street that already has canopy. Choosing sites by the shade they deliver gets more relief from the same number of trees, in the districts where canopy is scarcest.</dd></div>
-      </dl>
-      <p class="note">Trees also cool the air by evaporating water through their leaves. Research finds this effect depends on scale: a single street tree does little, while parks and large connected stands can lower nearby afternoon air temperatures by around a degree Celsius or more, and neighborhoods cool most once local canopy cover passes roughly 40 percent (<a href="https://doi.org/10.1073/pnas.1817561116">Ziter et al., 2019</a>). Even then, the effect is much smaller than the relief shade gives a person standing in it. Generative Canopy focuses on shade, and leaves detailed modeling of evaporative cooling to future work.</p>
+      <figure class="cooling">
+        <div class="ba">
+          <div class="frame"><img src="assets/tree-cooling-sun.svg" loading="lazy" width="600" height="580" alt="A person stands on a sidewalk in full sun. The sun’s rays reach them directly, and heat rises from the hot pavement around them."><span class="chip label">In the sun</span></div>
+          <div class="frame"><img src="assets/tree-cooling-shade.svg" loading="lazy" width="600" height="580" alt="The same person in the shade of a tree. The crown stops the sun’s rays, the pavement in its shadow stays cooler, and water evaporating from the leaves cools the air a little."><span class="chip label">In a tree’s shade</span></div>
+        </div>
+        <ol class="steps-key">
+          <li><i>1</i><span><b>Blocks the sun</b>The crown stops direct sunlight, the largest part of the heat a person feels on a summer afternoon.</span></li>
+          <li><i>2</i><span><b>Keeps the ground cooler</b>Shaded pavement heats up less, so it gives off less heat to the people around it.</span></li>
+          <li><i>3</i><span><b>Cools the air, a little</b>Leaves evaporate water, which cools the air slightly; the effect grows with larger stands of trees.</span></li>
+        </ol>
+        <figcaption><span class="label">Diagram.</span> Not to scale.</figcaption>
+      </figure>
     </div>
   </div>
 </section>
@@ -372,87 +391,87 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
 <section id="how">
   <div class="wrap">
     <div class="sec">
-      <p class="label">How it works</p>
+      <p class="label">Our solution</p>
       <div>
-        <h2>Choose a strategy, see the shade</h2>
+        <h2>What benefits could different canopy expansion choices produce?</h2>
         <div class="prose">
-          <p>The tool will not ask anyone to place individual trees. A user picks a district and a planting strategy and says which places matter most. The tool places the trees and shows what changes: where the shade falls, how much cooler the street feels, and who would need to be involved.</p>
+          <p>Community Boards are a critical platform for deciding where new trees should go and voicing neighborhood priorities. But Community Boards have no way to see how different ideas for expanding the tree canopy could play out on their own streets and sidewalks: where new trees could go, where the shade would fall, and who would have to be involved.</p>
+          <p>The Generative Canopy is meant to give them one. Here's how it will work.</p>
         </div>
-        <p class="note">The images below are conceptual renderings, drawn in the style of Tree Folio NYC. They show no real data and are not planting proposals.</p>
+        <p class="note">The images below are conceptual renderings based on synthetic data, that depict fictitious locations and do not represent actual tree planting proposals.</p>
       </div>
     </div>
 
     <div class="step">
       <div>
         <span class="step__n">01</span>
-        <h3>Choose a planting strategy</h3>
-        <p>A small set of strategies, each a different answer to where trees should go first: along streets, on public land such as NYCHA campuses and schoolyards, or on private land with owners’ help.</p>
+        <h3>Where could new trees go?</h3>
+        <p>Four switches, one for each kind of land, make up a strategy for expanding the canopy. <strong>Street trees</strong> fills every open street-tree site, the kind of planting NYC Parks’ Neighborhood Tree Planting Program has done block by block since 2025 (<a href="https://www.nyc.gov/assets/climate/downloads/pdfs/NYC-Urban-Forest-Plan-2026.pdf">Urban Forest Plan</a>, p. 70). <strong>Public land</strong> adds trees in parks, public housing, schools and other public sites. <strong>Backyards and businesses</strong> adds trees on private land. <strong>Paved ground</strong> adds trees in parking lots and paved yards that would first have to be opened up. Each combination shows how far it would move the district toward the citywide 30% goal, and whether even all four together would get there.</p>
       </div>
       <figure>
-        <div class="frame ui" role="img" aria-label="Mock-up of the tool: a 3D view of a block with a panel for choosing a district and one of four planting strategies, sliders for priority places, and a sun and date control.">
+        <div class="frame ui" role="img" aria-label="Mock-up of the tool: a 3D view of a block; on the left, a panel for choosing a district, jumping to a place in it, switching on any of four kinds of land to plant, and clearing the choices; on the right, the results, for the whole district or the part in view: two plain sentences on new trees and tree cover, a bar that marks the 30% goal, and four topics that are also the map views (priority places, shade, heat, who would plant), with shade open; and a Hold to see today button.">
           <img src="assets/hero.svg" alt="" loading="lazy" width="2800" height="1400">
-          <div class="panel panel--title" aria-hidden="true">
-            <b>Generative <span>Canopy</span></b>
-            <p class="label">Current strategy</p>
-            <strong>Shade where people wait</strong>
-          </div>
           <div class="panel panel--pick" aria-hidden="true">
-            <p class="label">District</p>
+            <b class="ttl">Generative <span>Canopy</span></b>
+            <p class="label">1. Choose a district</p>
             <div class="seg"><span class="on">Bronx 2</span><span>Brooklyn 5</span><span>Queens 4</span></div>
-            <p class="label">Planting strategy</p>
-            <ul class="opts">
-              <li class="on"><b>Shade where people wait</b><span>Bus stops, school routes, shopping streets</span></li>
-              <li><b>Streets first</b><span>Fill planned street tree sites</span></li>
-              <li><b>Public land</b><span>NYCHA campuses, schoolyards, City sites</span></li>
-              <li><b>Yards and institutions</b><span>Private land, with owners’ help</span></li>
+            <div class="jump"><span>Jump to: a place in the district…</span></div>
+            <p class="label">2. Plant trees on</p>
+            <ul class="opts opts--check">
+              <li class="on"><b>Street trees</b><span>A tree in every open street-tree site</span></li>
+              <li class="on"><b>Public land</b><span>Parks, public housing, public schools</span></li>
+              <li><b>Backyards and businesses</b><span>Homes, apartment buildings, institutions</span></li>
+              <li><b>Paved ground</b><span>Parking lots and paved yards, opened up</span></li>
             </ul>
-            <p class="label">Priority places</p>
-            <div class="slide"><span>Bus stops</span><i style="--v:82%"></i></div>
-            <div class="slide"><span>Schools</span><i style="--v:64%"></i></div>
-            <div class="slide"><span>Older adults</span><i style="--v:45%"></i></div>
+            <p class="clear">Clear choices and start a new scenario</p>
           </div>
-          <div class="panel panel--sun" aria-hidden="true">
-            <p><b>4:00 PM</b><em>July 21</em><small class="label">Sun 47.2°</small></p>
-            <svg viewBox="0 0 250 34" fill="none"><path d="M6 30 Q125 -18 244 30" stroke="#e8b54a" stroke-width="1"/><path d="M6 30H244" stroke="#1418163d" stroke-width="1"/><circle cx="176" cy="13.5" r="5.5" fill="#e8b54a" stroke="#7a5209"/></svg>
-            <div class="band"></div>
+          <div class="panel panel--res" aria-hidden="true">
+            <p class="label">What it changes</p>
+            <div class="seg seg--2"><span class="on">Whole district</span><span>In view</span></div>
+            <p class="lead">Planting street trees and public land adds about <strong>3,700</strong> trees. Tree cover goes from 10% to <strong class="g">13%</strong>.</p>
+            <div class="yard"><i class="after" style="width:32.5%"></i><i class="today" style="width:25%"></i><i class="goal"></i><small>30% citywide goal</small></div>
+            <ul class="topics">
+              <li style="--c:#cc79a7">Priority places</li>
+              <li class="on" style="--c:#0072b2">Shade<div><b>+9%</b><span>more sidewalk in shade than today, at 4 p.m.</span><small class="hr">▸ Change the hour</small><em><i style="background:#e8b54a"></i>Sun <i style="background:#0072b2"></i>Shade <i style="background:#009e73"></i>Newly shaded <i class="dot" style="background:#6bc43a"></i>New trees</em></div></li>
+              <li style="--c:#d55e00">Heat</li>
+              <li style="--c:#2a6f10">Who would plant</li>
+            </ul>
+            <p class="more">Detailed outcomes</p>
           </div>
+          <div class="holdpill" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V11m0-.5a1.5 1.5 0 0 1 3 0v4.5a6 6 0 0 1-6 6h-1a6 6 0 0 1-4.9-2.5L4.6 15a1.5 1.5 0 0 1 2.4-1.8L9 15.5"/></svg>Hold to see today</div>
         </div>
-        <figcaption><span class="label">Conceptual mock-up.</span> Strategy names are placeholders. The strategies themselves are being designed this winter.</figcaption>
+        <figcaption><span class="label">Conceptual mock-up.</span> The figures are examples, not results, and the switch names are working names. Choices are on the left and results on the right. “Jump to” takes the map to a neighborhood with little tree cover, a subway station, a plaza or a park. Each results topic opens its own map view, and the exact figures are under Detailed outcomes.</figcaption>
       </figure>
     </div>
 
     <div class="step">
       <div>
         <span class="step__n">02</span>
-        <h3>Say which places matter most</h3>
-        <p>Bus stops, subway entrances, schools, older adult centers, public housing, playgrounds and shopping streets are where people walk and wait in the sun. Community boards choose which of them to put first.</p>
+        <h3>Where is shade needed most?</h3>
+        <p>Shade matters most where people live, learn and wait. The Generative Canopy highlights three kinds of priority places: homes, schools and care facilities, and bus stops and busy sidewalks. They are the same in every district, so strategies can be compared fairly. For each strategy, the tool reports how much more of the sidewalk near these places would be shaded than today.</p>
       </div>
       <figure>
-        <div class="frame"><img src="assets/priority-places.svg" loading="lazy" width="2200" height="1400" alt="An illustrative block with numbered pins on priority places, and the sidewalks near them highlighted."></div>
+        <div class="frame"><img src="assets/priority-places.svg" loading="lazy" width="2200" height="1400" alt="An illustrative block with pins marking homes, public housing, a school, an older adult center, bus stops and a subway entrance, each with its own symbol, and the sidewalks near them highlighted."></div>
         <ul class="legend">
-          <li><i class="num">1</i>Bus stop</li>
-          <li><i class="num">2</i>Subway entrance</li>
-          <li><i class="num">3</i>School</li>
-          <li><i class="num">4</i>Older adult center</li>
-          <li><i class="num">5</i>Public housing</li>
-          <li><i class="num">6</i>Playground</li>
-          <li><i class="num">7</i>Shopping street</li>
+          <li><span class="syms"><svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#14120f"/><g transform="translate(2.4 2.4) scale(.8)"><path d="M12 5.2 5.2 11.2h1.9v7.4h9.8v-7.4h1.9Z M10.6 14.2h2.8v4.4h-2.8Z" fill="#fff" fill-rule="evenodd"/></g></svg><svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#14120f"/><g transform="translate(2.4 2.4) scale(.8)"><path d="M7.8 5.4h8.4v13.2H7.8Z M9.5 7.1h1.9v1.8H9.5Z M12.6 7.1h1.9v1.8h-1.9Z M9.5 10.3h1.9v1.8H9.5Z M12.6 10.3h1.9v1.8h-1.9Z M9.5 13.5h1.9v1.8H9.5Z M12.6 13.5h1.9v1.8h-1.9Z M11 16.5h2v2.1h-2Z" fill="#fff" fill-rule="evenodd"/></g></svg></span>Homes</li>
+          <li><span class="syms"><svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#14120f"/><g transform="translate(2.4 2.4) scale(.8)"><path d="M12 5.6 4.6 9.6 12 13.6l7.4-4Z M7.6 12.7v2.9c0 1 2 2.1 4.4 2.1s4.4-1.1 4.4-2.1v-2.9L12 15.1Z M18.3 10.4h1v4.3h-1Z" fill="#fff" fill-rule="evenodd"/></g></svg><svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#14120f"/><g transform="translate(2.4 2.4) scale(.8)"><path d="M9.3 6.7a1.8 1.8 0 1 0 3.6 0a1.8 1.8 0 1 0-3.6 0Z" fill="#fff" fill-rule="evenodd"/><path d="M11.1 9.6v4.7 M11.1 14.3l-1.9 4.2 M11.1 14.3l1.7 4.2 M11.1 10.6l3.5 1.9 M15.2 12.2v6.3" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g></svg></span>Schools and care</li>
+          <li><span class="syms"><svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#14120f"/><g transform="translate(2.4 2.4) scale(.8)"><path d="M8.6 5.8h6.8a1.6 1.6 0 0 1 1.6 1.6v8.1H7V7.4a1.6 1.6 0 0 1 1.6-1.6Z M8.5 7.6h7v3.6h-7Z M8.3 12.7h1.8v1.3H8.3Z M13.9 12.7h1.8v1.3h-1.8Z M7.9 15.5h2.2v2.2H7.9Z M13.9 15.5h2.2v2.2h-2.2Z" fill="#fff" fill-rule="evenodd"/></g></svg><svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#14120f"/><g transform="translate(2.4 2.4) scale(.8)"><path d="M10 5.2h4a3 3 0 0 1 3 3v6a1.8 1.8 0 0 1-1.8 1.8H8.8A1.8 1.8 0 0 1 7 14.2v-6a3 3 0 0 1 3-3Z M8.7 8h6.6v3.3H8.7Z M8.7 13.5a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0Z M13.5 13.5a.9.9 0 1 0 1.8 0a.9.9 0 1 0-1.8 0Z M9.1 16.6h1.6l-1.5 2.2H7.6Z M13.3 16.6h1.6l1.5 2.2h-1.6Z" fill="#fff" fill-rule="evenodd"/></g></svg></span>Bus stops and busy sidewalks</li>
           <li><i style="--c:#cc79a7"></i>Sidewalks near priority places</li>
         </ul>
-        <figcaption><span class="label">Conceptual rendering.</span> Not real data.</figcaption>
+        <figcaption><span class="label">Conceptual rendering.</span> Each pin carries the symbol the tool uses for that kind of place.</figcaption>
       </figure>
     </div>
 
     <div class="step step--wide">
       <div>
         <span class="step__n">03</span>
-        <h3>Compare the shade, before and after</h3>
-        <p>The tool places trees across streets, public land and private land, shows them at mature size, and compares the shade on every sidewalk with the shade there today.</p>
+        <h3>How much more shade would there be?</h3>
+        <p>The Generative Canopy shows the new trees at mature size and compares their shade with today’s, hour by hour from 8 a.m. to 5 p.m. on a clear summer day. The Shade view highlights the sidewalks that gain shade. Pressing and holding “Hold to see today” flips back to the block as it is now. The shade analysis will come from the Big Data in Architectural Research Lab at the Technion, whose Shade Index measures how much of a street is shaded.</p>
       </div>
       <figure>
         <div class="ba">
           <div class="frame"><img src="assets/shade-today.svg" loading="lazy" width="1500" height="1150" alt="The block today: a few trees, and most sidewalks in full sun."><span class="chip label">Today</span></div>
-          <div class="frame"><img src="assets/shade-strategy.svg" loading="lazy" width="1500" height="1150" alt="The same block with a strategy’s trees at mature size: most sidewalks are now in shade."><span class="chip label">Strategy, at maturity</span></div>
+          <div class="frame"><img src="assets/shade-strategy.svg" loading="lazy" width="1500" height="1150" alt="The same block with the new trees at mature size: most sidewalks are now in shade."><span class="chip label">Planted</span></div>
         </div>
         <ul class="legend">
           <li><i style="--c:#e8b54a"></i>Sidewalk in sun</li>
@@ -460,7 +479,7 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
           <li><i class="dot" style="--c:#2a6f10"></i>Today’s canopy</li>
           <li><i class="dot" style="--c:#6bc43a"></i>New canopy at mature size</li>
         </ul>
-        <figcaption><span class="label">Conceptual rendering.</span> A July afternoon. Not real data.</figcaption>
+        <figcaption><span class="label">Conceptual rendering.</span> 4 p.m. on a July day.</figcaption>
       </figure>
     </div>
 
@@ -468,41 +487,39 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
     <div class="step step--wide">
       <div>
         <span class="step__n">04</span>
-        <h3>Map the heat people feel</h3>
-        <p>For each strategy, heat modeling with Infrared.City will estimate felt heat on a 10-meter grid, averaged over a hot summer afternoon, before and after. Because shadows move through the afternoon, and shaded pavement stays cooler and gives off less heat, the benefit reaches somewhat beyond the shade a tree casts at any one moment. Most of it stays close to the trees.</p>
+        <h3>How much cooler would it feel?</h3>
+        <p>Heat modeling by Infrared.city will show how much cooler each strategy would make the street feel on a hot summer afternoon. Places that would feel cooler turn blue, deeper blue where the change is larger. Holding “Hold to see today” shows how hot each place feels now. Because shadows move through the afternoon and shaded pavement stays cooler, the benefit spreads a little beyond a tree’s shade at any one moment, but most of it stays close to the trees.</p>
       </div>
       <figure>
-        <div class="ba">
-          <div class="frame"><img src="assets/heat-today.svg" loading="lazy" width="1500" height="1150" alt="The block today under a 10-meter grid colored by afternoon felt heat: most cells are hot."><span class="chip label">Felt heat today</span></div>
-          <div class="frame"><img src="assets/heat-strategy.svg" loading="lazy" width="1500" height="1150" alt="The same block with a strategy’s trees at mature size: many more grid cells are cooler, including some next to the trees."><span class="chip label">Felt heat, strategy at maturity</span></div>
-        </div>
+        <div class="frame"><img src="assets/heat-change.svg" loading="lazy" width="2200" height="1400" alt="The block with the new trees at mature size, under a grid colored by how much cooler each cell feels than today: the cells under and next to the new trees are coolest, and cells far from them do not change."><span class="chip label">Change from today</span></div>
+        <p class="says"><span class="label">What the tool will say, for example</span>About 2 °F cooler where new shade falls, on a hot July afternoon</p>
         <div class="heatscale">
-          <span>Cooler</span>
+          <span>No change</span>
           <i aria-hidden="true"></i>
-          <span>Hotter</span>
+          <span>Cooler</span>
         </div>
-        <figcaption><span class="label">Conceptual mock-up.</span> A 10-meter heat grid, averaged from 1 to 6 p.m. on a July afternoon. Not real data or model output. Felt heat will be shown on a relative scale, cooler to hotter, not as temperatures.</figcaption>
+        <figcaption><span class="label">Conceptual mock-up.</span> The sentence above shows the form of a result, not a finding. Felt temperature (UTCI), with trees at mature size in today’s climate. Not a forecast.</figcaption>
       </figure>
     </div>
 
     <div class="step">
       <div>
         <span class="step__n">05</span>
-        <h3>See who would have to plant</h3>
-        <p>Much of the room for new canopy is off the street, on land the Parks Department does not control. Each strategy comes with a list of who controls the land and which programs already plant there, so a board leaves with conversations to start.</p>
+        <h3>Who needs to be involved?</h3>
+        <p>Much of the room for new canopy is off the street, on land NYC Parks does not control. The four switches follow who would act: street trees need only NYC Parks, public land needs other public agencies, backyards and businesses need private owners, and paved ground can be public or private. For each strategy, The Generative Canopy shows who would plant most of the trees and how they split across six groups, so Community Boards know whom to bring to the table.</p>
       </div>
       <figure>
-        <div class="frame"><img src="assets/who-plants.svg" loading="lazy" width="2200" height="1400" alt="The block with land and new trees colored by who controls the land."></div>
+        <div class="frame"><img src="assets/who-plants.svg" loading="lazy" width="2200" height="1400" alt="The block with the new trees colored by who controls the land, in six groups."></div>
         <ul class="legend">
-          <li><i style="--c:#0072b2"></i>Streets and parks</li>
+          <li><i style="--c:#0072b2"></i>Streets and sidewalks</li>
+          <li><i style="--c:#882255"></i>Parks</li>
           <li><i style="--c:#e69f00"></i>Public housing</li>
-          <li><i style="--c:#cc79a7"></i>Public schools</li>
-          <li><i style="--c:#009e73"></i>One- and two-family homes</li>
-          <li><i style="--c:#d55e00"></i>Institutions</li>
-          <li><i style="--c:#56b4e9"></i>Commercial lots</li>
+          <li><i style="--c:#cc79a7"></i>Schools and other public sites</li>
+          <li><i style="--c:#009e73"></i>Homes and apartment buildings</li>
+          <li><i style="--c:#d55e00"></i>Institutions and businesses</li>
           <li><i class="dot" style="--c:#9ea69e"></i>Today’s canopy</li>
         </ul>
-        <figcaption><span class="label">Conceptual rendering.</span> Not real data. The tool will name owner types and large public or institutional owners, never individual homeowners.</figcaption>
+        <figcaption><span class="label">Conceptual rendering.</span> The tool names types of owners and large public or institutional owners, never individual homeowners.</figcaption>
       </figure>
     </div>
 
@@ -513,15 +530,15 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
   <div class="wrap sec">
     <p class="label">Limits</p>
     <div>
-      <h2>What the tool does not do</h2>
+      <h2>What are its limits?</h2>
       <div class="prose">
-        <p>Generative Canopy compares options. It is not a forecast and it is not a plan. Four limits shape how its results should be read.</p>
+        <p>The Generative Canopy compares options. It is not a forecast and it is not a plan.</p>
       </div>
       <ul class="limit-cards">
-        <li><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M4 56H60" stroke="#14120f"/><path d="M14 56V45" stroke="#14120f"/><circle cx="14" cy="40" r="5.5" fill="#6bc43a" fill-opacity=".55" stroke="#2a6f10"/><path d="M45 56V38" stroke="#14120f"/><circle cx="45" cy="25" r="14" fill="#6bc43a" stroke="#2a6f10"/><path d="M21 34l9-6" stroke="#14120f" stroke-dasharray="2.5 3"/><path d="M26 26.5l4.5 1.5-2.2 4.2" stroke="#14120f"/></svg><h3>Does not model tree growth</h3><p>New trees are shown at typical mature size, from published U.S. Forest Service data. The tool does not model growth year by year, and it assumes the trees survive.</p></li>
-        <li><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="15" cy="15" r="5.5" fill="#e8b54a" stroke="#7a5209"/><path d="M15 4.5v3M15 22.5v3M4.5 15h3M22.5 15h3M7.6 7.6l2.1 2.1M20.3 20.3l2.1 2.1M7.6 22.4l2.1-2.1M20.3 9.7l2.1-2.1" stroke="#7a5209"/><path d="M5 56H59" stroke="#14120f"/><path d="M6 46c6-4 11 2 17-2s8-5 11-4" stroke="#14120f"/><path d="M34 40c7 1 12-7 24-10" stroke="#14120f" stroke-dasharray="2.5 3" stroke-opacity=".35"/><path d="M34 30v26" stroke="#2a6f10" stroke-dasharray="1.5 2.5"/><path d="M48 26l8 8M56 26l-8 8" stroke="#d6542b"/></svg><h3>Does not forecast the future</h3><p>Shade and heat are computed for the city as it stands and the weather as it is now. Results show what would change if mature trees stood in today’s city.</p></li>
-        <li><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg-heat"><stop offset="0" stop-color="#3a6fa8"/><stop offset=".5" stop-color="#f3e3a3"/><stop offset="1" stop-color="#d6542b"/></linearGradient></defs><path d="M10 40V12a5 5 0 0 1 10 0v28" stroke="#14120f"/><circle cx="15" cy="46" r="7.5" fill="#d6542b" fill-opacity=".8" stroke="#14120f"/><path d="M15 22v18" stroke="#d6542b" stroke-width="3.5"/><rect x="28" y="40" width="30" height="9" rx="1.5" fill="url(#lg-heat)"/><path d="M29 22h4M37 22h4M45 22h4M53 22h4" stroke="#14120f" stroke-opacity=".45"/><path d="M28 31l30-16" stroke="#d6542b"/></svg><h3>Does not predict temperatures</h3><p>Felt heat is shown on a scale from cooler to hotter for a typical hot summer afternoon. The tool does not predict temperatures or health outcomes.</p></li>
-        <li><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 58S16 40 16 27a16 16 0 0 1 32 0c0 13-16 31-16 31z" fill="#6bc43a" fill-opacity=".35" stroke="#2a6f10"/><circle cx="32" cy="27" r="5.5" fill="#fbfcfb" stroke="#2a6f10"/><path d="M11 11l42 42" stroke="#d6542b" stroke-width="3"/></svg><h3>Does not choose planting sites</h3><p>The tool compares strategies. It does not pick individual planting sites, and it commits no one, public or private, to plant.</p></li>
+        <li><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M4 56H60" stroke="#14120f"/><path d="M14 56V45" stroke="#14120f"/><circle cx="14" cy="40" r="5.5" fill="#6bc43a" fill-opacity=".55" stroke="#2a6f10"/><path d="M45 56V38" stroke="#14120f"/><circle cx="45" cy="25" r="14" fill="#6bc43a" stroke="#2a6f10"/><path d="M21 34l9-6" stroke="#14120f" stroke-dasharray="2.5 3"/><path d="M26 26.5l4.5 1.5-2.2 4.2" stroke="#14120f"/></svg><h3>It does not model tree growth</h3><p>New trees are shown at typical mature size, based on U.S. Forest Service data. The tool assumes the trees survive and does not model their growth year by year.</p></li>
+        <li><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="15" cy="15" r="5.5" fill="#e8b54a" stroke="#7a5209"/><path d="M15 4.5v3M15 22.5v3M4.5 15h3M22.5 15h3M7.6 7.6l2.1 2.1M20.3 20.3l2.1 2.1M7.6 22.4l2.1-2.1M20.3 9.7l2.1-2.1" stroke="#7a5209"/><path d="M5 56H59" stroke="#14120f"/><path d="M6 46c6-4 11 2 17-2s8-5 11-4" stroke="#14120f"/><path d="M34 40c7 1 12-7 24-10" stroke="#14120f" stroke-dasharray="2.5 3" stroke-opacity=".35"/><path d="M34 30v26" stroke="#2a6f10" stroke-dasharray="1.5 2.5"/><path d="M48 26l8 8M56 26l-8 8" stroke="#d6542b"/></svg><h3>It does not forecast the future</h3><p>Shade and heat are computed for today’s city and today’s climate. Results show what would change if mature trees stood on today’s streets.</p></li>
+        <li><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg-heat"><stop offset="0" stop-color="#3a6fa8"/><stop offset=".5" stop-color="#f3e3a3"/><stop offset="1" stop-color="#d6542b"/></linearGradient></defs><path d="M10 40V12a5 5 0 0 1 10 0v28" stroke="#14120f"/><circle cx="15" cy="46" r="7.5" fill="#d6542b" fill-opacity=".8" stroke="#14120f"/><path d="M15 22v18" stroke="#d6542b" stroke-width="3.5"/><rect x="28" y="40" width="30" height="9" rx="1.5" fill="url(#lg-heat)"/><path d="M29 22h4M37 22h4M45 22h4M53 22h4" stroke="#14120f" stroke-opacity=".45"/><path d="M28 31l30-16" stroke="#d6542b"/></svg><h3>It does not predict a day’s temperature</h3><p>Felt heat is estimated for a typical hot summer afternoon. It is a screening estimate, not a forecast for any given day or a prediction of health outcomes, and it does not account for how trees change the wind.</p></li>
+        <li><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 58S16 40 16 27a16 16 0 0 1 32 0c0 13-16 31-16 31z" fill="#6bc43a" fill-opacity=".35" stroke="#2a6f10"/><circle cx="32" cy="27" r="5.5" fill="#fbfcfb" stroke="#2a6f10"/><path d="M11 11l42 42" stroke="#d6542b" stroke-width="3"/></svg><h3>It does not choose planting sites</h3><p>The tool compares strategies. It does not pick individual sites, and it commits no one, public or private, to plant.</p></li>
       </ul>
     </div>
   </div>
@@ -531,9 +548,9 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
   <div class="wrap sec">
     <p class="label">Pilot districts</p>
     <div>
-      <h2>Three districts, one tool</h2>
+      <h2>Where will it be tested first?</h2>
       <div class="prose">
-        <p>The pilot is in three under-canopied community districts. Working with New Yorkers for Parks, the team plans to meet with each community board’s parks committee in early 2027, to show the district’s shade today and hear which places matter most.</p>
+        <p>The pilot covers three under-canopied community districts in the Bronx, Brooklyn and Queens. In early 2027, the team plans to meet with each Community Board’s parks committee, together with New Yorkers for Parks, to share the district’s shade today and hear which places matter most. A public version of the tool is planned for spring 2027.</p>
       </div>
       <div class="districts">
         <img src="assets/districts.svg" loading="lazy" width="640" height="640" alt="Map of New York City with the three pilot districts highlighted in the Bronx, Brooklyn and Queens.">
@@ -553,15 +570,15 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
     <div>
       <h2>Partners and contributors</h2>
       <div class="cards">
-        <div><p class="label">Project lead</p><a href="https://urban.tech.cornell.edu/">Urban Tech Hub, Cornell Tech</a><p>Leads the project and builds the tool. Part of the Jacobs Technion-Cornell Institute at Cornell Tech.</p></div>
-        <div><p class="label">Community engagement</p><a href="https://www.ny4p.org/">New Yorkers for Parks</a><p>Leads the work with community boards.</p></div>
-        <div><p class="label">Shade analysis</p><a href="https://arc.technion.ac.il/labs/big-data-in-architectural-research-lab-bdar/">Big Data in Architectural Research Lab, Technion</a><p>Computes the shade on every sidewalk.</p></div>
-        <div><p class="label">Heat modeling</p><a href="https://infrared.city/">Infrared.City</a><p>Models how new canopy changes the heat people feel at street level.</p></div>
+        <div><p class="label">Project lead</p><a href="https://urban.tech.cornell.edu/">Urban Tech Hub, Cornell Tech</a><p>Leads the project and builds The Generative Canopy. Part of the Jacobs Technion-Cornell Institute at Cornell Tech.</p></div>
+        <div><p class="label">Community engagement</p><a href="https://www.ny4p.org/">New Yorkers for Parks</a><p>Leads outreach to Community Boards.</p></div>
+        <div><p class="label">Shade analysis</p><a href="https://arc.technion.ac.il/labs/big-data-in-architectural-research-lab-bdar/">Big Data in Architectural Research Lab, Technion</a><p>Provides the shade measures for streets and sidewalks: the Shade Index and the Shade Availability Index.</p></div>
+        <div><p class="label">Heat modeling</p><a href="https://infrared.city/">Infrared.city</a><p>Models how new trees change the heat people feel at street level.</p></div>
       </div>
       <div class="support">
         <p>Funded by the <a href="https://council.nyc.gov/speaker/">Office of the Speaker of the New York City Council</a>.</p>
-        <p>Generative Canopy builds on <a href="https://www.treefolio.org/">Tree Folio NYC</a>, created by the <a href="https://labs.aap.cornell.edu/daslab">Design Across Scales Lab</a> at Cornell University’s College of Architecture, Art, and Planning. Tree Folio models every street tree in New York City in three dimensions from LiDAR and measures the shade each one provides.</p>
-        <p>Community boards, elected officials, agencies and the press can reach the project through the <a href="https://urban.tech.cornell.edu/">Urban Tech Hub at Cornell Tech</a>.</p>
+        <p>The Generative Canopy builds on <a href="https://www.treefolio.org/">Tree Folio NYC</a>, created by the <a href="https://labs.aap.cornell.edu/daslab">Design Across Scales Lab</a> at Cornell University’s College of Architecture, Art, and Planning. Tree Folio models every street tree in New York City in 3D from lidar data and measures the shade each one provides.</p>
+        <p>Community Boards, elected officials, agencies and the press can reach the project through the <a href="https://urban.tech.cornell.edu/">Urban Tech Hub at Cornell Tech</a>.</p>
       </div>
     </div>
   </div>
@@ -573,7 +590,7 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
   <div class="wrap">
     <div class="foot">
       <div class="foot__brand">
-        <div class="foot__mark">Generative <span>Canopy</span></div>
+        <div class="foot__mark">The Generative <span>Canopy</span></div>
         <a class="foot__logo" href="https://tech.cornell.edu/jacobs-technion-cornell-institute/"><img src="assets/jacobs-technion-cornell.png" width="500" height="246" alt="Jacobs Technion-Cornell Institute at Cornell Tech"></a>
       </div>
       <nav aria-label="Related sites">
@@ -583,7 +600,8 @@ footer .wrap > p { max-width: 780px; margin: 0 0 12px; line-height: 1.6; }
         <a href="https://www.nyc.gov/assets/climate/downloads/pdfs/NYC-Urban-Forest-Plan-2026.pdf">Urban Forest Plan</a>
       </nav>
     </div>
-    <p>The renderings on this page are conceptual illustrations. They show no real data and are not planting proposals. Figures on canopy cover are from the NYC Urban Forest Plan (2026).</p>
+    <p>The Generative Canopy is an independent research project. It is not a City planting plan, and nothing on this page represents a commitment by a City agency.</p>
+    <p>The renderings on this page are conceptual illustrations of fictitious locations. They are not planting proposals. Canopy figures are from the NYC Urban Forest Plan (2026).</p>
     <p>Urban Tech Hub, Jacobs Technion-Cornell Institute at Cornell Tech · 2026</p>
   </div>
 </footer>

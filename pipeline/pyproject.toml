@@ -1,0 +1,29 @@
+[project]
+name = "canopy-pipeline"
+version = "0.1.0"
+description = "Generative Canopy scenario pipeline: strategy and priorities to planting locations, shade and heat plug-ins"
+requires-python = ">=3.12"
+# Runtime stays numpy-only so it runs unchanged in a Lambda container, locally and in tests.
+# boto3 is present in the Lambda base image; install the "aws" extra elsewhere.
+dependencies = ["numpy>=2.1"]
+
+[project.optional-dependencies]
+aws = ["boto3>=1.35"]
+# Only the Technion ingest needs GeoTIFF reading.
+ingest = ["rasterio>=1.4"]
+
+[project.scripts]
+canopy = "canopy_pipeline.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/canopy_pipeline"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 580" role="img" aria-label="A person on a sidewalk in full sun, with heat rising from the pavement.">
+<!-- Drawn by scripts/draw_tree_cooling.py -->
+<style>
+.ray{fill:none;stroke:#e8b54a;stroke-width:6;stroke-linecap:round}
+.wave{fill:none;stroke:#d6542b;stroke-width:4;stroke-linecap:round;opacity:.85}
+.vap{fill:none;stroke:#0072b2;stroke-width:4;stroke-linecap:round;opacity:.75}
+.num{fill:#fbfcfb;font:700 23px "Helvetica Neue",Arial,sans-serif;text-anchor:middle}
+</style>
+<defs>
+<marker id="tip" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.6" markerHeight="3.6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e8b54a"/></marker>
+<marker id="vtip" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0072b2"/></marker>
+</defs>
+<rect width="600" height="580" fill="#fbfcfb"/>
+<rect y="500" width="600" height="80" fill="#e6e9e5"/>
+<rect y="500" width="600" height="16" fill="#e8b54a" opacity=".75"/>
+<rect x="171" y="500" width="89" height="16" fill="#0072b2" opacity=".45"/>
+<path class="wave" d="M75 492q8-10 0-20t0-20t0-20"/><path class="wave" d="M137 492q8-10 0-20t0-20"/><path class="wave" d="M305 492q8-10 0-20t0-20t0-20"/><path class="wave" d="M363 492q8-10 0-20t0-20"/><path class="wave" d="M427 492q8-10 0-20t0-20t0-20"/>
+<circle cx="492" cy="62" r="70" fill="#e8b54a" opacity=".13"/><circle cx="492" cy="62" r="36" fill="#e8b54a" stroke="#7a5209" stroke-width="3"/><path d="M448 70L436 72M455 36L445 29M484 18L482 6M518 25L525 15M536 54L548 52M529 88L539 95" stroke="#7a5209" stroke-width="3" stroke-linecap="round"/>
+<path class="ray" marker-end="url(#tip)" d="M421 73L126 494"/>
+<path class="ray" marker-end="url(#tip)" d="M463 103L272 376"/>
+<path class="ray" marker-end="url(#tip)" d="M521 143L276 492"/>
+<g fill="#4a463e"><circle cx="259.3" cy="394.4" r="15.4"/><path d="M243.9 414.2h30.8l5.5 48.4h-9.9v37.4h-9.9v-33.0h-2.2v33.0h-9.9v-37.4h-9.9z"/></g>
+</svg>

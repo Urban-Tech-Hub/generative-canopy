@@ -1,0 +1,417 @@
+{
+  "_about": "Configuration for the Generative Canopy tool, shared by the data build (scripts/build_app_data.py), the pipeline (pipeline/) and the web app (app/), which receives it as data/v1/config.json. A setting is a district and four switches, one per kind of land (street trees, public land, backyards and businesses, paved ground); each switch plants every site of that kind, so a combination is its switches added together: 2 x 2 x 2 x 2 = 16 settings per district (one of them, nothing switched on, is the district today), 48 in all, every one built ahead, fully simulated and stored (design agreed Dec 8, 2026). The citywide 30% canopy goal is a yardstick the tool measures each combination against, not a strategy. The priorities are the same for everyone, set by the priority-place layers: they are a lens (shade near priority places, and the order the tool suggests starting in), never a control, so they are not part of a setting. Everything marked placeholder is a stand-in until sizes and programs are settled this winter. Changing anything that affects results requires bumping resultsVersion so stored settings are not reused.",
+  "defaultView": "planted",
+  "schemaVersion": 5,
+  "dataVersion": "v1",
+  "resultsVersion": "r8",
+  "synthetic": true,
+  "syntheticNotice": "Synthetic results. Buildings, sidewalks, today's trees and land use are real (NYC open data and TNC/UVM 2021 canopy). Tree sites are real ground: NYC Parks' empty street-tree spaces and TNC's plantable ground (Practical Canopy 2026), spaced 30 to 35 feet apart, not planting proposals. Priority places, shade and felt heat are placeholders, not model output. Felt-heat figures in degrees use a made-up scale until Infrared.city results are in.",
+  "assumptions": {
+    "_about": "Stated on every output (Product Brief, How the tool works).",
+    "short": "Trees at typical mature size, assumed to survive. Today's climate and buildings. Not a forecast.",
+    "dataYears": "Canopy and land cover 2021; buildings and lots as packaged (see About the data)."
+  },
+  "delivery": {
+    "_about": "The public tool only displays stored results: no user action starts a run. onDemand lets a local dev server build a setting that is not stored yet (uv run canopy serve --on-demand); it must stay false in any deployed copy.",
+    "onDemand": false
+  },
+  "designDay": { "date": "2026-07-21", "timezone": "America/New_York", "utcOffsetHours": -4, "label": "July 21" },
+  "hours": [8, 9, 10, 11, 12, 13, 14, 15, 16, 17],
+  "_hours": "8 AM to 5 PM daylight time: the ten hours Technion's Shade Availability Index counts (decided Dec 7, 2026).",
+  "heatWindow": {
+    "from": 13,
+    "to": 17,
+    "label": "1 to 5 p.m.",
+    "_about": "Afternoon hours the stand-in heat engine averages over. Placeholder: was 1 to 6 p.m. before the day was shortened to end at 5 PM; the Infrared.city time period is still to be set."
+  },
+  "defaultHour": 16,
+  "districts": [
+    {
+      "id": "202",
+      "code": "Bx2",
+      "short": "Bronx 2",
+      "name": "Bronx Community District 2",
+      "neighborhoods": "Hunts Point, Longwood",
+      "canopyGoal": {
+        "pct": 30,
+        "label": "Citywide goal, 30% by 2040",
+        "source": "NYC Urban Forest Plan (2026)",
+        "districtSpecific": false,
+        "note": "A yardstick: the tool shows how far each combination of switches gets toward it. The plan sets no figure for a community district (checked Dec 8, 2026)."
+      }
+    },
+    {
+      "id": "305",
+      "code": "Bk5",
+      "short": "Brooklyn 5",
+      "name": "Brooklyn Community District 5",
+      "neighborhoods": "East New York",
+      "canopyGoal": {
+        "pct": 30,
+        "label": "Citywide goal, 30% by 2040",
+        "source": "NYC Urban Forest Plan (2026)",
+        "districtSpecific": false,
+        "note": "A yardstick: the tool shows how far each combination of switches gets toward it. The plan sets no figure for a community district (checked Dec 8, 2026)."
+      }
+    },
+    {
+      "id": "404",
+      "code": "Qn4",
+      "short": "Queens 4",
+      "name": "Queens Community District 4",
+      "neighborhoods": "Corona, Elmhurst",
+      "canopyGoal": {
+        "pct": 30,
+        "label": "Citywide goal, 30% by 2040",
+        "source": "NYC Urban Forest Plan (2026)",
+        "districtSpecific": false,
+        "note": "A yardstick: the tool shows how far each combination of switches gets toward it. The plan sets no figure for a community district (checked Dec 8, 2026)."
+      }
+    }
+  ],
+  "priorities": [
+    {
+      "id": "homes",
+      "label": "Homes",
+      "blurb": "Where the most people live, public housing",
+      "components": ["residents", "public_housing"]
+    },
+    {
+      "id": "schools_care",
+      "label": "Schools and care",
+      "blurb": "Schools, child care, older adult centers, clinics, libraries",
+      "components": ["sensitive_uses"]
+    },
+    {
+      "id": "stops_sidewalks",
+      "label": "Bus stops and busy sidewalks",
+      "blurb": "Bus stops, subway entrances, busy sidewalks",
+      "components": ["time_exposed"]
+    }
+  ],
+  "_priorities": "The priorities, the same for every board (decided Dec 8, 2026): there is no control for them. They are a lens, not a lever: every site of a switched-on kind of land gets a tree whatever the priorities, so they only define the headline figure of the Priorities step (sidewalk in shade near priority places, all three together), the three figures behind it in About the data, and the order the tool suggests starting in (startOrder). Each gathers one or more of the four priority components (priorityComponents); a site counts for a priority by its closest member component. The Product Brief's fifth, hard-to-cool housing, was removed on Dec 8, 2026: no authority or dataset defines it. Until Dec 8, 2026 these were three-position sliders that ordered private planting toward a 30% stop; with no budget or timeline in the model, an order changes nothing once every site is planted.",
+  "priorityComponents": [
+    {
+      "id": "residents",
+      "label": "Residents at home",
+      "blurb": "Sidewalks fronting the most homes",
+      "source": "approximate: MapPLUTO lots in the district's top quarter by residential units (UnitsRes)"
+    },
+    { "id": "public_housing", "label": "Public housing", "blurb": "NYCHA campuses", "source": "approximate: MapPLUTO lots owned by NYCHA" },
+    {
+      "id": "sensitive_uses",
+      "label": "Sensitive uses",
+      "blurb": "Schools, child care, older adult centers, clinics, libraries",
+      "source": "approximate: schools and health and library lots from MapPLUTO building classes; older adult centers synthetic"
+    },
+    {
+      "id": "time_exposed",
+      "label": "Time exposed",
+      "blurb": "Bus stops, subway entrances, busy sidewalks",
+      "source": "synthetic: bus stops and subway entrances placed along streets and subway lines"
+    }
+  ],
+  "startOrder": {
+    "_about": "Where to start: the new trees of a setting ranked by selection.score, then cut into equal bands; sites.json carries each tree's band (start). An order, not a schedule: the tool models no budget and no years.",
+    "bands": ["First quarter", "Second quarter", "Third quarter", "Last quarter"]
+  },
+  "placeLayers": [
+    {
+      "id": "bus_stop",
+      "label": "Bus stops",
+      "one": "Bus stop",
+      "radiusM": 60,
+      "component": "time_exposed",
+      "source": "synthetic: placed along wide streets every ~300 m"
+    },
+    {
+      "id": "subway_entrance",
+      "label": "Subway entrances",
+      "one": "Subway entrance",
+      "radiusM": 80,
+      "component": "time_exposed",
+      "source": "synthetic: placed along subway lines (LION) every ~800 m"
+    },
+    { "id": "school", "label": "Schools", "one": "School", "radiusM": 50, "component": "sensitive_uses", "source": "approximate: MapPLUTO education building class (W)" },
+    {
+      "id": "older_adult_center",
+      "label": "Older adult centers",
+      "one": "Older adult center",
+      "radiusM": 50,
+      "component": "sensitive_uses",
+      "source": "synthetic: a random sample of institutional lots"
+    },
+    {
+      "id": "health_library",
+      "label": "Clinics, hospitals and libraries",
+      "one": "Clinic, hospital or library",
+      "radiusM": 50,
+      "component": "sensitive_uses",
+      "source": "approximate: MapPLUTO building classes I (health), N (homes for the aged and others) and P8 (libraries)"
+    },
+    {
+      "id": "public_housing",
+      "label": "Public housing",
+      "one": "Public housing",
+      "radiusM": 50,
+      "component": "public_housing",
+      "source": "approximate: MapPLUTO lots owned by NYCHA"
+    },
+    { "id": "playground", "label": "Playgrounds", "one": "Playground", "radiusM": 40, "component": null, "source": "approximate: NYC Parks properties typed playground" },
+    {
+      "id": "shopping_street",
+      "label": "Shopping streets",
+      "one": "Shopping street",
+      "radiusM": 20,
+      "component": null,
+      "source": "approximate: street segments fronted by retail lots (MapPLUTO)"
+    }
+  ],
+  "_placeLayers": "Point, line and area layers drawn as pins in the Priorities view; one is the name of a single place, for the hover label. A layer with a component feeds that priority component; one with component null is shown as an overlay only. scripts/fetch_priority_places.py replaces a layer of the same id with real locations.",
+  "lotComponents": {
+    "_about": "Priority components read from tax lots, with the reach in meters from the lot to the sidewalk it fronts (the Brief's 10 to 15 m).",
+    "frontageM": 15,
+    "residentsTopShare": 0.25
+  },
+  "landClasses": [
+    { "id": "street", "label": "Street (right of way)", "whoPlants": "streets" },
+    { "id": "park", "label": "NYC Parks property", "whoPlants": "parks" },
+    { "id": "public_housing", "label": "NYCHA campus", "whoPlants": "nycha" },
+    { "id": "public_school", "label": "Public schoolyard", "whoPlants": "schoolyards" },
+    { "id": "other_public", "label": "Other City-owned site", "whoPlants": "other_city" },
+    { "id": "state_federal", "label": "State or federal site", "whoPlants": "state_federal" },
+    { "id": "home", "label": "1–2 unit house", "whoPlants": "houses" },
+    { "id": "apartment", "label": "Multifamily building", "whoPlants": "multifamily" },
+    { "id": "institution", "label": "Hospital, university or faith institution", "whoPlants": "institutions" },
+    { "id": "commercial", "label": "Commercial lot or parking", "whoPlants": "commercial_industrial" },
+    { "id": "industrial_other", "label": "Industrial and other", "whoPlants": "commercial_industrial" }
+  ],
+  "whoPlants": [
+    {
+      "id": "streets",
+      "label": "Streets and sidewalks",
+      "color": "#0072b2",
+      "controller": "NYC Parks (trees); DOT (curbs, bus stops)",
+      "whoWouldPlant": "Parks Neighborhood Tree Planting Program; DOT street projects",
+      "ufpActions": ["7.1", "7.2", "9.3"],
+      "nameOwners": false
+    },
+    {
+      "id": "nycha",
+      "label": "NYCHA campuses",
+      "color": "#e69f00",
+      "controller": "NYCHA",
+      "whoWouldPlant": "NYCHA with NYC Parks; Trees New York",
+      "ufpActions": ["8.1", "3.1"],
+      "nameOwners": true
+    },
+    {
+      "id": "schoolyards",
+      "label": "Public schoolyards",
+      "color": "#cc79a7",
+      "controller": "NYC Public Schools; SCA",
+      "whoWouldPlant": "SCA capital projects",
+      "ufpActions": ["8.2", "8.3"],
+      "nameOwners": true
+    },
+    {
+      "id": "other_city",
+      "label": "Other City-owned sites",
+      "color": "#8a8f8a",
+      "controller": "DCAS and the agency holding the site",
+      "whoWouldPlant": "That agency, through its capital projects",
+      "ufpActions": ["8.2", "8.4"],
+      "nameOwners": true
+    },
+    {
+      "id": "state_federal",
+      "label": "State and federal sites",
+      "color": "#4a463e",
+      "controller": "State and federal agencies",
+      "whoWouldPlant": "Those agencies, coordinated by MOCEJ",
+      "ufpActions": ["8.4"],
+      "nameOwners": true
+    },
+    {
+      "id": "parks",
+      "label": "NYC Parks properties",
+      "color": "#882255",
+      "controller": "NYC Parks",
+      "whoWouldPlant": "NYC Parks",
+      "ufpActions": ["2.1"],
+      "nameOwners": false
+    },
+    {
+      "id": "houses",
+      "label": "1–2 unit houses",
+      "color": "#009e73",
+      "controller": "Homeowners",
+      "whoWouldPlant": "Homeowners, with technical help and tree giveaways",
+      "ufpActions": ["4.1", "4.2", "9.2"],
+      "nameOwners": false
+    },
+    {
+      "id": "multifamily",
+      "label": "Multifamily and affordable housing",
+      "color": "#f0e442",
+      "controller": "Owners and co-op boards; HPD for assisted projects",
+      "whoWouldPlant": "Owners; HPD-assisted developers",
+      "ufpActions": ["6.2", "4.1"],
+      "nameOwners": false
+    },
+    {
+      "id": "institutions",
+      "label": "Hospitals, universities and faith institutions",
+      "color": "#d55e00",
+      "controller": "Institutions",
+      "whoWouldPlant": "Institutions, through the NYC Tree Canopy Challenge",
+      "ufpActions": ["6.1"],
+      "nameOwners": true
+    },
+    {
+      "id": "commercial_industrial",
+      "label": "Commercial and industrial lots",
+      "color": "#56b4e9",
+      "controller": "Owners",
+      "whoWouldPlant": "Owners, under zoning tree-planting rules",
+      "ufpActions": ["6.3", "6.4"],
+      "nameOwners": false
+    }
+  ],
+  "_whoPlants": "The ten land types of the Product Brief (Who would plant): who controls the land, who would plant, and the Urban Forest Plan actions. Shown in About the data; the map uses whoGroups. The roster is a draft until NY4P reviews it.",
+  "whoGroups": [
+    { "id": "streets", "label": "Streets and sidewalks", "who": "NYC Parks", "color": "#0072b2", "public": true, "members": ["streets"] },
+    { "id": "parks", "label": "Parks", "who": "NYC Parks", "color": "#882255", "public": true, "members": ["parks"] },
+    { "id": "public_housing", "label": "Public housing", "who": "NYCHA", "color": "#e69f00", "public": true, "members": ["nycha"] },
+    {
+      "id": "schools_public",
+      "label": "City-owned sites, schools, state and federal sites", "who": "Other City and public agencies",
+      "color": "#cc79a7",
+      "public": true,
+      "members": ["schoolyards", "other_city", "state_federal"]
+    },
+    { "id": "homes", "label": "Homes and apartment buildings", "who": "Homeowners and building owners", "color": "#009e73", "public": false, "members": ["houses", "multifamily"] },
+    {
+      "id": "institutions_business",
+      "label": "Institutions and businesses", "who": "Institutions and business owners",
+      "color": "#d55e00",
+      "public": false,
+      "members": ["institutions", "commercial_industrial"]
+    }
+  ],
+  "_whoGroups": "The six groups shown on the map and in its legend; each gathers some of the ten land types in whoPlants, which stay in About the data and the download.",
+  "ownerNaming": {
+    "_about": "The tool names owner types and large public or institutional owners, never individual homeowners. nameOwners on a who-plants category allows naming; enabled is off while results are synthetic so real owners are never attached to made-up placements.",
+    "enabled": false,
+    "minSites": 5
+  },
+  "treeSizes": [
+    { "id": "s", "label": "Small", "crownDiameterM": 7, "heightM": 9, "_source": "placeholder; replace with USFS typical mature dimensions" },
+    { "id": "m", "label": "Medium", "crownDiameterM": 8.2, "heightM": 12, "_source": "27 ft crown: TNC Practical Canopy's figure, the average of existing NYC trees of all ages (every planned site uses it); height a placeholder" },
+    { "id": "l", "label": "Large", "crownDiameterM": 15, "heightM": 18, "_source": "placeholder" }
+  ],
+  "crownShadeFactor": 0.8,
+  "crownBaseFraction": 0.35,
+  "siting": {
+    "_about": "Where new trees can stand. sites: the planting-land layout (scripts/planting_land.py, read from dir): NYC Parks' empty street spaces plus the sites of one spacing scenario (B: 30 ft on public land and in yards, 35 ft on other lots and paved ground, 10 ft from buildings), every tree drawn at treeSizes[size]. Without sites, stand-in sites are generated (spacingM, maxPerLot, pavedMinWidthM). spacingM is still checked between planned sites and only drops a lot site that crowds a street space; no per-lot cap applies to planned sites.",
+    "sites": { "dir": "work/planting_land/out", "layout": "B", "size": "m" },
+    "pavedMinWidthM": 3.7,
+    "spacingM": { "street": 3, "park": 6, "default": 6 },
+    "maxPerLot": {}
+  },
+  "landTiers": [
+    { "id": "street", "label": "Street trees", "public": true, "classes": ["street"] },
+    {
+      "id": "public",
+      "label": "Public land",
+      "public": true,
+      "classes": ["park", "public_housing", "public_school", "other_public", "state_federal"]
+    },
+    {
+      "id": "private",
+      "label": "Private land",
+      "public": false,
+      "classes": ["home", "apartment", "institution", "commercial", "industrial_other"]
+    },
+    { "id": "paved", "label": "Paved ground", "public": false, "ground": "paved", "classes": [] }
+  ],
+  "_landTiers": "The four kinds of land, one switch each (strategies). The first three are by who controls the land, and each land class belongs to exactly one of them. The fourth, paved ground, is by what is on the ground: a lot site that stands on pavement (land cover 2021, class other impervious, at least siting.pavedMinWidthM wide) belongs to it whatever its land class, so the first three plant open ground only. Who would plant still follows the land class. The order is the order sites are taken in when two would stand too close: street, public, private, then paved.",
+  "strategies": [
+    {
+      "id": "street",
+      "tier": "street",
+      "label": "Street trees",
+      "blurb": "A tree in every plantable street-tree site",
+      "whoActs": "NYC Parks"
+    },
+    {
+      "id": "public",
+      "tier": "public",
+      "label": "Public land",
+      "blurb": "Parks, public housing, public schools, other public sites",
+      "whoActs": "NYC Parks and other public agencies"
+    },
+    {
+      "id": "private",
+      "tier": "private",
+      "label": "Backyards and businesses",
+      "blurb": "Homes, apartment buildings, institutions, business lots",
+      "whoActs": "Private owners, with programs that help them"
+    },
+    { "id": "paved", "tier": "paved", "label": "Paved ground", "blurb": "Parking lots and paved yards, opened up and planted", "whoActs": "Whoever controls the lot, public or private" }
+  ],
+  "defaultStrategies": [],
+  "_strategies": "Four switches, one per land tier, in any combination (three agreed Dec 8, 2026; paved ground added the same day; names are working names). A switch plants every site of its tier that keeps the siting spacing and per-lot caps. The trees of a tier are the same whichever other switches are on, so a combination is exactly its switches added together and nothing is allocated between them. With nothing switched on the setting is the district today. defaultStrategies is the combination a link with a district but no switches opens on; it is empty since Dec 9, 2026, when the tool began opening empty (no district, no switches, the citywide map). Trees are placed and counted only inside the district line. Until Dec 8, 2026 there were three cumulative strategies, the last stopping at the 30% goal; TNC's 2026 practical-canopy layer suggests two of the three districts cannot reach 30% on plantable land, so the goal became a yardstick.",
+  "selection": {
+    "_about": "How sites are scored. Every tier uses the same fixed score, with all three priorities counted equally: shade (new shade on sidewalks that are sunny today), priority (closeness to the priority places) and heat (felt heat around the site today). The pipeline uses it once per district, over every tier in landTiers order, to decide which of two sites that would stand too close, or exceed a lot's cap, gets the tree. The same score ranks a setting's trees for the where-to-start order (startOrder). Placeholders.",
+    "score": { "shade": 0.35, "priority": 0.55, "heat": 0.1 }
+  },
+  "shadeIndices": {
+    "_about": "Technion's Shade Index (SI) per street and Shade Availability Index (SAI) per sidewalk are the measures of record on streets and sidewalks. connected turns on once the lab's tables are read by an engine; until then the tool shows the slot, the credit and no numbers.",
+    "connected": false,
+    "credit": "Big Data in Architectural Research Lab (BDAR), Technion",
+    "limit": "The prediction responds to a street's total canopy, not to where on the street the trees stand."
+  },
+  "heatDisplay": {
+    "_about": "How felt heat is shown (Product Brief, Heat layer and interface). standinRangeC maps the stand-in engine's 0..1 values to degrees so the interface can be judged; it is made up and goes away with real Infrared.city results. aboutTheSameC is the measured error below which a change reads 'about the same' (placeholder until the held-out test).",
+    "index": "UTCI",
+    "label": "Standard UTCI · trees at maturity · today's climate · no wind effect from new trees",
+    "standinRangeC": [24, 46],
+    "bands": [
+      { "id": "none", "label": "No heat stress", "fromC": null, "toC": 26 },
+      { "id": "moderate", "label": "Moderate", "fromC": 26, "toC": 32 },
+      { "id": "strong", "label": "Strong", "fromC": 32, "toC": 38 },
+      { "id": "very_strong", "label": "Very strong", "fromC": 38, "toC": 46 }
+    ],
+    "aboutTheSameC": 0.5,
+    "changeScaleC": 6
+  },
+  "engines": {
+    "placement": {
+      "interactive": "switches-v1",
+      "precompute": "switches-v1",
+      "_options": [
+        "switches-v1 (one greedy pass: land tiers in order, best site score first)",
+        "unranked-v0 (the same pass with no score; a floor for comparisons)"
+      ]
+    },
+    "shade": {
+      "interactive": "geometric",
+      "precompute": "geometric",
+      "_options": ["geometric (synthetic stand-in)", "technion-drop (files from the Technion lab)"]
+    },
+    "heat": {
+      "interactive": "standin",
+      "precompute": "standin",
+      "_options": [
+        "standin (synthetic stand-in for Infrared.City)",
+        "infrared (Infrared.City API, precompute only, quota-guarded)"
+      ]
+    }
+  },
+  "_engines": "placement decides which candidate sites get a tree, once per district (pipeline/src/canopy_pipeline/placement, docs/app/placement-api.md); an engine's own settings go in a top-level placement object keyed by its name. precompute builds every stored setting; interactive is only used by the development server's --on-demand mode and never spends paid quota. Every stored setting is a full simulation: there is no estimated heat. The setting with nothing switched on plants no trees, so it reuses the baseline and calls no engine.",
+  "infrared": {
+    "monthlyCallBudget": 0,
+    "_about": "Calls to the Infrared.City API allowed per month. 0 blocks all calls. Only operator-started precompute runs may call it."
+  }
+}

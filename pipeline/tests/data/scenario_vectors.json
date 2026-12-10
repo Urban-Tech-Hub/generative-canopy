@@ -1,0 +1,83 @@
+[
+ {
+  "resultsVersion": "r7",
+  "input": {
+   "district": "202"
+  },
+  "canonical": "{\"district\":\"202\",\"strategies\":{\"paved\":0,\"private\":0,\"public\":0,\"street\":0},\"v\":\"r7\"}",
+  "hash": "5ca09f4a6cea6cde"
+ },
+ {
+  "resultsVersion": "r7",
+  "input": {
+   "district": "202",
+   "strategies": {
+    "street": 1
+   }
+  },
+  "canonical": "{\"district\":\"202\",\"strategies\":{\"paved\":0,\"private\":0,\"public\":0,\"street\":1},\"v\":\"r7\"}",
+  "hash": "d559445372097ac7"
+ },
+ {
+  "resultsVersion": "r7",
+  "input": {
+   "strategies": {
+    "private": 0,
+    "street": 1,
+    "paved": 0,
+    "public": 0
+   },
+   "district": "202"
+  },
+  "canonical": "{\"district\":\"202\",\"strategies\":{\"paved\":0,\"private\":0,\"public\":0,\"street\":1},\"v\":\"r7\"}",
+  "hash": "d559445372097ac7"
+ },
+ {
+  "resultsVersion": "r7",
+  "input": {
+   "district": "305",
+   "strategies": {
+    "street": 1,
+    "public": 1
+   }
+  },
+  "canonical": "{\"district\":\"305\",\"strategies\":{\"paved\":0,\"private\":0,\"public\":1,\"street\":1},\"v\":\"r7\"}",
+  "hash": "f2f52dc95700e39c"
+ },
+ {
+  "resultsVersion": "r7",
+  "input": {
+   "district": "404",
+   "strategies": {
+    "private": 1
+   }
+  },
+  "canonical": "{\"district\":\"404\",\"strategies\":{\"paved\":0,\"private\":1,\"public\":0,\"street\":0},\"v\":\"r7\"}",
+  "hash": "5d5e7ac94779e5c1"
+ },
+ {
+  "resultsVersion": "r7",
+  "input": {
+   "district": "305",
+   "strategies": {
+    "paved": 1
+   }
+  },
+  "canonical": "{\"district\":\"305\",\"strategies\":{\"paved\":1,\"private\":0,\"public\":0,\"street\":0},\"v\":\"r7\"}",
+  "hash": "2f4c52a851f169e2"
+ },
+ {
+  "resultsVersion": "r7",
+  "input": {
+   "district": "404",
+   "strategies": {
+    "street": 1,
+    "public": 1,
+    "private": 1,
+    "paved": 1
+   }
+  },
+  "canonical": "{\"district\":\"404\",\"strategies\":{\"paved\":1,\"private\":1,\"public\":1,\"street\":1},\"v\":\"r7\"}",
+  "hash": "7b338dc3d878f221"
+ }
+]

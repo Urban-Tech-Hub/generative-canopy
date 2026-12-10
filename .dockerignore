@@ -1,0 +1,7 @@
+# Docker builds run from the repository root (pipeline/Dockerfile). Send only what the image
+# needs: the repo holds large data packages that must never enter the build context.
+*
+!config/app.json
+!pipeline/requirements-lambda.txt
+!pipeline/src/
+pipeline/src/**/__pycache__
