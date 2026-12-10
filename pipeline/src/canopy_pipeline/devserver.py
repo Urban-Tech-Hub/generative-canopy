@@ -3,8 +3,8 @@
 Serves the store folder (build/app-data) at /data/ and /results/ like CloudFront. The public
 tool only displays stored results, so by default a setting that has not been built is simply
 missing. With --on-demand (development only) the server tells the app it may ask for a missing
-setting and builds it in a background thread, so every slider position can be tried without
-building all 29 settings per district first. The Vite dev server proxies to it
+setting and builds it in a background thread, so every combination of switches can be tried without
+building all 16 settings per district first. The Vite dev server proxies to it
 (app/vite.config.ts).
 
     uv run canopy serve --port 8787 [--on-demand]
@@ -32,7 +32,7 @@ def _job(store, cfg, job):
     h = job["hash"]
     try:
         t = {}
-        t["select"] = step_select(store, cfg, h)
+        t["select"] = step_select(store, cfg, h, engine=job["engines"]["placement"])
         t["shade"] = step_shade(store, cfg, h, engine=job["engines"]["shade"])
         t["heat"] = step_heat(store, cfg, h, engine=job["engines"]["heat"], allowPaid=job["allowPaid"])
         step_summarize(store, cfg, h, timings=t)

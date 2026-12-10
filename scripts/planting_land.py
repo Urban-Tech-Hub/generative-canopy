@@ -8,19 +8,28 @@ empty street planting spaces (NYC Open Data 82zj-84is, fetched into work/plantin
 
 Run from the repo root:
     uv run python -I scripts/planting_land.py --fetch   # Parks' planting spaces, once
-    uv run python -I scripts/planting_land.py [202 305 404]
+    uv run python -I scripts/planting_land.py [202 305 404] [--out DIR]
 Everything is read from package/, work/tnc_practical_canopy_2026/ (TNC's release, Zenodo
-22117856) and work/planting_land/parks/; outputs go to work/planting_land/out/. Nothing tracked
-by git is written. scripts/build_app_data.py reads the tree sites from there (config
-siting.sites): Parks' empty street spaces and the layout of the scenario it names.
+22117856) and work/planting_land/parks/; outputs go to work/planting_land/out/ unless --out
+names another folder. Nothing tracked by git is written.
+
+Outputs, per district:
+    <cd>_tree_sites.gpkg            the planting sites file the tool ingests (format 1:
+                                    canopy_pipeline.sites, docs/app/planting-sites-contract.md).
+                                    scripts/build_app_data.py reads Parks' empty street spaces and
+                                    the layout config siting.sites names.
+    <cd>_lots.csv                   one row per tax lot: land class, tier, areas and site counts
+    <cd>_tnc_practical_canopy.gpkg  TNC's polygons clipped to the district line
+and summary.json, the figures behind the README's planting sites section. Check a sites file
+with scripts/check_planting_sites.py.
 """
 
 from __future__ import annotations
 
+import argparse
 import csv
 import json
 import math
-import sys
 import time
 from pathlib import Path
 
@@ -30,6 +39,8 @@ import pandas as pd
 import pyogrio
 import rasterio
 import shapely
+from canopy_pipeline import sites as sites_format
+from canopy_pipeline.landclass import lot_classes
 from rasterio import features
 from rasterio.enums import Resampling
 from rasterio.windows import Window
@@ -64,6 +75,8 @@ PAVED_MIN_WIDTH_CELLS = 7  # depaving counts paved ground at least 14 ft wide (d
 PARKS = WORK / "parks"
 PARKS_API = "https://data.cityofnewyork.us/resource/82zj-84is.json"
 
+# "row" (right of way: anything outside a tax lot and outside a park) is written to the sites
+# file as land class "street", the id config landClasses uses.
 LAND_CLASSES = [
     "row", "park", "public_housing", "public_school", "other_public", "state_federal",
     "home", "apartment", "institution", "commercial", "industrial_other",
@@ -82,40 +95,6 @@ TNC_TYPES = {"plantable": 1, "buffer": 2, "street tree": 3}
 
 def log(cd: str, msg: str) -> None:
     print(f"[{cd}] {msg}", flush=True)
-
-
-def lot_classes(lots: gpd.GeoDataFrame) -> pd.Series:
-    """The rules of scripts/build_app_data.py lot_classes, plus three that bring the public tier
-    closer to TNC's owner table: housing owned by a public authority counts as public housing
-    (NYCHA campuses converted under PACT/RAD keep OwnerType O under a new owner name), and
-    City, State, federal and MTA owners that MapPLUTO marks only as tax-exempt (OwnerType X)
-    count as public land."""
-    owner = lots["OwnerName"].fillna("").str.upper()
-    otype = lots["OwnerType"].fillna("")
-    lu = lots["LandUse"].fillna("")
-    bc = lots["BldgClass"].fillna("")
-    cls = pd.Series("industrial_other", index=lots.index)
-    cls[lu == "01"] = "home"
-    cls[lu.isin(["02", "03"])] = "apartment"
-    cls[lu.isin(["04", "05", "10"])] = "commercial"
-    cls[lu.isin(["08", "09"])] = "institution"
-    cls[(otype == "C") & ~lu.isin(["01", "02", "03"])] = "other_public"
-    cls[(otype == "O") & ~lu.isin(["01", "02", "03"])] = "state_federal"
-    res = lu.isin(["01", "02", "03"])
-    firm = owner.str.contains(r"LLC|L\.L\.C|\bINC\b|CORP|FUND|PARTNERSHIP|REALTY|\bL\.?P\b")
-    city = owner.str.contains(r"^NYC |^NEW YORK CITY |CITY OF NEW YORK") & ~firm & ~res
-    state = owner.str.contains(
-        r"\bMTA\b|TRANSIT AUTHORITY|LONG ISLAND RAIL|\bLIRR\b|METROPOLITAN TRANSPORTATION|PORT AUTHORITY"
-        r"|DORMITORY AUTHORITY|^NYS |^N Y S |STATE OF NEW YORK|NEW YORK STATE|UNITED STATES|POSTAL SERVICE"
-        r"|CITY UNIVERSITY") & ~firm & ~res
-    cls[city] = "other_public"
-    cls[state] = "state_federal"
-    cls[(otype == "O") & res] = "public_housing"
-    cls[(lu == "09") & (otype == "C") | owner.str.contains("PARKS AND RECREATION")] = "park"
-    cls[(bc.str.startswith("W") & otype.isin(["C", "X"]))
-        | owner.str.contains("EDUCATION|SCHOOL CONSTRUCTION")] = "public_school"
-    cls[owner.str.contains("HOUSING AUTHORITY")] = "public_housing"
-    return cls
 
 
 def greedy_sites(xy: np.ndarray, spacing: np.ndarray) -> np.ndarray:
@@ -287,8 +266,9 @@ def district(cd: str, tnc_summary: dict) -> dict:
     log(cd, f"candidates: {len(cand):,} on plantable ground, {len(pcand):,} on paved ground")
 
     sp = parks_street_spaces(cd, cdb)
+    sites_path = OUT / sites_format.file_name(cd)
     gpd.GeoDataFrame(geometry=shapely.points(sp["points"]), crs=tnc.crs).to_file(
-        OUT / f"{cd}_tree_sites.gpkg", layer="parks_empty_street_spaces", driver="GPKG")
+        sites_path, layer=sites_format.STREET_SPACES_LAYER, driver="GPKG")
     ids = {t: [LAND_CLASSES.index(c) for c in cs] for t, cs in TIERS.items()}
     public_ids = ids["Public land"]
     private_ids = ids["Residential yards"] + ids["Other private land"]
@@ -350,10 +330,12 @@ def district(cd: str, tnc_summary: dict) -> dict:
             lot = k_lot[sel & (k_lot >= 0)]
             per_lot[key + tag] = np.bincount(lot, minlength=n_lots)[:n_lots]
         gpd.GeoDataFrame(
-            {"step": step_of, "land_class": [LAND_CLASSES[k] for k in k_land],
-             "bbl": [str(lots["BBL"].iloc[i]) if i >= 0 else "" for i in k_lot]},
+            {"land_class": [sites_format.STREET if k == 0 else LAND_CLASSES[k] for k in k_land],
+             "ground": np.where(k_paved, "paved", "open"),
+             "bbl": [str(lots["BBL"].iloc[i]) if i >= 0 else "" for i in k_lot],
+             "step": step_of},  # the row of the report this site is counted in
             geometry=shapely.points(allc[keep]), crs=tnc.crs,
-        ).to_file(OUT / f"{cd}_tree_sites.gpkg", layer=f"sites_{tag}", driver="GPKG")
+        ).to_file(sites_path, layer=sites_format.layout_layer(tag), driver="GPKG")
         scen_out[label] = {"name": sc["name"], "spacing_ft": sc["spacing"], "setback_ft": sc["setback"],
                            "crown_radius_ft": radius, "steps": steps}
         log(cd, f"{label}: {sum(x['trees'] for x in steps):,} trees, canopy {sum(x['canopy_ac'] for x in steps):,.0f} ac")
@@ -440,10 +422,18 @@ def fetch_parks() -> None:
 
 
 def main() -> None:
-    if sys.argv[1:] == ["--fetch"]:
+    global OUT
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("districts", nargs="*", metavar="CD", help=f"community districts (default: {' '.join(DISTRICTS)})")
+    ap.add_argument("--fetch", action="store_true", help="fetch NYC Parks' planting spaces and stop")
+    ap.add_argument("--out", default=None, metavar="DIR", help="write outputs here instead of work/planting_land/out")
+    a = ap.parse_args()
+    if a.fetch:
         fetch_parks()
         return
-    only = sys.argv[1:] or list(DISTRICTS)
+    if a.out:
+        OUT = Path(a.out).resolve()
+    only = a.districts or list(DISTRICTS)
     f = lambda v: float(v) if v not in ("", None) else 0.0
     with TNC_CD.open(newline="") as fh:
         tnc_summary = {r["borocd"]: {k: (f(v) if k.endswith(("acres", "percent")) else v) for k, v in r.items()}

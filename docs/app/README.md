@@ -102,12 +102,13 @@ copy). The public stack in `infra/app` has no on-demand route: it was removed on
 
 This illustrates what a strategy implies. It does not choose planting sites.
 
-**Shade and heat are separate engines.** `config/app.json → engines` picks the engine that builds
+**Placement, shade and heat are separate engines.** `config/app.json → engines` picks the engine that builds
 every stored setting (`precompute`) and another used only by the dev server's `--on-demand` mode
 (`interactive`). Every stored setting is a full run; there is no estimated heat:
 
 | Step | Engine | What it is | Where |
 |---|---|---|---|
+| select | `switches-v1` | The tool's placement engine: land tiers in order, best site score first, under the siting rules. `unranked-v0` is the same pass with no score, a floor to compare against | `placement/engines.py`, [API](placement-api.md) |
 | shade | `geometric` | Stand-in: building and crown shadows cast from the sun position on the 2 m grid | `shade/geometry.py` |
 | shade | `technion-drop` | Hourly shade rasters from the lab, if they share them. Built before we saw Technion's calculator; the main route is now their street tables ([technion-integration.md](technion-integration.md)), which still needs an engine | `shade/technion.py`, [contract](shade-drop-contract.md) |
 | heat | `standin` | Stand-in for Infrared.city: surface mix and sun exposure on a 10 m grid | `heat/__init__.py` |
@@ -234,20 +235,28 @@ The URL hash carries the full state, so any view can be shared as a link.
 app/                       React app (Vite). src/lib: hashing, sun, data loading, rasters;
                            src/state: store and URL; src/map: deck.gl layers; src/panels: UI
 pipeline/                  Python package canopy_pipeline (numpy only at runtime)
-  src/canopy_pipeline/     scenario, select, shade/, heat/, run (the 4 steps), api, devserver,
-                           aws/handlers (Technion ingest handler, not deployed), store (local folder or S3), cli
+  src/canopy_pipeline/     scenario, select, placement/ (placement engines and their rules), shade/,
+                           heat/, run (the 4 steps), sites and landclass (the planting sites format
+                           and the owner split), api, devserver, aws/handlers (Technion ingest
+                           handler, not deployed), store (local folder or S3), cli
   tests/                   pytest; tests/data holds the hash test vectors shared with the app
   Dockerfile               arm64 Lambda image for the Technion ingest function (not deployed)
-config/app.json            districts, strategies, land tiers, priorities, engines, versions, design day
+config/app.json            districts, switches, land tiers, priorities, engines, versions, design day
 config/datasets.json       dataset registry
 infra/app/                 CloudFormation template for the tool's stack
-scripts/planting_land.py   TNC Practical Canopy + Parks planting spaces → tree sites (work/planting_land/out/)
-scripts/build_app_data.py  v1.1 package + tree sites → district files (build/app-data/)
+scripts/planting_land.py   TNC Practical Canopy + Parks planting spaces → planting sites files (work/planting_land/out/)
+scripts/check_planting_sites.py   checks a planting sites file against its format
+scripts/build_app_data.py  v1.1 package + planting sites → district files (build/app-data/)
 scripts/fetch_priority_places.py   real priority places from NYC Open Data / data.ny.gov
 scripts/render_datasets.py config/datasets.json → docs/app/datasets.md
+scripts/dev_setup.sh       data for a contributor's working copy: starter kit, or sources and a rebuild
 scripts/deploy_app.sh      laptop deploy: inputs, build-data, results, stack, data, app
 build/app-data/            local store, same layout as the S3 data bucket (gitignored)
 ```
+
+Where outside work plugs in (data sources, the planting sites file, the placement engine) is in
+[integration.md](integration.md). New contributors start at
+[CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ## Run it locally
 
@@ -258,6 +267,7 @@ uv sync
 scripts/deploy_app.sh inputs                  # 6 GeoPackages from the v1.1 release (0.9 GB)
 uv run python -I scripts/planting_land.py --fetch   # Parks' planting spaces (NYC Open Data), once
 uv run python -I scripts/planting_land.py     # tree sites; needs TNC's release in work/tnc_practical_canopy_2026/
+uv run python -I scripts/check_planting_sites.py   # the sites files against their format
 uv run python scripts/build_app_data.py       # → build/app-data (about 2 minutes)
 uv run python scripts/build_context.py        # the surrounding city, from NYC Open Data (needs the network once)
 uv run canopy precompute                      # all 16 settings per district, 48 in all
@@ -278,7 +288,7 @@ pipeline steps in a background thread (development only).
 Tests:
 
 ```bash
-uv run pytest -q pipeline                     # pipeline, dev-server API, Technion ingest
+uv run pytest -q pipeline                     # pipeline, placement and sites contracts, dev-server API, Technion ingest
 (cd app && npm test && npm run typecheck)     # hashing parity, sun, rasters, URL state
 uv run ruff check pipeline scripts
 uv run python scripts/render_datasets.py --check
@@ -287,7 +297,8 @@ uv run python scripts/render_datasets.py --check
 Other commands:
 
 ```bash
-uv run canopy run '{"district":"202","strategy":"goal","priorities":{"homes":1}}'  # one setting
+uv run canopy run '{"district":"202","strategies":{"street":1,"public":1}}'    # one setting
+uv run canopy place --district 202                                            # placement engines side by side; stores nothing
 uv run canopy ingest inbox/technion/<drop-id>/                                # a Technion drop
 uv run canopy technion-kit                                                    # files for the lab
 ```

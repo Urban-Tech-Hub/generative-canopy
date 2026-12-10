@@ -1,9 +1,10 @@
 """Setting normalization and content hashing.
 
-A setting is what a board chooses: a district and, for each of the three switches (config
-strategies: street trees, public land, backyards and businesses), on or off. Every combination
-is a setting, including none (the district today): 2^3 = 8 per district. The priorities are not
-part of a setting: they are a lens in the browser and never change where trees go.
+A setting is what a board chooses: a district and, for each switch (config strategies: street
+trees, public land, backyards and businesses, paved ground), on or off. Every combination is a
+setting, including none (the district today): 2^4 = 16 per district. The priorities are not
+part of a setting: they are a lens in the browser and never change where trees go. Neither is
+the placement engine: it is fixed by config, and a change to it needs a new resultsVersion.
 
 A setting's results live at results/<hash>/ and are served as static files, so the browser
 computes the same hash (app/src/lib/scenario.ts) and asks for the file directly. Both sides must
@@ -13,7 +14,7 @@ therefore produce byte-identical canonical JSON:
 * strategies holds every switch id from config strategies, with an integer 0 or 1;
 * keys sorted at every level, no whitespace (separators "," and ":"), ASCII only.
 
-    {"district":"202","strategies":{"private":0,"public":1,"street":1},"v":"r6"}
+    {"district":"202","strategies":{"paved":0,"private":0,"public":1,"street":1},"v":"r8"}
 
 hash = the first 16 hex characters of SHA-256 over those bytes. Bump resultsVersion in
 config/app.json to invalidate stored results; they are never overwritten.
@@ -79,13 +80,13 @@ def is_hash(s: str) -> bool:
 
 
 def all_combinations(cfg: dict) -> list[dict[str, int]]:
-    """Every combination of the switches, none first (2^3 = 8 with three switches)."""
+    """Every combination of the switches, none first (2^4 = 16 with four switches)."""
     ids = strategy_ids(cfg)
     return [dict(zip(ids, combo, strict=True)) for combo in itertools.product((0, 1), repeat=len(ids))]
 
 
 def all_settings(cfg: dict, districts: list[str] | None = None) -> list[dict]:
-    """Every setting a board can reach, normalized: 8 per district, 24 for three districts."""
+    """Every setting a board can reach, normalized: 16 per district, 48 for three districts."""
     out = []
     for d in cfg["districts"]:
         if districts and d["id"] not in districts:

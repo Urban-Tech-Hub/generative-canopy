@@ -1,5 +1,5 @@
 {
-  "_about": "Configuration for the Generative Canopy tool, shared by the data build (scripts/build_app_data.py), the pipeline (pipeline/) and the web app (app/), which receives it as data/v1/config.json. A setting is a district and three switches, one per kind of land (street trees, public land, backyards and businesses); each switch plants every site of that kind, so a combination is its switches added together: 2 x 2 x 2 = 8 settings per district (the eighth, nothing switched on, is the district today), 24 in all, every one built ahead, fully simulated and stored (design agreed Dec 8, 2026). The citywide 30% canopy goal is a yardstick the tool measures each combination against, not a strategy. The priorities are the same for everyone, set by the priority-place layers: they are a lens (shade near priority places, and the order the tool suggests starting in), never a control, so they are not part of a setting. Everything marked placeholder is a stand-in until sizes and programs are settled this winter. Changing anything that affects results requires bumping resultsVersion so stored settings are not reused.",
+  "_about": "Configuration for the Generative Canopy tool, shared by the data build (scripts/build_app_data.py), the pipeline (pipeline/) and the web app (app/), which receives it as data/v1/config.json. A setting is a district and four switches, one per kind of land (street trees, public land, backyards and businesses, paved ground); each switch plants every site of that kind, so a combination is its switches added together: 2 x 2 x 2 x 2 = 16 settings per district (one of them, nothing switched on, is the district today), 48 in all, every one built ahead, fully simulated and stored (design agreed Dec 8, 2026). The citywide 30% canopy goal is a yardstick the tool measures each combination against, not a strategy. The priorities are the same for everyone, set by the priority-place layers: they are a lens (shade near priority places, and the order the tool suggests starting in), never a control, so they are not part of a setting. Everything marked placeholder is a stand-in until sizes and programs are settled this winter. Changing anything that affects results requires bumping resultsVersion so stored settings are not reused.",
   "defaultView": "planted",
   "schemaVersion": 5,
   "dataVersion": "v1",
@@ -387,6 +387,14 @@
     "changeScaleC": 6
   },
   "engines": {
+    "placement": {
+      "interactive": "switches-v1",
+      "precompute": "switches-v1",
+      "_options": [
+        "switches-v1 (one greedy pass: land tiers in order, best site score first)",
+        "unranked-v0 (the same pass with no score; a floor for comparisons)"
+      ]
+    },
     "shade": {
       "interactive": "geometric",
       "precompute": "geometric",
@@ -401,7 +409,7 @@
       ]
     }
   },
-  "_engines": "precompute builds every stored setting; interactive is only used by the development server's --on-demand mode and never spends paid quota. Every stored setting is a full simulation: there is no estimated heat. The setting with nothing switched on plants no trees, so it reuses the baseline and calls no engine.",
+  "_engines": "placement decides which candidate sites get a tree, once per district (pipeline/src/canopy_pipeline/placement, docs/app/placement-api.md); an engine's own settings go in a top-level placement object keyed by its name. precompute builds every stored setting; interactive is only used by the development server's --on-demand mode and never spends paid quota. Every stored setting is a full simulation: there is no estimated heat. The setting with nothing switched on plants no trees, so it reuses the baseline and calls no engine.",
   "infrared": {
     "monthlyCallBudget": 0,
     "_about": "Calls to the Infrared.City API allowed per month. 0 blocks all calls. Only operator-started precompute runs may call it."

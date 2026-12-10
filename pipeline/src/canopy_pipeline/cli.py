@@ -1,12 +1,14 @@
 """Command line: `uv run canopy <command>` (store = CANOPY_BUCKET or CANOPY_DATA_DIR).
 
     serve        local dev server (stand-in for CloudFront; --on-demand also builds missing settings)
-    precompute   build every setting a board can reach (8 per district: every combination of the
-                 three switches, none included) with the precompute engines; all are fully
+    precompute   build every setting a board can reach (16 per district: every combination of the
+                 four switches, none included) with the precompute engines; all are fully
                  simulated. Skips settings already stored unless --force.
     prebuild     the same list, as a quick fill-in: builds only what is missing, keeps going past
                  a failed setting and exits 1 if any failed
     run          build one setting and print its summary
+    place        run placement engines on a district and compare what they deliver; stores
+                 nothing (docs/app/placement-api.md)
     ingest       ingest a Technion shade drop folder already in the store
     technion-kit write what the Technion lab needs to compute shade for a district
 """
@@ -43,6 +45,11 @@ def main(argv: list[str] | None = None) -> None:
                                     "(switches left out are off)")
     r.add_argument("--mode", default="precompute", choices=["interactive", "precompute"])
     r.add_argument("--force", action="store_true")
+    pl = sub.add_parser("place")
+    pl.add_argument("--district", nargs="*")
+    pl.add_argument("--engine", nargs="*", help="engines to run (default: every registered engine)")
+    pl.add_argument("--geojson", default=None, metavar="DIR",
+                    help="also write each layout to DIR/<district>_<engine>.geojson (longitude, latitude)")
     i = sub.add_parser("ingest")
     i.add_argument("drop", help="store prefix, e.g. inbox/technion/2027-01-15/")
     k = sub.add_parser("technion-kit")
@@ -72,7 +79,7 @@ def main(argv: list[str] | None = None) -> None:
             on = "+".join(summ["strategies"]["on"]) or "none"
             print(
                 f"{sc['district']} {on:<22} {summ['hash']}  trees {summ['trees']['new']:>6} "
-                f"({n['street']}/{n['public']}/{n['private']})  canopy {c['todayPct']:.1f}% -> {c['afterPct']:.1f}%  "
+                f"({n['street']}/{n['public']}/{n['private']}/{n['paved']})  canopy {c['todayPct']:.1f}% -> {c['afterPct']:.1f}%  "
                 f"{time.perf_counter() - t0:.1f}s", flush=True,
             )
     elif a.cmd == "prebuild":
@@ -107,6 +114,10 @@ def main(argv: list[str] | None = None) -> None:
 
         summ = run_all(store, cfg, json.loads(a.scenario), mode=a.mode, force=a.force)
         print(json.dumps({k: summ[k] for k in ("hash", "strategies", "trees", "canopy", "goal", "engines", "timings")}, indent=1))
+    elif a.cmd == "place":
+        from .placement.report import compare
+
+        raise SystemExit(compare(store, cfg, a.district, a.engine, a.geojson))
     elif a.cmd == "ingest":
         from .shade.technion import ingest_drop
 

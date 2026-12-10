@@ -28,6 +28,8 @@ from . import shade as shade_mod
 from .config import candidate_tiers, slider_components, tier_ids
 from .district import load_district
 from .grid import block_mean
+from .placement import DEFAULT_ENGINE
+from .placement import engine_name as placement_engine
 from .scenario import normalize, scenario_hash
 from .select import Selection, select_sites, site_table
 from .store import (
@@ -73,7 +75,7 @@ def set_status(store: Store, h: str, state: str, **extra) -> dict:
 
 
 def engines_for(cfg: dict, mode: str) -> dict:
-    return {"shade": cfg["engines"]["shade"][mode], "heat": cfg["engines"]["heat"][mode]}
+    return {"placement": placement_engine(cfg, mode), "shade": cfg["engines"]["shade"][mode], "heat": cfg["engines"]["heat"][mode]}
 
 
 def prepare(store: Store, cfg: dict, raw: dict, mode: str = "interactive") -> tuple[str, dict, dict]:
@@ -87,25 +89,26 @@ def prepare(store: Store, cfg: dict, raw: dict, mode: str = "interactive") -> tu
 
 
 # --- steps --------------------------------------------------------------------------------------
-def step_select(store: Store, cfg: dict, h: str, **_) -> dict:
+def step_select(store: Store, cfg: dict, h: str, engine: str | None = None, **_) -> dict:
     t = time.perf_counter()
     sc = read_json(store, rkey(h, "scenario.json"))
     set_status(store, h, "running", step="select")
     dd = load_district(store, cfg, sc["district"])
-    sel = select_sites(dd, cfg, sc["strategies"])
+    sel = select_sites(dd, cfg, sc["strategies"], engine)
     write_json(store, rkey(h, "sites.json"), site_table(dd, cfg, sel), cache_control=IMMUTABLE)
     write_npz(
         store, wkey(h, "select.npz"),
         idx=sel.idx, added=np.int64(sel.added_cells), after=np.float64(sel.canopy_after_pct),
         goal=np.float64(sel.goal_pct), goal_reached=np.bool_(sel.goal_reached), parts=np.str_(json.dumps(sel.parts)),
+        engine=np.str_(sel.engine),
     )
-    return {"trees": len(sel.idx), "seconds": round(time.perf_counter() - t, 3)}
+    return {"engine": sel.engine, "trees": len(sel.idx), "seconds": round(time.perf_counter() - t, 3)}
 
 
 def _selection(store: Store, h: str) -> Selection:
     z = read_npz(store, wkey(h, "select.npz"))
     return Selection(z["idx"], int(z["added"]), float(z["after"]), float(z["goal"]), bool(z["goal_reached"]),
-                     json.loads(str(z["parts"])))
+                     json.loads(str(z["parts"])), str(z["engine"]) if "engine" in z else DEFAULT_ENGINE)
 
 
 def sidewalk_in_district(dd) -> np.ndarray:
@@ -332,7 +335,7 @@ def step_summarize(store: Store, cfg: dict, h: str, timings: dict | None = None,
         "whoPlants": (rows := who_plants(dd, cfg, sel.idx)),
         "whoGroups": who_groups(cfg, rows),
         "engines": {
-            "select": "switches-v1",
+            "select": sel.engine,  # the placement engine
             "shade": str(shade_w["engine"]),
             "heat": str(heat_w["engine"]),
             "heatNote": str(heat_w["note"]),
@@ -351,7 +354,7 @@ def run_all(store: Store, cfg: dict, raw: dict, mode: str = "interactive", force
         return read_json(store, rkey(h, "summary.json"))
     try:
         timings = {}
-        timings["select"] = step_select(store, cfg, h)
+        timings["select"] = step_select(store, cfg, h, engine=job["engines"]["placement"])
         timings["shade"] = step_shade(store, cfg, h, engine=job["engines"]["shade"])
         timings["heat"] = step_heat(store, cfg, h, engine=job["engines"]["heat"], allowPaid=job["allowPaid"])
         step_summarize(store, cfg, h, timings=timings)

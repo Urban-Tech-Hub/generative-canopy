@@ -35,9 +35,11 @@ import numpy as np
 import pandas as pd
 import rasterio
 import shapely
+from canopy_pipeline import sites as sites_format
 from canopy_pipeline.config import load_config
 from canopy_pipeline.district import clear_cache, load_district
 from canopy_pipeline.grid import Grid
+from canopy_pipeline.landclass import lot_classes
 from canopy_pipeline.prep import baseline_shade, heat_at, heat_inputs, shade_gain
 from canopy_pipeline.select import in_district, parts
 from canopy_pipeline.store import LocalStore, write_array, write_json, write_npz
@@ -128,36 +130,6 @@ def lot_components(cfg, lots: gpd.GeoDataFrame, cls: pd.Series) -> dict[str, np.
         "residents": res & (units >= cut),
         "public_housing": (cls == "public_housing").values,
     }
-
-
-def lot_classes(lots: gpd.GeoDataFrame) -> pd.Series:
-    owner = lots["OwnerName"].fillna("").str.upper()
-    otype = lots["OwnerType"].fillna("")
-    lu = lots["LandUse"].fillna("")
-    bc = lots["BldgClass"].fillna("")
-    cls = pd.Series("industrial_other", index=lots.index)
-    cls[lu == "01"] = "home"
-    cls[lu.isin(["02", "03"])] = "apartment"
-    cls[lu.isin(["04", "05", "10"])] = "commercial"
-    cls[lu.isin(["08", "09"])] = "institution"
-    cls[(otype == "C") & ~lu.isin(["01", "02", "03"])] = "other_public"  # City-owned
-    cls[(otype == "O") & ~lu.isin(["01", "02", "03"])] = "state_federal"  # State, federal, public authorities
-    # as in scripts/planting_land.py (keep the two in step): public owners MapPLUTO marks only as
-    # tax-exempt count as public land, and housing a public authority owns as public housing
-    res = lu.isin(["01", "02", "03"])
-    firm = owner.str.contains(r"LLC|L\.L\.C|\bINC\b|CORP|FUND|PARTNERSHIP|REALTY|\bL\.?P\b")
-    city = owner.str.contains(r"^NYC |^NEW YORK CITY |CITY OF NEW YORK") & ~firm & ~res
-    state = owner.str.contains(
-        r"\bMTA\b|TRANSIT AUTHORITY|LONG ISLAND RAIL|\bLIRR\b|METROPOLITAN TRANSPORTATION|PORT AUTHORITY"
-        r"|DORMITORY AUTHORITY|^NYS |^N Y S |STATE OF NEW YORK|NEW YORK STATE|UNITED STATES|POSTAL SERVICE"
-        r"|CITY UNIVERSITY") & ~firm & ~res
-    cls[city] = "other_public"
-    cls[state] = "state_federal"
-    cls[(otype == "O") & res] = "public_housing"
-    cls[(lu == "09") & (otype == "C") | owner.str.contains("PARKS AND RECREATION")] = "park"
-    cls[(bc.str.startswith("W") & otype.isin(["C", "X"])) | owner.str.contains("EDUCATION|SCHOOL CONSTRUCTION")] = "public_school"
-    cls[owner.str.contains("HOUSING AUTHORITY")] = "public_housing"
-    return cls
 
 
 # --- priority places ---------------------------------------------------------------------------
@@ -316,29 +288,50 @@ def lot_candidates(R: Raster, lot_idx, lot_cls_id, ok_mask, building_near, spaci
     return np.stack([X[keep], Y[keep]], 1), size[keep], lot[keep], lot_cls_id[lot[keep]]
 
 
+def read_sites_layer(path: Path, layer: str, crs: str) -> tuple[np.ndarray, dict, np.ndarray]:
+    """One layer of a planting sites file: (xy in the file's feet, text columns, xy in crs)."""
+    g = gpd.read_file(path, layer=layer)
+    g = g[g.geometry.notna()]
+    cols = {c: g[c].fillna("").astype(str).values for c in g.columns if c != "geometry"}
+    return shapely.get_coordinates(g.geometry.values), cols, shapely.get_coordinates(g.to_crs(crs).geometry.values)
+
+
 def planned_sites(cfg, cd: str, crs: str, lots, lot_cls_id, class_ids):
-    """The planting-land layout (scripts/planting_land.py): NYC Parks' empty street spaces and the
-    sites of the scenario config siting.sites names, on TNC's plantable ground and on wide paved
-    ground. Returns street xy, then lot xy, lot index, land class and whether on paved ground."""
+    """The planting sites file (canopy_pipeline.sites, docs/app/planting-sites-contract.md):
+    NYC Parks' empty street spaces and the sites of the layout config siting.sites names.
+    Returns street xy and size, then lot xy, size, lot index, land class and whether on paved
+    ground. A site on a tax lot takes the lot's land class (canopy_pipeline.landclass), so
+    trees and lots always agree; one off every lot is a street site or stands in a park."""
     sc = cfg["siting"]["sites"]
-    path = ROOT / sc["dir"] / f"{cd}_tree_sites.gpkg"
+    path = ROOT / sc["dir"] / sites_format.file_name(cd)
     if not path.exists():
         raise SystemExit(f"missing {path}: run scripts/planting_land.py first")
-    spaces = gpd.read_file(path, layer="parks_empty_street_spaces").to_crs(crs)
-    lay = gpd.read_file(path, layer=f"sites_{sc['layout']}").to_crs(crs)
-    xy = shapely.get_coordinates(lay.geometry.values)
-    step = lay["step"].fillna("").values
-    median = step == "Medians and other rights of way"
-    s_xy = np.concatenate([shapely.get_coordinates(spaces.geometry.values), xy[median]])
+    size_ids = [t["id"] for t in cfg["treeSizes"]]
+    default_size = size_ids.index(sc["size"])
+
+    def sizes(cols: dict, n: int) -> np.ndarray:  # per site, or the config's size where none is given
+        given = cols.get("size", np.full(n, "", dtype=object))
+        return np.array([size_ids.index(v) if v else default_size for v in given], np.uint8)
+
+    _, sp_cols, sp_xy = read_sites_layer(path, sites_format.STREET_SPACES_LAYER, crs)
+    layer = sites_format.layout_layer(sc["layout"])
+    ft_xy, cols, xy = read_sites_layer(path, layer, crs)
+    bad = sites_format.problems(cols, ft_xy[:, 0], ft_xy[:, 1], class_ids, size_ids)
+    if bad:
+        raise SystemExit(f"{path} layer {layer} is not a valid planting sites file:\n  " + "\n  ".join(bad))
+    street = cols["land_class"] == sites_format.STREET
     lot_of = {str(b): i for i, b in enumerate(lots["BBL"].values)}
-    lot = np.array([lot_of.get(str(b), -1) if b else -1 for b in lay["bbl"].fillna("").values], np.int64)
+    lot = np.array([lot_of.get(b, -1) if b else -1 for b in cols["bbl"]], np.int64)
+    in_park = (lot < 0) & (cols["land_class"] == "park")
+    keep = ~street & ((lot >= 0) | in_park)
     cls = np.where(lot >= 0, lot_cls_id[np.maximum(lot, 0)], class_ids.index("park")).astype(np.uint8)
-    paved = lay["step"].fillna("").str.startswith("Depave").values
-    keep = ~median & ((lot >= 0) | (step == "Public land"))  # a site off every lot stands in a park
-    log(cd, f"planned sites ({sc['layout']}): {len(spaces)} Parks street spaces, {int(median.sum())} medians, "
+    paved = cols["ground"] == "paved"
+    size = sizes(cols, len(xy))
+    log(cd, f"planned sites ({sc['layout']}): {len(sp_xy)} Parks street spaces, {int(street.sum())} medians, "
             f"{int(keep.sum())} on lots and parks ({int((paved & keep).sum())} on paved ground), "
-            f"{int((~median & ~keep).sum())} dropped")
-    return s_xy, xy[keep], lot[keep].astype(np.int32), cls[keep], paved[keep]
+            f"{int((~street & ~keep).sum())} dropped (their tax lot is not in the package)")
+    return (np.concatenate([sp_xy, xy[street]]), np.concatenate([sizes(sp_cols, len(sp_xy)), size[street]]),
+            xy[keep], size[keep], lot[keep].astype(np.int32), cls[keep], paved[keep])
 
 
 PAVED_CLASS = 7  # land cover 2021: other impervious (parking lots, paved yards, driveways)
@@ -514,9 +507,7 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
     # candidate planting sites ------------------------------------------------------------------------
     planned = cfg["siting"].get("sites")
     if planned:
-        size_m = [t["id"] for t in cfg["treeSizes"]].index(planned["size"])
-        s_xy, l_xy, l_lot, l_cls, l_paved = planned_sites(cfg, cd, crs, lots, lot_cls_id, class_ids)
-        s_size, l_size = np.full(len(s_xy), size_m), np.full(len(l_xy), size_m)
+        s_xy, s_size, l_xy, l_size, l_lot, l_cls, l_paved = planned_sites(cfg, cd, crs, lots, lot_cls_id, class_ids)
     else:
         s_xy, s_size = street_candidates(lion, R, sidewalk, bnear, ftrees.geometry.values, trees_xy(trees), trees["r"])
     ok = ground & ~sidewalk & ~road & ~canopy & in_aoi & (bnear < 3)

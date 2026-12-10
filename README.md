@@ -41,6 +41,11 @@ with synthetic results for now.
 
 - [`docs/app/README.md`](docs/app/README.md): how it works, local development, and deploying from
   a laptop with `scripts/deploy_app.sh`.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): quickstart for contributors: fork, environment, data, and
+  pull requests.
+- [`docs/app/integration.md`](docs/app/integration.md): where outside work plugs in, with the
+  [planting sites file format](docs/app/planting-sites-contract.md) and the
+  [placement engine API](docs/app/placement-api.md).
 - [`docs/app/datasets.md`](docs/app/datasets.md): the dataset registry, rendered from
   `config/datasets.json`.
 - [`docs/app/shade-drop-contract.md`](docs/app/shade-drop-contract.md): the file format for the
