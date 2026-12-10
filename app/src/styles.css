@@ -68,11 +68,16 @@ button { font: inherit; color: inherit; }
 .lead b { font-weight: 700; }
 .topics { margin: 6px 0 0; border-top: 1px solid var(--line); }
 .topic { border-bottom: 1px solid var(--line); }
-.topic__head { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 9px 2px 9px 10px; border: 0; border-left: 3px solid transparent; background: transparent; cursor: pointer; text-align: left; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); }
-.topic__head span { font-size: 11px; color: var(--text-faint); }
-.topic__head:hover { color: var(--text); border-left-color: var(--accent); }
-.topic.on .topic__head { color: var(--text); border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
-.topic__body { padding: 4px 2px 14px 13px; border-left: 3px solid var(--accent); }
+/* each topic in its own color, open or closed, so they read as separate reports: a colored rule,
+   a faint tint, and the heading in a dark shade of the color; the open one is tinted deeper */
+.topic { --accent-ink: color-mix(in srgb, var(--accent) 62%, #000); }
+.topic__head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 4px 9px 10px; border: 0; border-left: 4px solid var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); cursor: pointer; text-align: left; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent-ink); }
+.topic__label { flex: none; }
+.topic__arrow { flex: none; margin-left: auto; font-size: 11px; color: var(--accent-ink); }
+.topic__head:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.topic.on .topic__head { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.topic__more { display: inline-block; margin-top: 12px; font-size: 12px; font-weight: 700; color: var(--accent-ink); }
+.topic__body { padding: 4px 2px 14px 13px; border-left: 4px solid var(--accent); }
 .fig p { margin: 0; }
 .fig__value { font-size: 26px; line-height: 1.15; font-weight: 700; color: var(--text); }
 .fig__line { margin-top: 2px !important; font-size: 13px; line-height: 1.4; color: var(--text-dim); }
@@ -93,8 +98,6 @@ button { font: inherit; color: inherit; }
 .whobars__bar { display: flex; height: 8px; background: #1418160f; border-radius: 2px; overflow: hidden; }
 .whobars__bar b { display: block; height: 100%; }
 .whobars__n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
-.btn-detail { margin-top: 12px; width: 100%; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: transparent; cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--canopy-text); }
-.btn-detail:hover { background: #2a6f1010; }
 
 /* Hold to see today: fills dark while today is showing */
 .hold { display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px 6px 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel); cursor: pointer; font-size: 12px; font-weight: 700; color: var(--text); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; white-space: nowrap; transition: background 0.12s, color 0.12s; }
@@ -118,16 +121,31 @@ button { font: inherit; color: inherit; }
 .detail .tbl { margin-bottom: 8px; }
 .detail .viewstats { margin: 0; padding: 0; border: 0; }
 
-/* The yardstick: canopy today, this combination, every switch together, and the citywide goal */
-.yard { margin: 8px 0 6px; }
-.yard__bar { position: relative; height: 9px; background: #1418160f; border-radius: 2px; }
-.yard__bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px 0 0 2px; transition: width 0.25s ease; }
-.yard__all { background: repeating-linear-gradient(135deg, #6bc43a55 0 2px, transparent 2px 4px); }
-.yard__after { background: var(--canopy); }
-.yard__today { background: var(--canopy-text); }
-.yard__bar .yard__goal { left: auto; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); border-radius: 0; transition: none; }
+/* The yardstick: canopy today, this combination, and the citywide goal,
+   with a key under it; pointing at a part of the bar or a row of the key picks out the two */
+.yard { margin: 12px 0 0; }
+.yard__bar { position: relative; height: 12px; background: #1418160f; border-radius: 2px; }
+.yard__bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px 0 0 2px; transition: width 0.25s ease, opacity 0.12s; cursor: help; }
+.yard__after, .yard__sw--after { background: var(--canopy); }
+.yard__today, .yard__sw--today { background: var(--canopy-text); }
+/* the goal: a thin line, with a wider invisible target so it is easy to point at */
+.yard__bar .yard__goal { left: auto; top: -4px; bottom: -4px; width: 10px; margin-left: -5px; background: transparent; border-radius: 0; transition: none; }
+.yard__bar .yard__goal::before { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: var(--text); }
+.yard--hot .yard__bar i:not(.hot):not(.yard__goal) { opacity: 0.35; }
+.yard--hot .yard__bar .yard__goal:not(.hot)::before { opacity: 0.35; }
 .yard__scale { position: relative; height: 13px; margin-top: 3px; font-size: 10px; color: var(--text-faint); }
 .yard__goal-label { position: absolute; transform: translateX(-50%); white-space: nowrap; color: var(--text-dim); }
+.legend.yard__key { margin-top: 8px; }
+.legend__head { margin: 14px 0 0; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-faint); }
+.legend.legend--under-head { margin-top: 6px; }
+.yard__key li { cursor: default; transition: opacity 0.12s; }
+.yard__key li.dim { opacity: 0.4; }
+.yard__key li.hot { color: var(--text); }
+.legend .yard__sw { width: 18px; height: 10px; }
+.legend .yard__sw--goal { position: relative; background: none; }
+.legend .yard__sw--goal::before { content: ""; position: absolute; left: 8px; top: -2px; bottom: -2px; width: 2px; background: var(--text); }
+/* the topic's finding, beside its heading while the topic is closed */
+.topic__fig { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-style: normal; font-size: 12.5px; letter-spacing: 0; text-transform: none; font-weight: 700; color: var(--text); }
 
 /* In view against the whole district */
 .viewstats { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }

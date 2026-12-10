@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { inAbout } from "./format";
-import { allOfThem, canopyAfter, goalLine, noTreesNote, points, privateLine, whoWords } from "./headlines";
+import { canopyAfter, goalLine, noTreesNote, points, privateLine, whoWords } from "./headlines";
 import type { Summary } from "./types";
 
 describe("who would plant wording", () => {
@@ -56,20 +56,10 @@ describe("the yardstick in words", () => {
     expect(goalLine(s(["street", "public", "private"], { reached: true, shortByPts: 0 }))).toBe("Reaches the citywide 30% goal.");
     expect(goalLine(s([], { reached: true, shortByPts: 0 }, 0))).toBe("The district already meets the citywide 30% goal.");
   });
-  it("says how far short it is, and whether everything together would get there", () => {
-    expect(goalLine(s(["street", "public"], {}))).toBe("4 points short of the citywide goal. All three together would reach it.");
-    expect(goalLine(s(["street"], { shortByPts: 14.6, allReaches: false }))).toBe(
-      "15 points short of the citywide goal. All three together would still fall short.",
-    );
-  });
-  it("does not point at more switches when all three are on", () => {
-    expect(goalLine(s(["street", "public", "private"], { shortByPts: 10.4, allReaches: false }))).toBe("10 points short of the citywide goal.");
-  });
-  it("names all the switches by their number", () => {
-    const four = { ...parts, switches: { ...parts.switches, paved: { trees: 10, canopyPts: 0.1 } } };
-    expect(goalLine({ ...s(["street"], {}), parts: four })).toBe("4 points short of the citywide goal. All four together would reach it.");
-    expect(allOfThem(2)).toBe("Both");
-    expect(allOfThem(3)).toBe("All three");
+  it("says how far short it is, and never what other switches would do", () => {
+    expect(goalLine(s(["street", "public"], {}))).toBe("4 points short of the citywide 30% goal.");
+    expect(goalLine(s(["street"], { shortByPts: 14.6, allReaches: false }))).toBe("15 points short of the citywide 30% goal.");
+    expect(goalLine(s(["street", "public", "private"], { shortByPts: 10.4, allReaches: false }))).toBe("10 points short of the citywide 30% goal.");
   });
   it("counts points in whole numbers, tenths below one", () => {
     expect(points(4.2)).toBe("4 points");

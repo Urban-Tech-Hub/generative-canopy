@@ -168,9 +168,15 @@ no figures. The screen has:
   `config/jump_to.json`, built by `scripts/build_jump_to.py`), the four switches, and "Clear choices
   and start a new scenario" (back to the empty start; dimmed until something is chosen);
 - the results on the right, for the whole district or the part in view (a switch at the top;
-  In view needs the map zoomed in): two sentences on trees and tree cover, the yardstick, then four
-  topics that are also the map views (Priority places, Shade, Heat, Who would plant). One topic is
-  open at a time, with only its own figure, legend and controls. A share is given the way tree
+  In view needs the map zoomed in): one sentence on how many trees, then five topics that are also
+  the map views (Tree cover, Priority places, Shade, Heat, Who would plant). Tree cover is open
+  first; one topic is open at a time, with only its own figure, legend and controls, and a
+  "Detailed outcomes" link that opens that panel at the topic's own part. Each topic has its own
+  color (heading, rule and tint), and a closed topic's heading shows its finding ("10% → 12%",
+  "2 °F cooler", "43% Institutions and business owners"). Tree cover holds the yardstick (today,
+  this setting, and the citywide goal; never what other switches would add) with a key under it;
+  pointing at a part of the bar or a row of the key picks out the two. Its map view is the trees
+  alone, today's in gray and the new ones in green. A share is given the way tree
   cover is: the two shares as the figure ("33% → 36%") and the change in points under it
   ("3 points more than today"), never as a percent increase. Shade, priority places and heat all
   use the afternoon window (1 to 5 p.m.), the same figures as Detailed outcomes. Heat is in whole

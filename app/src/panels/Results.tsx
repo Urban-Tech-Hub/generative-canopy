@@ -3,10 +3,10 @@
 // and its controls (the hour, for shade). Exact figures are in Detailed outcomes; assumptions and
 // sources in About the data.
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { C, COOLER_CSS_GRADIENT, HEAT_CSS_GRADIENT } from "../lib/colors";
 import { about, coolerPhraseF, coolerShortF, deltaF, int, pct, pct0 } from "../lib/format";
-import { allOfThem, canopyAfter, listWords, noTreesNote, planterRows, sharePoints } from "../lib/headlines";
+import { canopyAfter, goalLine, listWords, noTreesNote, planterRows, sharePoints } from "../lib/headlines";
 import { isZoomedIn, useInViewFigures, type InViewFigures } from "./InView";
 import { formatHour } from "../lib/sun";
 import type { AppConfig, Summary } from "../lib/types";
@@ -15,53 +15,100 @@ import type { Mode } from "../state/url";
 import { PlaceSymbol } from "./Chrome";
 import { HourControl } from "./SunPanel";
 
+/** Each topic and its color: the heading, the rule beside it and the tint behind it. */
 const TOPICS: { id: Mode; label: string; accent: string }[] = [
+  { id: "canopy", label: "Tree cover", accent: C.canopy },
   { id: "priorities", label: "Priority places", accent: C.priority },
   { id: "shade", label: "Shade", accent: C.shaded },
   { id: "heat", label: "Heat", accent: "#d55e00" },
-  { id: "who", label: "Who would plant", accent: C.canopyText },
+  { id: "who", label: "Who would plant", accent: "#6b5ba8" },
 ];
 
+type YardPart = "today" | "after" | "goal";
+
 /**
- * The yardstick: tree cover today, what this combination adds, how far every switch together
- * would go, and the citywide goal as a mark on the same scale.
+ * The yardstick: tree cover today, what this combination adds, and the citywide goal as a mark on
+ * the same scale. Only the setting on screen: never what other switches would add. Each part has its own row in the
+ * key under the bar; pointing at a part of the bar (or a row) picks out the two together.
  */
-function Yardstick({ s }: { s: Summary }) {
-  const top = Math.max(40, Math.ceil((Math.max(s.canopy.allPct, s.goal.pct) + 2) / 5) * 5);
+function Yardstick({ s, noTrees }: { s: Summary; noTrees: boolean }) {
+  const [hot, setHot] = useState<YardPart | null>(null);
+  const top = Math.max(40, Math.ceil((Math.max(s.canopy.afterPct, s.goal.pct) + 2) / 5) * 5);
   const at = (p: number) => `${Math.min(100, (p / top) * 100)}%`;
-  const label = `Tree cover ${pct0(s.canopy.todayPct)} today, ${canopyAfter(s)} planted, ${pct0(s.canopy.allPct)} with ${allOfThem(Object.keys(s.parts.switches).length).toLowerCase()}; the citywide goal is ${pct0(s.goal.pct)}.`;
+  const showAfter = !noTrees;
+  const added = listWords(s.strategies.labels);
+  const words: Record<YardPart, string> = {
+    today: `Today: ${pct0(s.canopy.todayPct)}`,
+    after: `With ${added}: ${canopyAfter(s)}`,
+    goal: `Citywide goal: ${pct0(s.goal.pct)} by 2040`,
+  };
+  const label = `Tree cover ${pct0(s.canopy.todayPct)} today, ${canopyAfter(s)} planted; the citywide goal is ${pct0(s.goal.pct)}.`;
+  const part = (k: YardPart) => ({
+    title: words[k],
+    onMouseEnter: () => setHot(k),
+    onMouseLeave: () => setHot(null),
+    className: `yard__${k}${hot === k ? " hot" : ""}`,
+  });
+  const keyRow = (k: YardPart, swatch: ReactNode) => (
+    <li key={k} className={hot && hot !== k ? "dim" : hot === k ? "hot" : ""} onMouseEnter={() => setHot(k)} onMouseLeave={() => setHot(null)}>
+      {swatch}
+      {words[k]}
+    </li>
+  );
   return (
-    <div className="yard" role="img" aria-label={label}>
-      <div className="yard__bar">
-        <i className="yard__all" style={{ width: at(s.canopy.allPct) }} />
-        <i className="yard__after" style={{ width: at(s.canopy.afterPct) }} />
-        <i className="yard__today" style={{ width: at(s.canopy.todayPct) }} />
-        <i className="yard__goal" style={{ left: at(s.goal.pct) }} />
+    <div className={`yard${hot ? " yard--hot" : ""}`}>
+      <div className="yard__bar" role="img" aria-label={label}>
+        {showAfter && <i {...part("after")} style={{ width: at(s.canopy.afterPct) }} />}
+        <i {...part("today")} style={{ width: at(s.canopy.todayPct) }} />
+        <i {...part("goal")} style={{ left: at(s.goal.pct) }} />
       </div>
       <div className="yard__scale" aria-hidden="true">
         <span>0</span>
-        <span className="yard__goal-label" style={{ left: at(s.goal.pct) }}>{pct0(s.goal.pct)} citywide goal</span>
+        <span className="yard__goal-label" style={{ left: at(s.goal.pct) }}>{pct0(s.goal.pct)} goal</span>
       </div>
+      <ul className="legend legend--panel yard__key" aria-label="What the bar shows">
+        {keyRow("today", <i className="yard__sw yard__sw--today" />)}
+        {showAfter && keyRow("after", <i className="yard__sw yard__sw--after" />)}
+        {keyRow("goal", <i className="yard__sw yard__sw--goal" />)}
+      </ul>
     </div>
   );
 }
 
-/** Two sentences: what is planted and how many trees, then tree cover before and after. */
+/** What is planted and how many trees. Tree cover has its own topic. */
 function Headline({ s }: { s: Summary }) {
   const none = noTreesNote(s);
-  if (none) {
-    return (
-      <p className="lead">
-        {none} Tree cover is <b>{pct0(s.canopy.todayPct)}</b>.
-      </p>
-    );
-  }
+  if (none) return <p className="lead">{none}</p>;
   const n = s.trees.new;
   return (
     <p className="lead">
-      Planting {listWords(s.strategies.labels)} adds about <b>{about(n)}</b> {n === 1 ? "tree" : "trees"}. Tree cover goes
-      from {pct0(s.canopy.todayPct)} to <b className="canopy">{canopyAfter(s)}</b>.
+      Planting {listWords(s.strategies.labels)} adds about <b>{about(n)}</b> {n === 1 ? "tree" : "trees"}.
     </p>
+  );
+}
+
+/** Tree cover today and planted, as a short figure for the topic's own heading. */
+function canopyShort(s: Summary): string {
+  const a = pct0(s.canopy.todayPct);
+  const b = canopyAfter(s);
+  return noTreesNote(s) !== null || a === b ? b : `${a} → ${b}`;
+}
+
+function CanopyBody({ s, planted, inView }: { s: Summary; planted: boolean; inView: boolean }) {
+  const noTrees = noTreesNote(s) !== null;
+  const value = canopyShort(s);
+  const line = noTrees
+    ? "Share of the district’s land under tree crowns, today."
+    : `Share of the district’s land under tree crowns: ${sharePoints(s.canopy.todayPct / 100, s.canopy.afterPct / 100).change}.`;
+  return (
+    <>
+      <Figure value={value} line={line} extra={inView ? DISTRICT_ONLY : goalLine(s)} />
+      <Yardstick s={s} noTrees={noTrees} />
+      <p className="legend__head">On the map</p>
+      <ul className="legend legend--panel legend--under-head">
+        <TreeKeys mode="canopy" planted={planted} />
+      </ul>
+    </>
   );
 }
 
@@ -115,14 +162,18 @@ function TreeKeys({ mode, planted }: { mode: Mode; planted: boolean }) {
 /** Said under a figure that is for the whole district while "In view" is chosen. */
 const DISTRICT_ONLY = "For the whole district: not worked out for part of it.";
 
-function PrioritiesBody({ cfg, s, planted, inView }: { cfg: AppConfig; s: Summary; planted: boolean; inView: boolean }) {
+/** Priority places: shade on sidewalk near them, for the whole district (not worked out in view). */
+function priorityFig(s: Summary): { value: ReactNode; line: string } {
   const near = s.shade.nearAnyPriority;
   const noTrees = noTreesNote(s) !== null;
+  return near.sidewalkM2 > 0 && near.today !== null && near.after !== null
+    ? shareFigure(near.today, near.after, "Sidewalk in shade near homes, schools and bus stops", s.shade.window, noTrees)
+    : { value: "None nearby", line: "No sidewalk in this district is near a priority place." };
+}
+
+function PrioritiesBody({ cfg, s, planted, inView }: { cfg: AppConfig; s: Summary; planted: boolean; inView: boolean }) {
   const isPriority = (component: string) => cfg.priorities.some((p) => p.components.includes(component));
-  const fig =
-    near.sidewalkM2 > 0 && near.today !== null && near.after !== null
-      ? shareFigure(near.today, near.after, "Sidewalk in shade near homes, schools and bus stops", s.shade.window, noTrees)
-      : { value: "None nearby", line: "No sidewalk in this district is near a priority place." };
+  const fig = priorityFig(s);
   return (
     <>
       <Figure value={fig.value} line={fig.line} extra={inView ? DISTRICT_ONLY : undefined} />
@@ -137,16 +188,20 @@ function PrioritiesBody({ cfg, s, planted, inView }: { cfg: AppConfig; s: Summar
   );
 }
 
-function ShadeBody({ s, hour, planted, inv }: { s: Summary; hour: number; planted: boolean; inv: InViewFigures | null }) {
+/** Shade: the afternoon average, as in Priority places, Heat and Detailed outcomes; in view when chosen. */
+function shadeFig(s: Summary, inv: InViewFigures | null): { value: ReactNode; line: string } {
   const noTrees = noTreesNote(s) !== null || (inv !== null && inv.v.trees === 0);
-  // The figure is the afternoon average, as in Priority places, Heat and Detailed outcomes. The
-  // map shows one hour, so that hour's figure sits with the slider that sets it.
   const today = inv ? inv.v.shadeToday : s.shade.windowToday;
   const after = inv ? inv.v.shadeAfter : s.shade.windowAfter;
-  const fig =
-    today === null || after === null
-      ? { value: "No sidewalk", line: "No sidewalk of the district is in view." }
-      : shareFigure(today, after, "Sidewalk in shade", s.shade.window, noTrees);
+  return today === null || after === null
+    ? { value: "No sidewalk", line: "No sidewalk of the district is in view." }
+    : shareFigure(today, after, "Sidewalk in shade", s.shade.window, noTrees);
+}
+
+function ShadeBody({ s, hour, planted, inv }: { s: Summary; hour: number; planted: boolean; inv: InViewFigures | null }) {
+  const noTrees = noTreesNote(s) !== null || (inv !== null && inv.v.trees === 0);
+  // The map shows one hour, so that hour's figure sits with the slider that sets it.
+  const fig = shadeFig(s, inv);
   const i = Math.max(0, s.shade.hours.indexOf(hour));
   const at = formatHour(s.shade.hours[i]);
   const hToday = inv ? inv.hourToday : s.shade.todayByHour[i];
@@ -221,10 +276,10 @@ function HeatBody({ cfg, s, planted, inv }: { cfg: AppConfig; s: Summary; plante
   );
 }
 
-function WhoBody({ cfg, s, inv }: { cfg: AppConfig; s: Summary; inv: InViewFigures | null }) {
-  // New trees per who-would-plant group: the district's, or those in view. Names and colors come
-  // from the config, so a renamed group needs no rebuilt results.
-  const rows = planterRows(
+/** New trees per planter: the district's, or those in view. Names and colors come from the config,
+ *  so a renamed group needs no rebuilt results. */
+function whoRows(cfg: AppConfig, s: Summary, inv: InViewFigures | null) {
+  return planterRows(
     cfg.whoGroups.map((g, i) => ({
       id: g.id,
       label: g.label,
@@ -233,6 +288,46 @@ function WhoBody({ cfg, s, inv }: { cfg: AppConfig; s: Summary; inv: InViewFigur
       trees: inv ? (inv.v.treesByGroup[i] ?? 0) : (s.whoGroups.groups.find((r) => r.id === g.id)?.trees ?? 0),
     })),
   );
+}
+
+/**
+ * The finding each topic's heading shows while the topic is closed: the same figure the topic
+ * opens on, short enough for one line.
+ */
+function topicPreview(id: Mode, cfg: AppConfig, s: Summary, inv: InViewFigures | null): string {
+  const noTrees = noTreesNote(s) !== null;
+  switch (id) {
+    case "canopy":
+      return canopyShort(s);
+    case "priorities": {
+      const v = priorityFig(s).value;
+      return typeof v === "string" ? v : "";
+    }
+    case "shade": {
+      const v = shadeFig(s, inv).value;
+      return typeof v === "string" ? v : "";
+    }
+    case "heat":
+      return noTrees ? "No change" : coolerShortF(inv ? inv.v.heatChangeC : s.heat.newShadeChangeC, cfg.heatDisplay.aboutTheSameC);
+    case "who": {
+      const rows = whoRows(cfg, s, inv);
+      const total = rows.reduce((n, r) => n + r.trees, 0);
+      return total === 0 ? "No new trees" : `${pct(rows[0].trees / total)} ${rows[0].who}`;
+    }
+  }
+}
+
+/** Opens Detailed outcomes at the part for this topic. */
+function DetailLink({ id }: { id: Mode }) {
+  return (
+    <button type="button" className="linkish topic__more" onClick={() => useStore.getState().setDetailOpen(true, id)}>
+      Detailed outcomes ›
+    </button>
+  );
+}
+
+function WhoBody({ cfg, s, inv }: { cfg: AppConfig; s: Summary; inv: InViewFigures | null }) {
+  const rows = whoRows(cfg, s, inv);
   const total = rows.reduce((n, r) => n + r.trees, 0);
   if (total === 0) return <Figure value="No new trees" line={inv ? "None of the new trees is in view." : "Nothing to plant in this setting."} />;
   // one row per planter: streets and parks are both NYC Parks, and count together
@@ -341,7 +436,7 @@ export function ResultsPanel() {
   const hour = useStore((s) => s.hour);
   const view = useView();
   const status = useResultStatus();
-  const { setMode, setDetailOpen, setAboutOpen } = useStore.getState();
+  const { setMode, setAboutOpen } = useStore.getState();
   const s = status.kind === "ready" ? status.results.summary : null;
   const planted = view !== "today" && s !== null && s.trees.new > 0;
   const arrays = status.kind === "ready" ? status.results.arrays : null;
@@ -373,14 +468,10 @@ export function ResultsPanel() {
             {inv ? (
               <p className="lead">
                 In view: about <b>{about(inv.v.trees)}</b> new {inv.v.trees === 1 ? "tree" : "trees"}, on{" "}
-                {inv.v.districtShare < 0.01 ? "less than 1%" : pct(inv.v.districtShare)} of the district. Tree cover, for the
-                whole district, goes from {pct0(s.canopy.todayPct)} to <b className="canopy">{canopyAfter(s)}</b>.
+                {inv.v.districtShare < 0.01 ? "less than 1%" : pct(inv.v.districtShare)} of the district.
               </p>
             ) : (
-              <>
-                <Headline s={s} />
-                <Yardstick s={s} />
-              </>
+              <Headline s={s} />
             )}
           </div>
           <div className="topics" role="tablist" aria-label="Map view">
@@ -397,24 +488,27 @@ export function ResultsPanel() {
                     className="topic__head"
                     onClick={() => setMode(t.id)}
                   >
-                    {t.label}
-                    <span aria-hidden="true">{on ? "▾" : "▸"}</span>
+                    <span className="topic__label">{t.label}</span>
+                    {!on && (() => {
+                      const f = topicPreview(t.id, cfg, s, inv);
+                      return <em className="topic__fig" title={f}>{f}</em>;
+                    })()}
+                    <span className="topic__arrow" aria-hidden="true">{on ? "▾" : "▸"}</span>
                   </button>
                   {on && (
                     <div className="topic__body" role="tabpanel" id={`topic-${t.id}-body`} aria-labelledby={`topic-${t.id}`} aria-live="polite">
+                      {t.id === "canopy" && <CanopyBody s={s} planted={planted} inView={inv !== null} />}
                       {t.id === "priorities" && <PrioritiesBody cfg={cfg} s={s} planted={planted} inView={inv !== null} />}
                       {t.id === "shade" && <ShadeBody s={s} hour={hour} planted={planted} inv={inv} />}
                       {t.id === "heat" && <HeatBody cfg={cfg} s={s} planted={planted} inv={inv} />}
                       {t.id === "who" && <WhoBody cfg={cfg} s={s} inv={inv} />}
+                      <DetailLink id={t.id} />
                     </div>
                   )}
                 </div>
               );
             })}
           </div>
-          <button type="button" className="btn-detail" onClick={() => setDetailOpen(true)}>
-            Detailed outcomes
-          </button>
         </>
       )}
       <p className="assume">

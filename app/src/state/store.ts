@@ -67,6 +67,7 @@ interface Store {
   mode: Mode;
   peekToday: boolean; // "see today" held (or tapped on); not in the URL
   detailOpen: boolean; // the Detailed outcomes panel
+  detailSection: Mode | null; // the topic whose part of Detailed outcomes to scroll to
   scope: "district" | "view"; // the results panel's figures: whole district or the map view; not in the URL
   sheet: "choices" | "results"; // on a phone, the one panel shown under the map; not in the URL
   camera: string | null; // "lon,lat,zoom,bearing,pitch", kept in the URL
@@ -86,7 +87,7 @@ interface Store {
   setHour(h: number): void;
   setMode(m: Mode): void;
   setPeekToday(p: boolean): void;
-  setDetailOpen(o: boolean): void;
+  setDetailOpen(o: boolean, section?: Mode): void;
   setScope(s: "district" | "view"): void;
   setSheet(s: "choices" | "results"): void;
   clearChoices(): void;
@@ -106,6 +107,7 @@ export const useStore = create<Store>((set, get) => ({
   mode: "shade",
   peekToday: false,
   detailOpen: false,
+  detailSection: null,
   scope: "district",
   sheet: "choices",
   camera: null,
@@ -150,7 +152,7 @@ export const useStore = create<Store>((set, get) => ({
   setHour: (hour) => set({ hour }),
   setMode: (mode) => set({ mode }),
   setPeekToday: (peekToday) => set({ peekToday }),
-  setDetailOpen: (detailOpen) => set({ detailOpen }),
+  setDetailOpen: (detailOpen, section) => set({ detailOpen, detailSection: section ?? null }),
   setScope: (scope) => set({ scope }),
   setSheet: (sheet) => set({ sheet }),
   clearChoices() {
@@ -159,7 +161,7 @@ export const useStore = create<Store>((set, get) => ({
     const { scenario, cfg } = get();
     if (!scenario || !cfg) return;
     const off = Object.fromEntries(cfg.strategies.map((s) => [s.id, 0]));
-    set({ chosen: false, scenario: { ...scenario, strategies: off }, hour: cfg.defaultHour, mode: "shade", peekToday: false, detailOpen: false, scope: "district", sheet: "choices", camera: null });
+    set({ chosen: false, scenario: { ...scenario, strategies: off }, hour: cfg.defaultHour, mode: "canopy", peekToday: false, detailOpen: false, scope: "district", sheet: "choices", camera: null });
     window.dispatchEvent(new CustomEvent("canopy:overview"));
   },
   setCamera: (camera) => set({ camera }),

@@ -42,23 +42,15 @@ export function points(pts: number): string {
 }
 
 /**
- * The yardstick in words, for the title card: whether this combination reaches the citywide goal,
- * how far short it is, and whether switching everything on would get there.
+ * The yardstick in words: whether this combination reaches the citywide goal, or how far short it
+ * is. Only the setting on screen: it never says what other switches would do, which is the
+ * reader's choice to try.
  */
-export function goalLine(s: Pick<Summary, "goal" | "trees" | "strategies" | "parts">): string {
+export function goalLine(s: Pick<Summary, "goal" | "trees">): string {
   const g = s.goal;
   const goal = pct0(g.pct);
   if (g.reached) return s.trees.new === 0 ? `The district already meets the citywide ${goal} goal.` : `Reaches the citywide ${goal} goal.`;
-  const short = `${points(g.shortByPts)} short of the citywide goal.`;
-  const allOn = s.strategies.on.length === Object.keys(s.parts.switches).length;
-  if (allOn) return short;
-  const every = allOfThem(Object.keys(s.parts.switches).length);
-  return `${short} ${every} together would ${g.allReaches ? "reach it." : "still fall short."}`;
-}
-
-/** "All four", for however many switches the config has. */
-export function allOfThem(n: number): string {
-  return n === 2 ? "Both" : `All ${["zero", "one", "two", "three", "four", "five", "six"][n] ?? n}`;
+  return `${points(g.shortByPts)} short of the citywide ${goal} goal.`;
 }
 
 /** How many of the new trees depend on private owners. Null when none do. */

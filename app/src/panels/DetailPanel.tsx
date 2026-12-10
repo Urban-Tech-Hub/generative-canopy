@@ -5,7 +5,6 @@
 
 import { useEffect, useRef } from "react";
 import { coolerShortF, degF, engineLabel, int, pct, pct0, pct1 } from "../lib/format";
-import { allOfThem } from "../lib/headlines";
 import type { Summary } from "../lib/types";
 import { useResultStatus, useStore } from "../state/store";
 import { ViewTable } from "./InView";
@@ -13,6 +12,11 @@ import { ViewTable } from "./InView";
 function Figures({ s }: { s: Summary }) {
   const cfg = useStore((st) => st.cfg)!;
   const hd = cfg.heatDisplay;
+  // only the switches that are on: the panel never says what a choice not made would add
+  const on = cfg.strategies.flatMap((st) => {
+    const r = s.parts.switches[st.id];
+    return r && s.strategies.on.includes(st.id) ? [{ st, r }] : [];
+  });
   return (
     <>
       <p>
@@ -25,38 +29,35 @@ function Figures({ s }: { s: Summary }) {
       <h4>On screen and in the whole district</h4>
       <InViewSection s={s} />
 
-      <h4>What each switch adds in this district</h4>
-      <table className="tbl tbl--data tbl--ladder">
-        <thead>
-          <tr><th>Switch</th><th>New trees</th><th>Tree cover added</th></tr>
-        </thead>
-        <tbody>
-          {cfg.strategies.map((st) => {
-            const r = s.parts.switches[st.id];
-            if (!r) return null;
-            const on = s.strategies.on.includes(st.id);
-            return (
-              <tr key={st.id} className={on ? "is-current" : ""}>
-                <td>{st.label}{on ? " (on)" : ""}</td>
-                <td>{int(r.trees)}</td>
-                <td>+{r.canopyPts.toFixed(1)} points</td>
-              </tr>
-            );
-          })}
-          <tr>
-            <td>{allOfThem(cfg.strategies.length)} together</td>
-            <td>{int(s.parts.all.trees)}</td>
-            <td>{pct1(s.canopy.allPct)} tree cover</td>
-          </tr>
-        </tbody>
-      </table>
-      <p className="muted small">
-        Each switch plants every site of its kind, and a tree stands in the same place whichever other switches are on,
-        so a combination is its switches added together. Crowns on different kinds of land can overlap a little, so the
-        points can add up to slightly more than the tree cover of the combination.
-      </p>
+      <h4 id="detail-canopy">What each switch adds in this district</h4>
+      {on.length === 0 ? (
+        <p className="muted small">Nothing is switched on.</p>
+      ) : (
+        <>
+          <table className="tbl tbl--data tbl--ladder">
+            <thead>
+              <tr><th>Switch</th><th>New trees</th><th>Tree cover added</th></tr>
+            </thead>
+            <tbody>
+              {on.map(({ st, r }) => (
+                <tr key={st.id}>
+                  <td>{st.label}</td>
+                  <td>{int(r.trees)}</td>
+                  <td>+{r.canopyPts.toFixed(1)} points</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="muted small">
+            Only the switches that are on. Each plants every site of its kind, and a tree stands in the same place
+            whichever other switches are on, so a combination is its switches added together. Crowns on different kinds
+            of land can overlap a little, so the points can add up to slightly more than the tree cover of the
+            combination.
+          </p>
+        </>
+      )}
 
-      <h4>Shade</h4>
+      <h4 id="detail-shade">Shade</h4>
       <table className="tbl tbl--data">
         <thead>
           <tr><th>Sidewalk in shade, {s.shade.window}</th><th>Today</th><th>Planted</th></tr>
@@ -87,7 +88,7 @@ function Figures({ s }: { s: Summary }) {
         {cfg.shadeIndices.connected ? "." : "; they are not connected to this prototype yet."} {cfg.shadeIndices.limit}
       </p>
 
-      <h4>Heat</h4>
+      <h4 id="detail-heat">Heat</h4>
       <p>
         {hd.label}. Averaged {s.heat.window}
         {s.heat.window.endsWith(".") ? "" : "."}
@@ -133,7 +134,7 @@ function Figures({ s }: { s: Summary }) {
         {s.heat.scale === "standin" ? " The heat figures come from a stand-in engine, on a made-up temperature scale, until Infrared.city results arrive." : ""}
       </p>
 
-      <h4>Who would plant</h4>
+      <h4 id="detail-who">Who would plant</h4>
       <table className="tbl tbl--data tbl--stack">
         <thead>
           <tr><th>Land</th><th>New trees</th><th>Who controls it</th><th>Who would plant</th><th>Urban Forest Plan actions</th></tr>
@@ -170,6 +171,7 @@ function InViewSection({ s }: { s: Summary }) {
 
 export function DetailPanel() {
   const open = useStore((s) => s.detailOpen);
+  const section = useStore((s) => s.detailSection);
   const setDetailOpen = useStore.getState().setDetailOpen;
   const setAboutOpen = useStore.getState().setAboutOpen;
   const status = useResultStatus();
@@ -184,6 +186,17 @@ export function DetailPanel() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, setDetailOpen]);
+
+  // opened from a topic: start at that topic's part (priority places are in the shade table);
+  // tree cover is the opening paragraph and the switch table, so it starts at the top
+  const ready = status.kind === "ready";
+  useEffect(() => {
+    const box = ref.current;
+    if (!open || !box || !ready) return;
+    const id = section === "priorities" ? "shade" : section;
+    const el = id && id !== "canopy" ? box.querySelector<HTMLElement>(`#detail-${id}`) : null;
+    box.scrollTop = el ? el.offsetTop - 8 : 0; // the panel is positioned, so offsetTop is within it
+  }, [open, section, ready]);
 
   if (!open) return null;
   return (

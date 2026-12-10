@@ -33,7 +33,7 @@ describe("URL state", () => {
 
   it("opens on the shade view with the default switches", () => {
     const d = defaults(cfg);
-    expect(d.mode).toBe("shade");
+    expect(d.mode).toBe("canopy");
     expect(Object.keys(d.scenario.strategies).filter((k) => d.scenario.strategies[k])).toEqual(cfg.defaultStrategies);
     expect(encode(d, cfg)).not.toMatch(/[#&][lp]=/);
   });
@@ -62,6 +62,7 @@ describe("URL state", () => {
     expect(bestView("heat")).toBe("change");
     expect(bestView("who")).toBe("planted");
     expect(bestView("who", true)).toBe("today");
+    expect(bestView("canopy")).toBe("planted");
   });
 
   it("keeps an old link that names a switch still in use", () => {

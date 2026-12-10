@@ -10,7 +10,7 @@
 import { defaultStrategies } from "../lib/scenario";
 import type { AppConfig, ScenarioInput, View } from "../lib/types";
 
-export type Mode = "priorities" | "shade" | "heat" | "who";
+export type Mode = "canopy" | "priorities" | "shade" | "heat" | "who";
 
 export interface UrlState {
   chosen: boolean; // a district has been picked (from the hash, or on screen)
@@ -21,8 +21,8 @@ export interface UrlState {
 }
 
 /**
- * The picture each view exists for: Priorities and Who would plant show the planted district
- * (trees colored by where to start, or by who would plant); Shade and Heat show what changes.
+ * The picture each view exists for: Tree cover, Priorities and Who would plant show the planted
+ * district (the trees alone, colored by where to start, or by who would plant); Shade and Heat show what changes.
  * Holding "see today" shows the district today in any view.
  */
 export function bestView(mode: Mode, peekToday = false): View {
@@ -32,7 +32,7 @@ export function bestView(mode: Mode, peekToday = false): View {
 
 const CAMERA = /^-?\d+(\.\d+)?(,-?\d+(\.\d+)?){4}$/;
 
-const MODES: Mode[] = ["priorities", "shade", "heat", "who"];
+const MODES: Mode[] = ["canopy", "priorities", "shade", "heat", "who"];
 
 export function defaults(cfg: AppConfig, district?: string): UrlState {
   const d = cfg.districts.find((x) => x.id === district) ?? cfg.districts[0];
@@ -43,7 +43,7 @@ export function defaults(cfg: AppConfig, district?: string): UrlState {
       strategies: defaultStrategies(cfg),
     },
     hour: cfg.defaultHour,
-    mode: "shade",
+    mode: "canopy",
     camera: null,
   };
 }
