@@ -320,7 +320,7 @@ repository, which is public: `scripts/deploy_app.sh url` prints it.
 **First deploy** (about 15 minutes; most of it is CloudFront):
 
 ```bash
-git checkout claude/intelligent-edison-nskesr
+git checkout main
 uv sync
 ALERT_EMAIL=you@example.org scripts/deploy_app.sh    # inputs → build-data → results → stack → data → app
 scripts/deploy_app.sh url                            # the staging address
