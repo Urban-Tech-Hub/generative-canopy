@@ -23,6 +23,7 @@ export const C = {
   change: "#ffcf1a", // the new trees in a change view: the one highlight color on a muted scene
   cooler: "#1f5f9e", // felt heat: cooler (change view)
   todayCanopyGhost: "#7d877d", // today's canopy see-through on a muted scene (shade and heat change views): darker than the solid muted gray so it still reads
+  todayCanopyKey: "#b3bab3", // today's canopy in the legend, once new trees are on the map: the gray the crowns read as in all four views
   todayCanopyMuted: "#cdd3cd", // today's canopy in the who-plants view: pale, so the gray "other" categories stay distinct
   outside: "#e3e6e3", // buildings and trees in the 300 m buffer: context, not part of the district
   water: "#dfe5e8", // behind everything, once the surrounding city is drawn

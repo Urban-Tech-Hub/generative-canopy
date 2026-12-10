@@ -62,7 +62,7 @@ export function ControlPanel() {
   return (
     <aside className="panel panel--pick" aria-label="Choose a district and where to plant">
       <h1>
-        Generative <span>Canopy</span>
+        The Generative <span>Canopy</span>
       </h1>
       <p className="label">1. Choose a district</p>
       <div className="seg" role="radiogroup" aria-label="District">

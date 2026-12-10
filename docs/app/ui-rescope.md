@@ -256,3 +256,45 @@ district and no planting the map shows the district as it is and tree cover toda
 goes back to this start and is dimmed until something is chosen. Links that name a district still
 open on it. `defaultStrategies` is now empty.
 
+## Update, Dec 10: figures that agree with each other
+
+A walkthrough of Bronx 2 with Street trees and Public land found the same measure shown with
+different numbers, and a misleading owner headline. The owner approved these changes, all in the
+app and `config/app.json`; no results were rebuilt.
+
+| Found | Now |
+|---|---|
+| Who would plant led with "Schools and other public agencies: 64%", though 57 of about 2,400 trees are in schoolyards; NYC Parks was two rows (21% and 13%) | The group is "Other City and public agencies" (`whoGroups` → `schools_public`; land: City-owned sites, schools, state and federal sites). The bars have one row per planter, so NYC Parks reads 34% with "Streets and sidewalks 21%, parks 13%" under it. Still six groups; splitting schools out would need rebuilt results and was not done |
+| The Shade topic gave the hour on the slider (36% → 39% at 4 PM), Detailed outcomes the afternoon (33% → 36%) | The Shade topic leads with the afternoon, 1 to 5 p.m., like Priority places and Heat. The hour's share sits beside the slider, under "The map shows 4:00 PM. Change the hour" |
+| The Priority places figure (41% → 43%) was not in Detailed outcomes | A "Near any priority place" row, with a note that the three kinds overlap |
+| "+7%" (a percent increase) beside tree cover in points (10% → 13%) | The two shares are the figure ("33% → 36%") and the change is in points ("3 points more than today"). This replaces the percent increase chosen on Dec 9 |
+| Heat: "About 2 °F" in the topic and "−2.5 °F" in the table; "about the same" in the topic and "−0.9 °F" in the table | Whole °F everywhere, no decimals and no °C while the engine is a stand-in. A change under the cutoff reads "under 1 °F cooler" in both places |
+| The heat legend ran to "11 °F cooler" beside averages of 1 to 2 °F | Labelled "(coolest spots)", with a line saying the scale is for single spots |
+| Today's trees were green in Priority places and gray in the other topics | Gray in every topic once new trees are on the map; green while nothing is planted or today is held |
+| A switch turned on before a district did nothing visible | Step 2 ticks and says what is chosen; the switches carry over to the district |
+| Detailed outcomes said whether all four switches together reach the 30% goal | The sentence is removed until the owner confirms its wording. The table row and the yardstick still show the figure |
+| "Generative Canopy" | "The Generative Canopy", as on the landing page (panel title and browser tab) |
+
+Still open: whether the README's "The 30% finding" paragraph should be reworded. The landing page
+legend still says "Schools and other public sites".
+
+## Update, Dec 10 (later): the phone layout
+
+On a phone the results sat below the map, the banner, "Hold to see today" and all the choices,
+about 1,090 px down an 812 px screen, so the map and the results were never seen together; and the
+data credit opened as a two-line box across the map. The owner approved this layout, for screens
+up to 900 px wide (wider screens are unchanged):
+
+- The map is pinned to the top 45% of the screen and does not scroll away.
+- Under it a Choices | Results switch shows one panel at a time, which scrolls on its own. The
+  Results tab carries the number of new trees ("Results 3,700 trees"), so a switch turned on in
+  Choices is seen to have done something. The tool opens on Choices; a link to a planted district
+  opens on Results; Clear choices goes back to Choices (`sheet` in the store, not in the URL).
+- The banner sits along the top of the map and "Hold to see today" in its bottom right corner,
+  as they float over the map on a wide screen.
+- The data credit starts closed there; its "i" button opens it.
+- The district and the citywide map are fitted clear of the banner and the zoom buttons.
+
+The alternative, a full-screen map with a sheet dragged up from the bottom, was set aside: more
+work, and dragging the sheet competes with panning the map.
+

@@ -394,14 +394,16 @@ export function buildLayers(ctx: LayerContext): Layer[] {
     }),
   );
 
-  // Today's canopy, then the new trees at mature size, in green. In the Shade and Heat views today's
-  // canopy goes gray, so the new trees are what stands out; Who would plant colors the new trees
-  // by who controls the land.
+  // Today's canopy, then the new trees at mature size, in green. With new trees on the map today's
+  // canopy goes gray in every view, so the new trees are what stands out; Who would plant colors
+  // the new trees by who controls the land.
   // In the Shade and Heat views, which are about the ground, every crown keeps its 3D shape but is
   // see-through (GHOST_OPACITY), so the sidewalks and heat under the trees stay readable.
   const highlight = isChangeHighlight(mode, ctx.view) && fresh !== null;
   const ghost = isGhostCanopy(mode);
-  const muted = mode === "who" || highlight;
+  // gray in every view once the new trees are on the map (and always in Who would plant), so
+  // today's trees do not change color from topic to topic
+  const muted = mode === "who" || highlight || fresh !== null;
   const todayColor = ghost
     ? muted ? hex(C.todayCanopyGhost) : hex(C.canopyText)
     : muted ? hex(C.todayCanopyMuted, 190) : hex(C.canopyText, 225);

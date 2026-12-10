@@ -68,6 +68,7 @@ interface Store {
   peekToday: boolean; // "see today" held (or tapped on); not in the URL
   detailOpen: boolean; // the Detailed outcomes panel
   scope: "district" | "view"; // the results panel's figures: whole district or the map view; not in the URL
+  sheet: "choices" | "results"; // on a phone, the one panel shown under the map; not in the URL
   camera: string | null; // "lon,lat,zoom,bearing,pitch", kept in the URL
   viewQuad: Quad | null; // the map view on the ground, meters from the district origin; not in the URL
   aboutOpen: boolean;
@@ -87,6 +88,7 @@ interface Store {
   setPeekToday(p: boolean): void;
   setDetailOpen(o: boolean): void;
   setScope(s: "district" | "view"): void;
+  setSheet(s: "choices" | "results"): void;
   clearChoices(): void;
   setCamera(c: string | null): void;
   setViewQuad(q: Quad | null): void;
@@ -105,6 +107,7 @@ export const useStore = create<Store>((set, get) => ({
   peekToday: false,
   detailOpen: false,
   scope: "district",
+  sheet: "choices",
   camera: null,
   viewQuad: null,
   aboutOpen: false,
@@ -116,7 +119,10 @@ export const useStore = create<Store>((set, get) => ({
   run: { kind: "loading", key: null },
 
   init(cfg, hash) {
-    set({ cfg, ...fromUrl(decode(hash, cfg)) });
+    const url = decode(hash, cfg);
+    // a link to a planted district opens on its results; anything else on the choices
+    const planted = url.chosen && Object.values(url.scenario.strategies).some((v) => v === 1);
+    set({ cfg, ...fromUrl(url), sheet: planted ? "results" : "choices" });
   },
   setDistrict(id) {
     const { scenario, chosen } = get();
@@ -146,13 +152,14 @@ export const useStore = create<Store>((set, get) => ({
   setPeekToday: (peekToday) => set({ peekToday }),
   setDetailOpen: (detailOpen) => set({ detailOpen }),
   setScope: (scope) => set({ scope }),
+  setSheet: (sheet) => set({ sheet }),
   clearChoices() {
     // back to the opening state: no district chosen, every switch off, the opening hour and
     // topic, the citywide map (MapView listens for canopy:overview)
     const { scenario, cfg } = get();
     if (!scenario || !cfg) return;
     const off = Object.fromEntries(cfg.strategies.map((s) => [s.id, 0]));
-    set({ chosen: false, scenario: { ...scenario, strategies: off }, hour: cfg.defaultHour, mode: "shade", peekToday: false, detailOpen: false, scope: "district", camera: null });
+    set({ chosen: false, scenario: { ...scenario, strategies: off }, hour: cfg.defaultHour, mode: "shade", peekToday: false, detailOpen: false, scope: "district", sheet: "choices", camera: null });
     window.dispatchEvent(new CustomEvent("canopy:overview"));
   },
   setCamera: (camera) => set({ camera }),

@@ -12,7 +12,7 @@ function fail(message: string) {
   root.render(
     <div className="fatal fatal--page" role="alert">
       <h1>
-        Generative <span>Canopy</span>
+        The Generative <span>Canopy</span>
       </h1>
       <p>{message}</p>
     </div>,

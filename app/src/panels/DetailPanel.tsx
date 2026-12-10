@@ -4,7 +4,7 @@
 // kind of place, heat in °F with °C beside it, and who controls the land.
 
 import { useEffect, useRef } from "react";
-import { changeFC, degF, engineLabel, int, pct, pct0, pct1 } from "../lib/format";
+import { coolerShortF, degF, engineLabel, int, pct, pct0, pct1 } from "../lib/format";
 import { allOfThem } from "../lib/headlines";
 import type { Summary } from "../lib/types";
 import { useResultStatus, useStore } from "../state/store";
@@ -53,10 +53,7 @@ function Figures({ s }: { s: Summary }) {
       <p className="muted small">
         Each switch plants every site of its kind, and a tree stands in the same place whichever other switches are on,
         so a combination is its switches added together. Crowns on different kinds of land can overlap a little, so the
-        points can add up to slightly more than the tree cover of the combination.{" "}
-        {s.goal.allReaches
-          ? `${allOfThem(cfg.strategies.length)} together reach the ${pct0(s.goal.pct)} goal.`
-          : `Even ${allOfThem(cfg.strategies.length).toLowerCase()} together stop ${(s.goal.pct - s.canopy.allPct).toFixed(1)} points short of the ${pct0(s.goal.pct)} goal.`}
+        points can add up to slightly more than the tree cover of the combination.
       </p>
 
       <h4>Shade</h4>
@@ -66,6 +63,13 @@ function Figures({ s }: { s: Summary }) {
         </thead>
         <tbody>
           <tr><td>All sidewalks</td><td>{pct(s.shade.windowToday)}</td><td>{pct(s.shade.windowAfter)}</td></tr>
+          {s.shade.nearAnyPriority.sidewalkM2 > 0 && s.shade.nearAnyPriority.today !== null && s.shade.nearAnyPriority.after !== null && (
+            <tr>
+              <td>Near any priority place</td>
+              <td>{pct(s.shade.nearAnyPriority.today)}</td>
+              <td>{pct(s.shade.nearAnyPriority.after)}</td>
+            </tr>
+          )}
           {s.shade.nearPriority.map((n) => (
             <tr key={n.id}>
               <td>Near: {n.label.toLowerCase()}</td>
@@ -76,7 +80,9 @@ function Figures({ s }: { s: Summary }) {
         </tbody>
       </table>
       <p className="muted small">
-        These are the tool’s own figures: the share of sidewalk area in shade. On streets and sidewalks the measures of
+        A sidewalk can be near more than one kind of priority place, so “near any” is not the average of the three rows
+        under it. The Shade topic also gives the share at the hour the map shows, beside the hour slider. These are the
+        tool’s own figures: the share of sidewalk area in shade. On streets and sidewalks the measures of
         record are the Shade Index and the Shade Availability Index of the {cfg.shadeIndices.credit}
         {cfg.shadeIndices.connected ? "." : "; they are not connected to this prototype yet."} {cfg.shadeIndices.limit}
       </p>
@@ -91,11 +97,11 @@ function Figures({ s }: { s: Summary }) {
           <tr><th>Change in felt temperature</th><th>Planted, compared with today</th></tr>
         </thead>
         <tbody>
-          <tr><td>Where new shade falls on sidewalks</td><td>{changeFC(s.heat.newShadeChangeC)}</td></tr>
+          <tr><td>Where new shade falls on sidewalks</td><td>{coolerShortF(s.heat.newShadeChangeC, hd.aboutTheSameC)}</td></tr>
           {s.heat.nearPriority.map((n) => (
-            <tr key={n.id}><td>Near: {n.label.toLowerCase()}</td><td>{changeFC(n.changeC)}</td></tr>
+            <tr key={n.id}><td>Near: {n.label.toLowerCase()}</td><td>{coolerShortF(n.changeC, hd.aboutTheSameC)}</td></tr>
           ))}
-          <tr><td>District average</td><td>{changeFC(s.heat.meanChangeC)}</td></tr>
+          <tr><td>District average</td><td>{coolerShortF(s.heat.meanChangeC, hd.aboutTheSameC)}</td></tr>
         </tbody>
       </table>
       <table className="tbl tbl--data">
@@ -122,7 +128,8 @@ function Figures({ s }: { s: Summary }) {
         </tbody>
       </table>
       <p className="muted small">
-        A change smaller than {hd.aboutTheSameC} °C ({(hd.aboutTheSameC * 1.8).toFixed(1)} °F) reads “about the same”.
+        Changes are rounded to whole degrees, here and in the Heat topic; one smaller than {(hd.aboutTheSameC * 1.8).toFixed(1)} °F
+        ({hd.aboutTheSameC} °C) reads “under 1 °F”.
         {s.heat.scale === "standin" ? " The heat figures come from a stand-in engine, on a made-up temperature scale, until Infrared.city results arrive." : ""}
       </p>
 

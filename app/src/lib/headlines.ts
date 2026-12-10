@@ -100,15 +100,44 @@ export function listWords(labels: string[]): string {
 }
 
 /**
- * A rise in a share as a percent increase over today: 33% to 36% is "+9%". Below 1% of today the
- * increase is meaningless, so it is given in points instead ("+0.4 points", relative null).
+ * A share before and after, the way tree cover is given: the two shares ("33% → 36%") and the
+ * change in points ("3 points more than today"). The points are the difference of the two rounded
+ * shares, so they agree with what the reader sees. When both round to the same percent the after
+ * share stands alone and the words say whether it still moved.
  */
-export function shareRise(today: number, after: number): { relative: number | null; words: string } {
+export function sharePoints(today: number, after: number): { value: string; change: string } {
+  const a = Math.round(today * 100);
+  const b = Math.round(after * 100);
   const d = after - today;
-  if (Math.abs(d) < 0.0005) return { relative: 0, words: "No change" };
-  if (today < 0.01) return { relative: null, words: `${d > 0 ? "+" : "−"}${Math.abs(d * 100).toFixed(1)} points` };
-  const r = d / today;
-  const n = Math.abs(r * 100);
-  const words = `${r > 0 ? "+" : "−"}${n < 1 ? n.toFixed(1) : Math.round(n)}%`;
-  return { relative: r, words };
+  if (a === b) {
+    const change = Math.abs(d) < 0.0005 ? "no change from today" : `less than 1 point ${d > 0 ? "more" : "less"} than today`;
+    return { value: `${b}%`, change };
+  }
+  const n = Math.abs(b - a);
+  return { value: `${a}% → ${b}%`, change: `${n} ${n === 1 ? "point" : "points"} ${b > a ? "more" : "less"} than today` };
+}
+
+/**
+ * Who would plant, one row per planter: groups that share a planter (streets and parks are both
+ * NYC Parks) are added together, largest first. `parts` keeps each group's own count, largest
+ * first, for the split shown under the planter's name. Groups with no trees are left out.
+ */
+export interface PlanterRow {
+  who: string;
+  trees: number;
+  parts: { id: string; label: string; color: string; trees: number }[];
+}
+
+export function planterRows(groups: { id: string; label: string; color: string; who: string; trees: number }[]): PlanterRow[] {
+  const rows = new Map<string, PlanterRow>();
+  for (const g of groups) {
+    if (g.trees <= 0) continue;
+    const row = rows.get(g.who) ?? { who: g.who, trees: 0, parts: [] };
+    row.trees += g.trees;
+    row.parts.push({ id: g.id, label: g.label, color: g.color, trees: g.trees });
+    rows.set(g.who, row);
+  }
+  const out = [...rows.values()].sort((x, y) => y.trees - x.trees);
+  for (const r of out) r.parts.sort((x, y) => y.trees - x.trees);
+  return out;
 }

@@ -90,7 +90,7 @@ button { font: inherit; color: inherit; }
 .whobars__sw { width: 10px; height: 10px; border-radius: 50%; }
 .whobars__label { line-height: 1.25; font-weight: 700; }
 .whobars__label small { display: block; font-size: 11px; font-weight: 400; color: var(--text-faint); }
-.whobars__bar { height: 8px; background: #1418160f; border-radius: 2px; overflow: hidden; }
+.whobars__bar { display: flex; height: 8px; background: #1418160f; border-radius: 2px; overflow: hidden; }
 .whobars__bar b { display: block; height: 100%; }
 .whobars__n { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
 .btn-detail { margin-top: 12px; width: 100%; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: transparent; cursor: pointer; font-size: 12.5px; font-weight: 700; color: var(--canopy-text); }
@@ -233,7 +233,8 @@ input[type="range"]::-moz-range-thumb { width: 11px; height: 11px; border-radius
 .heatscale > span:last-child { color: #a8461d; }
 .heatscale i { height: 12px; border-radius: 2px; opacity: 0.85; }
 .heatscale--cooler > span:first-child { color: var(--text-faint); }
-.heatscale--cooler > span:last-child { color: #1f5f9e; }
+.heatscale--cooler > span:last-child { color: #1f5f9e; text-align: right; line-height: 1.25; }
+.heatscale--cooler small { display: block; font-size: 10px; font-weight: 400; letter-spacing: 0.02em; text-transform: none; color: var(--text-faint); }
 
 /* About the data */
 .about { width: min(980px, calc(100vw - 40px)); max-height: calc(100vh - 60px); border: 0; border-radius: var(--radius); padding: 20px 24px; box-shadow: var(--shadow-panel); color: var(--text-dim); background: var(--paper); }
@@ -269,16 +270,30 @@ input[type="range"]::-moz-range-thumb { width: 11px; height: 11px; border-radius
   .banner span { display: none; }
 }
 
-/* Narrow screens: map on top, panels in a scrolling sheet below */
+/* The Choices | Results switch: phones only (below) */
+.sheet-tabs { display: none; }
+
+/* Narrow screens: the map stays pinned at the top; under it a Choices | Results switch and the
+   one panel it shows, which scrolls on its own so the map and the results are seen together */
 @media (max-width: 900px) {
-  .app { display: flex; flex-direction: column; overflow: auto; }
-  .map { position: relative; height: 58vh; flex: none; }
-  .hud { position: static; display: flex; flex-direction: column; pointer-events: auto; }
+  .app { --map-h: 45vh; display: flex; flex-direction: column; overflow: hidden; }
+  @supports (height: 1dvh) { .app { --map-h: 45dvh; } }
+  .map { position: relative; height: var(--map-h); flex: none; }
+  .sheet-tabs { display: grid; grid-template-columns: 1fr 1fr; flex: none; background: var(--paper); border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); }
+  .sheet-tabs button { display: flex; justify-content: center; align-items: baseline; gap: 7px; padding: 11px 6px 10px; border: 0; border-bottom: 3px solid transparent; background: transparent; cursor: pointer; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-faint); }
+  .sheet-tabs button + button { border-left: 1px solid var(--line); }
+  .sheet-tabs button.on { color: var(--text); border-bottom-color: var(--canopy-text); background: var(--bg); }
+  .sheet-tabs small { font-size: 11.5px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--canopy-text); }
+  .hud { position: static; flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; pointer-events: auto; padding: 10px; }
   .hud__left, .hud__right { display: contents; }
-  .hud__top { order: -1; }
-  .panel--pick, .panel--results { overflow: visible; max-height: none; }
+  .hud--choices .hud__right, .hud--results .hud__left { display: none; }
+  /* the banner and "Hold to see today" sit on the map, as on a wide screen: the banner along its
+     top, the button in its bottom right corner, clear of the zoom buttons and the credit */
+  .hud__top { position: absolute; top: 0; left: 0; right: 0; height: var(--map-h); z-index: 2; padding: 8px; pointer-events: none; align-items: center; }
+  .hud__top > * { pointer-events: auto; }
+  .hud__top > .hold { order: 3; margin-top: auto; align-self: flex-end; box-shadow: var(--shadow-panel); }
+  .panel--pick, .panel--results { overflow: visible; max-height: none; box-shadow: none; }
   .hud__bottom { padding-bottom: 0; }
-  .hud__top { align-items: stretch; }
   .modebar { flex-direction: column; align-items: stretch; }
   .tabs { display: grid; grid-template-columns: 1fr 1fr; }
   .tabs button { justify-content: center; }
@@ -288,7 +303,7 @@ input[type="range"]::-moz-range-thumb { width: 11px; height: 11px; border-radius
   .hud__bottom > * { flex: 1; }
   .panel--sun { order: 3; }
   .detail { position: fixed; inset: 0; width: auto; z-index: 10; border-radius: 0; }
-  .hud__top > .hold, .modebar .hold { justify-content: center; }
+  .modebar .hold { justify-content: center; }
 }
 
 /* About the data on a phone: wide tables become one block per row */
@@ -331,6 +346,8 @@ input[type="range"]::-moz-range-thumb { width: 11px; height: 11px; border-radius
 .more-hour > summary::-webkit-details-marker { display: none; }
 .more-hour > summary::before { content: "▸ "; }
 .more-hour[open] > summary::before { content: "▾ "; }
+.more-hour__fig { margin: 6px 0 0; font-size: 12.5px; color: var(--text-dim); }
+.more-hour__fig b { color: var(--text); }
 
 /* Whole district / In view */
 .seg--scope { margin: 2px 0 8px; }

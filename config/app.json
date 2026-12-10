@@ -285,7 +285,7 @@
     { "id": "public_housing", "label": "Public housing", "who": "NYCHA", "color": "#e69f00", "public": true, "members": ["nycha"] },
     {
       "id": "schools_public",
-      "label": "Schools and other public sites", "who": "Schools and other public agencies",
+      "label": "City-owned sites, schools, state and federal sites", "who": "Other City and public agencies",
       "color": "#cc79a7",
       "public": true,
       "members": ["schoolyards", "other_city", "state_federal"]

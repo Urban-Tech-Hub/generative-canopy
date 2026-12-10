@@ -46,27 +46,26 @@ export const deltaF = (c: number) => c * 1.8;
 /** A temperature in °F, from °C, rounded: "93 °F". */
 export const degF = (c: number) => `${Math.round(c * 1.8 + 32)} °F`;
 
+/** Changes smaller than this (°C) are no change at all, not a small one. */
+const NO_CHANGE_C = 0.005;
+
 /**
- * A change in felt temperature in °F for a broad public: "About 4 °F cooler". The about-the-same
- * threshold stays in °C, the unit the engine reports in.
+ * A change in felt temperature in whole °F, the same words in the topic and in every table:
+ * "2 °F cooler". A change under the cutoff (`smallC`, in °C, the unit the engine reports in) is
+ * given as "Under 1 °F cooler", never as a figure, so a small change is not printed in one place
+ * and called nothing in another.
  */
-export function coolerPhraseF(changeC: number | null, aboutTheSameC: number): string {
-  if (changeC === null || Math.abs(changeC) < aboutTheSameC) return "About the same";
-  const n = Math.max(1, Math.round(Math.abs(deltaF(changeC))));
-  return `About ${n} °F ${changeC < 0 ? "cooler" : "warmer"}`;
+export function coolerShortF(changeC: number | null, smallC: number): string {
+  if (changeC === null || Math.abs(changeC) < NO_CHANGE_C) return "No change";
+  const way = changeC < 0 ? "cooler" : "warmer";
+  if (Math.abs(changeC) < smallC) return `Under ${Math.max(1, Math.ceil(deltaF(smallC)))} °F ${way}`;
+  return `${Math.max(1, Math.round(Math.abs(deltaF(changeC))))} °F ${way}`;
 }
 
-/** As coolerPhraseF, short enough for a table cell: "4 °F cooler", "Same". */
-export function coolerShortF(changeC: number | null, aboutTheSameC: number): string {
-  if (changeC === null || Math.abs(changeC) < aboutTheSameC) return "Same";
-  return `${Math.max(1, Math.round(Math.abs(deltaF(changeC))))} °F ${changeC < 0 ? "cooler" : "warmer"}`;
-}
-
-/** A change in °F with °C beside it, signed: "−3.6 °F (−2.0 °C)". */
-export function changeFC(changeC: number | null): string {
-  if (changeC === null) return "–";
-  const sign = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "");
-  return `${sign(changeC)}${Math.abs(deltaF(changeC)).toFixed(1)} °F (${sign(changeC)}${Math.abs(changeC).toFixed(1)} °C)`;
+/** As coolerShortF, for a headline: "About 4 °F cooler". Small changes and none read the same as there. */
+export function coolerPhraseF(changeC: number | null, smallC: number): string {
+  const short = coolerShortF(changeC, smallC);
+  return changeC === null || Math.abs(changeC) < smallC ? short : `About ${short}`;
 }
 
 /** A count said the way a person would: exact below 100, then to the nearest 10, then 100. */

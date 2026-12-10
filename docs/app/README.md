@@ -160,8 +160,9 @@ no figures. The screen has:
 - an empty start: the tool opens on a flat citywide map of the five boroughs with the three pilot
   districts to click (`data/v1/overview.json`, written by `build_app_data.py`), no district chosen
   and no switch on. The results panel lists the two steps (choose a district, choose where to
-  plant); no result layer and no "Hold to see today" until both are done. A link with a district in
-  it opens on that district;
+  plant) and ticks each once it is done, in either order: a switch turned on first is kept for the
+  district chosen next. No result layer and no "Hold to see today" until both are done. A link
+  with a district in it opens on that district;
 - one 3D, Tree Folio style view of a chosen district (there is no plan view);
 - the choices on the left: district, a Jump to list (about a dozen places per district, from
   `config/jump_to.json`, built by `scripts/build_jump_to.py`), the four switches, and "Clear choices
@@ -169,17 +170,31 @@ no figures. The screen has:
 - the results on the right, for the whole district or the part in view (a switch at the top;
   In view needs the map zoomed in): two sentences on trees and tree cover, the yardstick, then four
   topics that are also the map views (Priority places, Shade, Heat, Who would plant). One topic is
-  open at a time, with only its own figure, legend and controls. Shares are given as a percent
-  increase over today ("+9%, 33% → 36%"), heat in °F;
+  open at a time, with only its own figure, legend and controls. A share is given the way tree
+  cover is: the two shares as the figure ("33% → 36%") and the change in points under it
+  ("3 points more than today"), never as a percent increase. Shade, priority places and heat all
+  use the afternoon window (1 to 5 p.m.), the same figures as Detailed outcomes. Heat is in whole
+  °F, with the same words in the topic and the tables; a change under `heatDisplay.aboutTheSameC`
+  reads "under 1 °F cooler";
+- today's trees are gray in every topic once new trees are on the map (always in Who would
+  plant), and green while nothing is planted or today is held;
 - Shade: sidewalk in sun and shade with the new trees, the newly shaded sidewalk in its own color,
-  today's trees gray and the new ones green, see-through; the hour slider (8 AM to 5 PM) is under a
-  closed "Change the hour" in the topic;
+  today's trees gray and the new ones green, see-through. The map shows one hour; the hour slider
+  (8 AM to 5 PM) is under a closed "The map shows 4:00 PM. Change the hour" in the topic, with
+  that hour's share beside it;
 - Heat: blue where the street feels cooler with the new trees, deeper blue the cooler (changes under
-  `heatDisplay.aboutTheSameC` left out; full blue at `changeScaleC`), today's trees gray and the new
-  ones green, see-through. While today is held (or with nothing switched on) it shows today's
-  felt-heat surface instead, cool blue to hot red, with its own legend;
-- Who would plant: the new trees colored by who controls the land (the land itself is not
-  tinted), led by who would plant the most (`whoGroups[].who`);
+  `heatDisplay.aboutTheSameC` left out; full blue at `changeScaleC`, labelled as the coolest
+  spots because the scale is for single cells and runs well past the averages), today's trees gray
+  and the new ones green, see-through. While today is held (or with nothing switched on) it shows
+  today's felt-heat surface instead, cool blue to hot red, with its own legend;
+- Who would plant: the new trees colored by the kind of land (the land itself is not tinted),
+  led by who would plant the most. The bars have one row per planter (`whoGroups[].who`): groups
+  that share a planter are added together, so NYC Parks is one row with its streets and parks
+  split under it. Group names and colors are read from the config, not from stored results;
+- on a phone (up to 900 px wide): the map pinned to the top 45% of the screen, and under it a
+  Choices | Results switch that shows one panel at a time, so the map and the results are seen
+  together. The banner and "Hold to see today" sit on the map; the data credit starts closed
+  behind its "i" button;
 - one "Hold to see today" control for comparing with the district as it is (hold it, or tap once
   to keep today on until the next tap; space bar on a keyboard);
 - a Detailed outcomes panel with the exact figures; About the data holds the assumptions and

@@ -77,6 +77,13 @@ export function MapView() {
       }),
       "bottom-left",
     );
+    // On a phone the open credit is a two-line box across the map, so it starts closed there: the
+    // "i" button opens it. Wide screens keep it open.
+    if (window.matchMedia("(max-width: 900px)").matches) {
+      const credit = map.getContainer().querySelector(".maplibregl-ctrl-attrib");
+      credit?.classList.remove("maplibregl-compact-show");
+      credit?.removeAttribute("open");
+    }
     const overlay = new MapboxOverlay({ interleaved: false, layers: [] });
     map.addControl(overlay as unknown as maplibregl.IControl);
     mapRef.current = map;
@@ -262,11 +269,14 @@ function viewQuad(map: maplibregl.Map, origin: { lon: number; lat: number }): Qu
   });
 }
 
+/** On a phone the map has the banner along its top and the zoom buttons down its left side. */
+const PHONE_PADDING = { top: 52, bottom: 26, left: 50, right: 22 };
+
 /** The pilot districts on the citywide map, flat and north up, clear of the side panels. */
 function fitOverview(map: maplibregl.Map, ov: Overview, fly: boolean) {
   const [w, s, e, n] = ov.bounds;
   const wide = window.innerWidth > 900;
-  const cam = map.cameraForBounds([[w, s], [e, n]], { padding: wide ? { top: 90, bottom: 70, left: 300, right: 360 } : 30, bearing: 0, pitch: 0 });
+  const cam = map.cameraForBounds([[w, s], [e, n]], { padding: wide ? { top: 90, bottom: 70, left: 300, right: 360 } : PHONE_PADDING, bearing: 0, pitch: 0 });
   if (!cam) return;
   const to = { ...cam, bearing: 0, pitch: 0 };
   if (fly) map.flyTo({ ...to, duration: 1200, essential: true });
@@ -279,7 +289,7 @@ function fitDistrict(map: maplibregl.Map, d: DistrictData, fly: boolean) {
   const sw = offsetToLngLat(d.meta.origin, x0, y0);
   const ne = offsetToLngLat(d.meta.origin, x1, y1);
   const wide = window.innerWidth > 900;
-  const cam = map.cameraForBounds([sw, ne], { padding: wide ? { top: 60, bottom: 60, left: 280, right: 340 } : 24 });
+  const cam = map.cameraForBounds([sw, ne], { padding: wide ? { top: 60, bottom: 60, left: 280, right: 340 } : PHONE_PADDING });
   if (!cam) return;
   const to = { ...cam, zoom: (cam.zoom ?? 13) + 0.35, pitch: PITCH_3D, bearing: BEARING_3D };
   if (fly) map.flyTo({ ...to, duration: 1200, essential: true });

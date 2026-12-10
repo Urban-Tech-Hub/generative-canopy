@@ -5,8 +5,8 @@
 
 import type { ReactNode } from "react";
 import { C, COOLER_CSS_GRADIENT, HEAT_CSS_GRADIENT } from "../lib/colors";
-import { about, coolerPhraseF, deltaF, int, pct, pct0 } from "../lib/format";
-import { allOfThem, canopyAfter, listWords, noTreesNote, shareRise } from "../lib/headlines";
+import { about, coolerPhraseF, coolerShortF, deltaF, int, pct, pct0 } from "../lib/format";
+import { allOfThem, canopyAfter, listWords, noTreesNote, planterRows, sharePoints } from "../lib/headlines";
 import { isZoomedIn, useInViewFigures, type InViewFigures } from "./InView";
 import { formatHour } from "../lib/sun";
 import type { AppConfig, Summary } from "../lib/types";
@@ -77,15 +77,17 @@ function Figure({ value, line, extra }: { value: ReactNode; line: ReactNode; ext
 }
 
 /**
- * A rise in a share as a percent increase, "+9%", with the sentence that says of what and the two
- * shares: "more shade on sidewalks than today, 1 to 5 p.m. (33% → 36%)".
+ * A share today and planted, given the way tree cover is: the two shares as the figure
+ * ("33% → 36%") and the change in points in the sentence under it ("Sidewalk in shade, 1 to
+ * 5 p.m.: 3 points more than today."). Never a percent increase, which reads like points.
  */
-function riseFigure(today: number, after: number, what: string, when: string, noTrees: boolean): { value: ReactNode; line: string } {
+function shareFigure(today: number, after: number, what: string, when: string, noTrees: boolean): { value: ReactNode; line: string } {
   if (noTrees) return { value: pct(today), line: `${what}, ${when}, today.`.replace("..", ".") };
-  const r = shareRise(today, after);
-  const lead = r.relative === null ? `${what} compared with today` : r.relative === 0 ? `${what}` : `more ${what} than today`;
-  return { value: r.words, line: `${lead}, ${when} (${pct(today)} → ${pct(after)}).` };
+  const p = sharePoints(today, after);
+  return { value: p.value, line: `${what}, ${when}: ${p.change}.` };
 }
+
+const lowerFirst = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 
 function LegendRow({ swatch, children }: { swatch: ReactNode; children: ReactNode }) {
   return (
@@ -100,10 +102,11 @@ const dot = (c: string) => <i className="dot" style={{ background: c }} />;
 
 /** Today's canopy and the new trees, in the colors the current view draws them in. */
 function TreeKeys({ mode, planted }: { mode: Mode; planted: boolean }) {
-  const highlight = planted && (mode === "shade" || mode === "heat");
+  // gray in every view once new trees are on the map, so the new ones stand out; green otherwise
+  const gray = planted || mode === "who";
   return (
     <>
-      <LegendRow swatch={dot(highlight || mode === "who" ? C.todayCanopyGhost : C.canopyText)}>Today’s trees</LegendRow>
+      <LegendRow swatch={dot(gray ? C.todayCanopyKey : C.canopyText)}>Today’s trees</LegendRow>
       {planted && mode !== "who" && <LegendRow swatch={dot(C.canopy)}>New trees at mature size</LegendRow>}
     </>
   );
@@ -118,7 +121,7 @@ function PrioritiesBody({ cfg, s, planted, inView }: { cfg: AppConfig; s: Summar
   const isPriority = (component: string) => cfg.priorities.some((p) => p.components.includes(component));
   const fig =
     near.sidewalkM2 > 0 && near.today !== null && near.after !== null
-      ? riseFigure(near.today, near.after, "shade on sidewalks near homes, schools and bus stops", s.shade.window, noTrees)
+      ? shareFigure(near.today, near.after, "Sidewalk in shade near homes, schools and bus stops", s.shade.window, noTrees)
       : { value: "None nearby", line: "No sidewalk in this district is near a priority place." };
   return (
     <>
@@ -135,21 +138,31 @@ function PrioritiesBody({ cfg, s, planted, inView }: { cfg: AppConfig; s: Summar
 }
 
 function ShadeBody({ s, hour, planted, inv }: { s: Summary; hour: number; planted: boolean; inv: InViewFigures | null }) {
-  const noTrees = noTreesNote(s) !== null;
-  const i = Math.max(0, s.shade.hours.indexOf(hour));
-  const at = `at ${formatHour(s.shade.hours[i])}`;
-  const today = inv ? inv.hourToday : s.shade.todayByHour[i];
-  const after = inv ? inv.hourAfter : s.shade.afterByHour[i];
+  const noTrees = noTreesNote(s) !== null || (inv !== null && inv.v.trees === 0);
+  // The figure is the afternoon average, as in Priority places, Heat and Detailed outcomes. The
+  // map shows one hour, so that hour's figure sits with the slider that sets it.
+  const today = inv ? inv.v.shadeToday : s.shade.windowToday;
+  const after = inv ? inv.v.shadeAfter : s.shade.windowAfter;
   const fig =
     today === null || after === null
       ? { value: "No sidewalk", line: "No sidewalk of the district is in view." }
-      : riseFigure(today, after, "sidewalk in shade", at, noTrees || (inv !== null && inv.v.trees === 0));
+      : shareFigure(today, after, "Sidewalk in shade", s.shade.window, noTrees);
+  const i = Math.max(0, s.shade.hours.indexOf(hour));
+  const at = formatHour(s.shade.hours[i]);
+  const hToday = inv ? inv.hourToday : s.shade.todayByHour[i];
+  const hAfter = inv ? inv.hourAfter : s.shade.afterByHour[i];
+  const atHour = hToday === null || hAfter === null ? null : noTrees ? pct(hToday) : sharePoints(hToday, hAfter).value;
   return (
     <>
       <Figure value={fig.value} line={fig.line} />
       <details className="more-hour">
-        <summary>Change the hour</summary>
+        <summary>The map shows {at}. Change the hour</summary>
         <HourControl />
+        {atHour && (
+          <p className="more-hour__fig">
+            At {at}: <b>{atHour}</b> of sidewalk in shade{inv ? " in view" : ""}.
+          </p>
+        )}
       </details>
       <ul className="legend legend--panel">
         <LegendRow swatch={box(C.sun)}>Sidewalk in sun</LegendRow>
@@ -166,13 +179,13 @@ function HeatBody({ cfg, s, planted, inv }: { cfg: AppConfig; s: Summary; plante
   const same = cfg.heatDisplay.aboutTheSameC;
   const fig = inv
     ? {
-        value: inv.v.heatChangeC === null || noTrees ? "No change" : coolerPhraseF(inv.v.heatChangeC, same),
+        value: noTrees ? "No change" : coolerPhraseF(inv.v.heatChangeC, same),
         line: "on average over all the ground in view, on a hot July afternoon.",
       }
     : {
         value: noTrees ? "No change" : coolerPhraseF(s.heat.newShadeChangeC, same),
         line: "where new shade falls, on a hot July afternoon.",
-        extra: noTrees ? undefined : `District average: ${coolerPhraseF(s.heat.meanChangeC, same).toLowerCase()}.`,
+        extra: noTrees ? undefined : `District average: ${lowerFirst(coolerShortF(s.heat.meanChangeC, same))}.`,
       };
   return (
     <>
@@ -182,9 +195,14 @@ function HeatBody({ cfg, s, planted, inv }: { cfg: AppConfig; s: Summary; plante
           <div className="heatscale heatscale--panel heatscale--cooler" aria-label="How much cooler the street feels with the new trees">
             <span>Same</span>
             <i aria-hidden="true" style={{ background: COOLER_CSS_GRADIENT }} />
-            <span>{Math.round(deltaF(cfg.heatDisplay.changeScaleC))} °F cooler</span>
+            <span>
+              {Math.round(deltaF(cfg.heatDisplay.changeScaleC))} °F cooler <small>(coolest spots)</small>
+            </span>
           </div>
-          <p className="fig__extra">Blue is where the street feels cooler with the new trees; deeper blue, cooler. Hold to see today for how hot it feels now.</p>
+          <p className="fig__extra">
+            Blue is where the street feels cooler with the new trees; deeper blue, cooler. The scale is for single spots, so it
+            runs well past the averages above. Hold to see today for how hot it feels now.
+          </p>
         </>
       ) : (
         <>
@@ -204,44 +222,55 @@ function HeatBody({ cfg, s, planted, inv }: { cfg: AppConfig; s: Summary; plante
 }
 
 function WhoBody({ cfg, s, inv }: { cfg: AppConfig; s: Summary; inv: InViewFigures | null }) {
-  // new trees per who-would-plant group: the district's, or those in view
-  const groups = inv
-    ? cfg.whoGroups.map((g, i) => ({ id: g.id, label: g.label, color: g.color, trees: inv.v.treesByGroup[i] ?? 0 }))
-    : s.whoGroups.groups.map((g) => ({ id: g.id, label: g.label, color: g.color, trees: g.trees }));
-  const total = groups.reduce((n, g) => n + g.trees, 0);
+  // New trees per who-would-plant group: the district's, or those in view. Names and colors come
+  // from the config, so a renamed group needs no rebuilt results.
+  const rows = planterRows(
+    cfg.whoGroups.map((g, i) => ({
+      id: g.id,
+      label: g.label,
+      color: g.color,
+      who: g.who,
+      trees: inv ? (inv.v.treesByGroup[i] ?? 0) : (s.whoGroups.groups.find((r) => r.id === g.id)?.trees ?? 0),
+    })),
+  );
+  const total = rows.reduce((n, r) => n + r.trees, 0);
   if (total === 0) return <Figure value="No new trees" line={inv ? "None of the new trees is in view." : "Nothing to plant in this setting."} />;
-  // who would plant: groups that share an actor (streets and parks: NYC Parks) count together
-  const whoOf = new Map(cfg.whoGroups.map((g) => [g.id, g.who]));
-  const byWho = new Map<string, number>();
-  for (const g of groups) {
-    const w = whoOf.get(g.id) ?? g.label;
-    byWho.set(w, (byWho.get(w) ?? 0) + g.trees);
-  }
-  const [topWho, topTrees] = [...byWho.entries()].sort((a, b) => b[1] - a[1])[0];
-  const rows = groups.filter((g) => g.trees > 0).sort((a, b) => b.trees - a.trees);
-  const all = topTrees === total;
+  // one row per planter: streets and parks are both NYC Parks, and count together
+  const top = rows[0];
+  const all = top.trees === total;
+  // a planter with more than one kind of land shows the split, in the colors the map uses
+  const swatch = (parts: { color: string }[]) =>
+    parts.length === 1
+      ? parts[0].color
+      : `linear-gradient(90deg, ${parts.map((p, i) => `${p.color} ${(i / parts.length) * 100}% ${((i + 1) / parts.length) * 100}%`).join(", ")})`;
   return (
     <>
       <Figure
-        value={topWho}
-        line={all ? `would plant every new tree${inv ? " in view" : ""}.` : `would plant the most new trees${inv ? " in view" : ""}: ${pct(topTrees / total)}, about ${about(topTrees)} of ${about(total)}.`}
+        value={top.who}
+        line={all ? `would plant every new tree${inv ? " in view" : ""}.` : `would plant the most new trees${inv ? " in view" : ""}: ${pct(top.trees / total)}, about ${about(top.trees)} of ${about(total)}.`}
       />
       <ul className="whobars" aria-label="New trees by who would plant them, and on what land">
-        {rows.map((g) => (
-          <li key={g.id}>
-            <i className="whobars__sw" style={{ background: g.color }} />
+        {rows.map((r) => (
+          <li key={r.who}>
+            <i className="whobars__sw" style={{ background: swatch(r.parts) }} />
             <span className="whobars__label">
-              {whoOf.get(g.id) ?? g.label}
-              <small>{g.label}</small>
+              {r.who}
+              <small>
+                {r.parts.length === 1
+                  ? r.parts[0].label
+                  : r.parts.map((p, i) => `${i === 0 ? p.label : lowerFirst(p.label)} ${pct(p.trees / total)}`).join(", ")}
+              </small>
             </span>
             <span className="whobars__bar" aria-hidden="true">
-              <b style={{ width: `${Math.max(1, (g.trees / total) * 100)}%`, background: g.color }} />
+              {r.parts.map((p) => (
+                <b key={p.id} style={{ width: `${Math.max(1, (p.trees / total) * 100)}%`, background: p.color }} />
+              ))}
             </span>
-            <span className="whobars__n">{pct(g.trees / total)}</span>
+            <span className="whobars__n">{pct(r.trees / total)}</span>
           </li>
         ))}
       </ul>
-      <p className="fig__extra">New trees are colored by who controls the land. {int(total)} in all{inv ? " in view" : ""}.</p>
+      <p className="fig__extra">On the map, new trees are colored by the kind of land they stand on. {int(total)} in all{inv ? " in view" : ""}.</p>
     </>
   );
 }
@@ -272,17 +301,25 @@ function ScopeSwitch({ canView, scope }: { canView: boolean; scope: "district" |
 function GetStarted({ cfg, s }: { cfg: AppConfig; s: Summary | null }) {
   const chosen = useStore((st) => st.chosen);
   const id = useStore((st) => st.scenario?.district);
+  const switches = useStore((st) => st.scenario?.strategies);
   const district = chosen ? cfg.districts.find((d) => d.id === id) : undefined;
+  // the two steps can be done in either order: a switch turned on first carries over to the district
+  const on = cfg.strategies.filter((t) => switches?.[t.id] === 1).map((t) => t.label);
+  const picked = listWords(on);
   return (
     <div className="start" aria-live="polite">
       <ol className="start__steps">
         <li className={district ? "done" : "now"}>
           <b>Choose a district</b>
-          <span>{district ? `${district.name}: ${district.neighborhoods}.` : "On the left, or click one of the three on the map."}</span>
+          <span>{district ? `${district.name}: ${district.neighborhoods}.` : "In the list of districts, or click one of the three on the map."}</span>
         </li>
-        <li className={district ? "now" : ""}>
+        <li className={on.length ? "done" : district ? "now" : ""}>
           <b>Choose where to plant</b>
-          <span>Switch on one or more kinds of land: street trees, public land, backyards and businesses, paved ground.</span>
+          <span>
+            {on.length
+              ? `${picked.charAt(0).toUpperCase() + picked.slice(1)}: chosen. Now choose a district to see what ${on.length === 1 ? "it changes" : "they change"}.`
+              : "Switch on one or more kinds of land: street trees, public land, backyards and businesses, paved ground."}
+          </span>
         </li>
       </ol>
       {district && s && s.district.id === district.id && (

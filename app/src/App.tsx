@@ -8,6 +8,7 @@ import { ControlPanel } from "./panels/ControlPanel";
 import { DetailPanel } from "./panels/DetailPanel";
 import { HoldToday, TodayTag } from "./panels/HoldToday";
 import { ResultsPanel } from "./panels/Results";
+import { SheetTabs } from "./panels/SheetTabs";
 import { settingKey, useLayersOn, useStore } from "./state/store";
 
 export function App() {
@@ -16,6 +17,7 @@ export function App() {
   const districtError = useStore((s) => s.districtError);
   const chosen = useStore((s) => s.chosen);
   const layersOn = useLayersOn();
+  const sheet = useStore((s) => s.sheet);
 
   // District geometry and baselines, once a district is chosen (the opening map is citywide)
   useEffect(() => {
@@ -60,7 +62,8 @@ export function App() {
   return (
     <div className="app">
       <MapView />
-      <div className="hud">
+      <SheetTabs />
+      <div className={`hud hud--${sheet}`}>
         <div className="hud__left">
           <ControlPanel />
         </div>

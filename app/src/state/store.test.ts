@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { ResultArrays, ScenarioInput, Summary } from "../lib/types";
-import { currentResults, placeholderResults, resultStatus, settingKey, type RunState } from "./store";
+import type { AppConfig, ResultArrays, ScenarioInput, Summary } from "../lib/types";
+import { currentResults, placeholderResults, resultStatus, settingKey, useStore, type RunState } from "./store";
+
+const cfg = JSON.parse(readFileSync(new URL("../../../config/app.json", import.meta.url), "utf8")) as AppConfig;
 
 const A: ScenarioInput = { district: "202", strategies: { street: 1, public: 1, private: 0 } };
 const B: ScenarioInput = { ...A, strategies: { ...A.strategies, public: 0 } };
@@ -52,5 +55,21 @@ describe("results belong to a setting", () => {
   it("does not carry results across districts", () => {
     const other = { ...A, district: "404" };
     expect(placeholderResults(state(other, A, { kind: "loading", key: settingKey(other) }))).toBeNull();
+  });
+});
+
+describe("the panel under the map on a phone", () => {
+  const sheetFor = (hash: string) => {
+    useStore.getState().init(cfg, hash);
+    return useStore.getState().sheet;
+  };
+
+  it("opens on the choices until a district is planted", () => {
+    expect(sheetFor("")).toBe("choices");
+    expect(sheetFor("#d=202&s=none")).toBe("choices");
+  });
+
+  it("opens a link to a planted district on its results", () => {
+    expect(sheetFor("#d=202&s=street.public&h=16&m=shade")).toBe("results");
   });
 });
