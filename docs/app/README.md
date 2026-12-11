@@ -155,11 +155,13 @@ decimeters in that frame. Sidewalk shade (2 m) and heat (10 m) arrive as byte ar
 painted into textures, so moving the hour scrubber needs no network. The sidewalk polygons are
 drawn with the shade texture as their color, so shade follows the true sidewalk outlines at any
 zoom; heat is still drawn as 10 m cells. Around each district the surrounding city (land, parks
-and street centerlines from NYC Open Data, `context.json`) is drawn flat in light gray; it carries
-no figures. The screen has:
+and street centerlines from NYC Open Data, `context.json`) is drawn flat in light gray, with the
+subway lines (MTA) faint over it and through the district, under the results; it carries no figures.
+The screen has:
 
 - an empty start: the tool opens on a flat citywide map of the five boroughs with the three pilot
-  districts to click (`data/v1/overview.json`, written by `build_app_data.py`), no district chosen
+  districts to click (`data/v1/overview.json`, written by `build_app_data.py`) over faint subway lines
+  (`data/v1/subway.json`, written by `build_context.py`), no district chosen
   and no switch on. The results panel lists the two steps (choose a district, choose where to
   plant) and ticks each once it is done, in either order: a switch turned on first is kept for the
   district chosen next. No result layer and no "Hold to see today" until both are done. A link
@@ -170,7 +172,7 @@ no figures. The screen has:
   and start a new scenario" (back to the empty start; dimmed until something is chosen);
 - the results on the right, for the whole district or the part in view (a switch at the top;
   In view needs the map zoomed in): one sentence on how many trees, then five topics that are also
-  the map views (Tree cover, Priority places, Shade, Heat, Who would plant). Tree cover is open
+  the map views (Tree cover, Shade, Priority places, Heat, Who would plant). Tree cover is open
   first; one topic is open at a time, with only its own figure, legend and controls, and a
   "Detailed outcomes" link that opens that panel at the topic's own part. Each topic has its own
   color (heading, rule and tint), and a closed topic's heading shows its finding ("10% → 12%",
@@ -269,7 +271,7 @@ uv run python -I scripts/planting_land.py --fetch   # Parks' planting spaces (NY
 uv run python -I scripts/planting_land.py     # tree sites; needs TNC's release in work/tnc_practical_canopy_2026/
 uv run python -I scripts/check_planting_sites.py   # the sites files against their format
 uv run python scripts/build_app_data.py       # → build/app-data (about 2 minutes)
-uv run python scripts/build_context.py        # the surrounding city, from NYC Open Data (needs the network once)
+uv run python scripts/build_context.py        # the surrounding city and subway lines, from open data (needs the network once)
 uv run canopy precompute                      # all 16 settings per district, 48 in all
 uv run canopy prebuild                        # only fills gaps (missing or failed settings)
 (cd app && npm ci && npm run build)

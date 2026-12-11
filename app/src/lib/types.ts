@@ -227,6 +227,8 @@ export interface CityContext {
   parks: MultiPolygonDm;
   /** Street centerlines outside the focus area: flat [x, y, ...] in decimeters, strength 0..255, 1 = highway or bridge. */
   streets: { l: number[][]; a: number[]; m: number[] };
+  /** Subway lines inside the district and outside it: flat [x, y, ...] in decimeters. */
+  subway?: { in: number[][]; out: number[][] };
 }
 
 /** Everything the map needs for one district, decoded. */

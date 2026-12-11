@@ -7,7 +7,7 @@ The `Plan ref` column is for matching each entry to the planning documents.
 | Status | Meaning | Count |
 |---|---|---|
 | packaged | Real data in the v1.1 package, used as is | 11 |
-| fetched | Real data read from its source when the tool's data is built; not in the package | 7 |
+| fetched | Real data read from its source when the tool's data is built; not in the package | 8 |
 | derived | Computed here from packaged data | 1 |
 | approximate | Stand-in built from real data until the proper source is fetched | 7 |
 | synthetic | Made up so the tool runs end to end; replace before any real use | 4 |
@@ -40,6 +40,7 @@ The `Plan ref` column is for matching each entry to the planning documents.
 | **Heat Vulnerability Index** `heat-vulnerability` | NYC DOHMH, fetched Dec 9, 2026 | Heat Vulnerability Index Rankings by ZIP code area (ZCTA 2020), NYC Open Data 4mhf-duep; ZIP code areas from Modified ZCTA boundaries, pri4-ifjk. Fetch with scripts/build_jump_to.py --fetch | the Jump to list: each neighborhood's index, 1 to 5, carried from ZIP code areas by area | config.json (jumpTo) | Ranked by ZIP code area, not neighborhood: a neighborhood's value is the area-weighted average, rounded. Not used as a priority weight. |  |
 | **Neighborhood Tabulation Areas 2020** `nta-2020` | NYC DCP, 2020 boundaries (fetched Dec 9, 2026) | NYC Open Data 9nt8-h7nd; tree cover per NTA from TNC Practical Canopy 2026 summary tables. Fetch with scripts/build_jump_to.py --fetch | the Jump to list: residential neighborhoods at least 30% inside the district, least tree cover first | config.json (jumpTo) | Tree cover is TNC's 2021 figure for the whole neighborhood, which may reach past the district. |  |
 | **Subway stations** `subway-stations` | MTA, fetched Dec 9, 2026 | MTA Subway Stations, data.ny.gov 39hk-dx4f. Fetch with scripts/build_jump_to.py --fetch | the Jump to list: stations inside the district, most lines first, a station complex once | config.json (jumpTo) | Daytime routes only. |  |
+| **Subway lines** `subway-lines` | MTA, updated Dec 2025 (fetched Dec 10, 2026) | MTA Subway Service Lines, data.ny.gov s692-irgq. Fetched by scripts/build_context.py | faint subway lines behind the opening map and the district maps | subway.json; context.json | Scenery for finding your way. Not used for any figure. Includes the Staten Island Railway. |  |
 | **Pedestrian plazas** `dot-pedestrian-plazas` | NYC DOT, as packaged | DOT Pedestrian Plazas, layer dot_pedestrian_plazas in each district package | the Jump to list: plazas inside the district (with the district's largest parks, from Parks properties) | config.json (jumpTo) |  |  |
 
 ## Derived

@@ -1,7 +1,7 @@
 // The opening map: the five boroughs, flat and quiet, with the pilot districts to choose from.
 
 import type { Layer, PickingInfo } from "@deck.gl/core";
-import { PolygonLayer, TextLayer } from "@deck.gl/layers";
+import { PathLayer, PolygonLayer, TextLayer } from "@deck.gl/layers";
 import { C, hex } from "../lib/colors";
 import type { Overview } from "../lib/data";
 
@@ -11,6 +11,7 @@ type Part = { id: string; polygon: [number, number][][] };
 export const OV_WATER = "#d3dee5";
 const OV_LAND = "#f3f4f1";
 const OV_EDGE = "#b9bfb9";
+const OV_SUBWAY = "#cdd3de";
 
 export function overviewLayers(ov: Overview, hovered: string | null, pick: (id: string) => void): Layer[] {
   const boroughs: Part[] = ov.boroughs.map((polygon, i) => ({ id: `b${i}`, polygon }));
@@ -24,6 +25,17 @@ export function overviewLayers(ov: Overview, hovered: string | null, pick: (id: 
       getLineColor: hex(OV_EDGE),
       getLineWidth: 1,
       lineWidthUnits: "pixels",
+    }),
+    // faint, to find your way by
+    new PathLayer<[number, number][]>({
+      id: "overview-subway",
+      data: ov.subway,
+      getPath: (r) => r,
+      getColor: hex(OV_SUBWAY),
+      getWidth: 1.5,
+      widthUnits: "pixels",
+      jointRounded: true,
+      capRounded: true,
     }),
     new PolygonLayer<Part>({
       id: "overview-districts",

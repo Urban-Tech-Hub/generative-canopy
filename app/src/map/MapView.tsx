@@ -73,7 +73,7 @@ export function MapView() {
     map.addControl(
       new maplibregl.AttributionControl({
         compact: true,
-        customAttribution: "NYC DCP, NYC OTI, NYC Parks, TNC / UVM canopy 2021 · see About the data",
+        customAttribution: "NYC DCP, NYC OTI, NYC Parks, MTA, TNC / UVM canopy 2021 · see About the data",
       }),
       "bottom-left",
     );

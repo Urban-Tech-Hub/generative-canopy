@@ -18,8 +18,8 @@ import { HourControl } from "./SunPanel";
 /** Each topic and its color: the heading, the rule beside it and the tint behind it. */
 const TOPICS: { id: Mode; label: string; accent: string }[] = [
   { id: "canopy", label: "Tree cover", accent: C.canopy },
-  { id: "priorities", label: "Priority places", accent: C.priority },
   { id: "shade", label: "Shade", accent: C.shaded },
+  { id: "priorities", label: "Priority places", accent: C.priority },
   { id: "heat", label: "Heat", accent: "#d55e00" },
   { id: "who", label: "Who would plant", accent: "#6b5ba8" },
 ];
