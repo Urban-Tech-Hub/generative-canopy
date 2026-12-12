@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy the planning tool (app/, infra/app/) to its own staging CloudFront address.
+# Deploy the planning tool (app/, infra/app/) to its own staging CloudFront distribution.
 # Run from a laptop with the AWS CLI, Node 20+ and uv. Separate from the
 # landing page (scripts/deploy_site.sh), which it never touches.
 #
@@ -14,8 +14,9 @@
 #   scripts/deploy_app.sh url         print the staging address
 #
 # The stack serves stored files only: every setting must be built before `data` uploads it, and
-# `data` refuses to upload if one is missing. The staging address is a random *.cloudfront.net
-# name: unlisted, no password, noindex.
+# `data` refuses to upload if one is missing. The staging site is unlisted, noindex and
+# behind the landing page's shared password. Its address is set with STAGING_DOMAIN (see stack), and
+# is not written in this public repository.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -99,15 +100,45 @@ print(f"all {len(todo)} settings built for {cfg['resultsVersion']}")
 PY
 }
 
+# The id of the public hosted zone holding a domain: the closest parent that has one.
+zone_for() {
+  local name=$1 id
+  while [[ "$name" == *.* ]]; do
+    id=$(aws route53 list-hosted-zones-by-name --dns-name "$name" \
+      --query "HostedZones[?Name=='$name.' && !(Config.PrivateZone)].Id" --output text)
+    [[ -n "$id" ]] && { echo "${id#/hostedzone/}"; return; }
+    name=${name#*.}
+  done
+}
+
 stack() {
   # Plain CloudFormation: buckets, the ledger table, CloudFront and the optional budget. No IAM
-  # resources, so no capabilities are needed. Without ALERT_EMAIL the stack keeps the address it has.
-  local params=()
-  [[ -n "${ALERT_EMAIL:-}" ]] && params+=(--parameter-overrides AlertEmail="$ALERT_EMAIL")
+  # resources, so no capabilities are needed. Optional, and kept by the stack once set:
+  #   ALERT_EMAIL      where the monthly cost alert goes
+  #   STAGING_DOMAIN   custom domain for the tool, in a Route 53 zone of this account
+  # Password gate: the landing page's .site-auth (gitignored, one line "user:password"). "off" in
+  # it removes the gate. With no file, the stack keeps what it has.
+  local params=() zone auth
+  [[ -n "${ALERT_EMAIL:-}" ]] && params+=(AlertEmail="$ALERT_EMAIL")
+  if [[ -n "${STAGING_DOMAIN:-}" ]]; then
+    zone=$(zone_for "$STAGING_DOMAIN")
+    [[ -n "$zone" ]] || { echo "No Route 53 zone in this account holds $STAGING_DOMAIN"; exit 1; }
+    params+=(DomainName="$STAGING_DOMAIN" HostedZoneId="$zone")
+  fi
+  if [[ -f .site-auth ]]; then
+    auth=$(head -n 1 .site-auth)
+    if [[ "$auth" == "off" ]]; then
+      params+=(BasicAuthUser= BasicAuthPassword=)
+    else
+      params+=(BasicAuthUser="${auth%%:*}" BasicAuthPassword="${auth#*:}")
+    fi
+  fi
+  # empty-safe on macOS bash 3.2
+  [[ ${#params[@]} -gt 0 ]] && params=(--parameter-overrides "${params[@]}")
   aws cloudformation deploy --region "$REGION" --stack-name "$STACK" \
     --template-file infra/app/template.yaml --no-fail-on-empty-changeset \
     --tags project=generative-canopy component=app \
-    ${params[@]+"${params[@]}"}  # empty-safe on macOS bash 3.2
+    ${params[@]+"${params[@]}"}
   echo "Stack ready: $(out Url)"
 }
 
