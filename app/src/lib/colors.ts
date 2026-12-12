@@ -30,6 +30,7 @@ export const C = {
   cityLand: "#e7e9e7", // the surrounding city: land, parks and streets, flat and quiet
   cityPark: "#dfe6da",
   cityStreet: "#cfd3cf",
+  subway: "#a9b3c6", // subway lines behind the maps: faint, but cooler and darker than the streets
   road: "#e2e5e2",
   sidewalk: "#d3d8d3",
   plaza: "#dde1dd",

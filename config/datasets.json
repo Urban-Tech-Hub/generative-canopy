@@ -197,6 +197,12 @@
       "caveats": "Daytime routes only.", "planRef": ""
     },
     {
+      "id": "subway-lines", "name": "Subway lines", "provider": "MTA",
+      "source": "MTA Subway Service Lines, data.ny.gov s692-irgq. Fetched by scripts/build_context.py", "vintage": "updated Dec 2025 (fetched Dec 10, 2026)", "license": "NY Open Data terms of use",
+      "status": "fetched", "usedFor": ["faint subway lines behind the opening map and the district maps"], "appFiles": ["subway.json", "context.json"],
+      "caveats": "Scenery for finding your way. Not used for any figure. Includes the Staten Island Railway.", "planRef": ""
+    },
+    {
       "id": "dot-pedestrian-plazas", "name": "Pedestrian plazas", "provider": "NYC DOT",
       "source": "DOT Pedestrian Plazas, layer dot_pedestrian_plazas in each district package", "vintage": "as packaged", "license": "NYC Open Data terms of use",
       "status": "fetched", "usedFor": ["the Jump to list: plazas inside the district (with the district's largest parks, from Parks properties)"], "appFiles": ["config.json (jumpTo)"],

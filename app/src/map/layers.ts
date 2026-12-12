@@ -24,7 +24,7 @@ export interface Prepared {
   buildings: PolyRecord<{ h: number; inside: boolean }>[];
   lots: PolyRecord<{ who: number }>[];
   boundary: [number, number][][];
-  city: { land: PolyRecord[]; focus: PolyRecord[]; buffer: PolyRecord[]; parks: PolyRecord[]; streets: { path: [number, number][]; a: number; m: number }[] } | null;
+  city: { land: PolyRecord[]; focus: PolyRecord[]; buffer: PolyRecord[]; parks: PolyRecord[]; streets: { path: [number, number][]; a: number; m: number }[]; subwayIn: [number, number][][]; subwayOut: [number, number][][] } | null;
   /** Today's trees: those inside the district line, and those in the buffer (drawn pale). src = index in the district's tree list. */
   trees: { inside: TreeSet & { src: Uint32Array }; outside: TreeSet & { src: Uint32Array } };
   pins: { t: number; l: number; x: number; y: number }[]; // t = priority slider index, l = place layer index
@@ -129,6 +129,8 @@ export function prepare(cfg: AppConfig, d: DistrictData): Prepared {
       buffer: polygons([d.context.buffer ?? []], () => ({})),
       parks: polygons([d.context.parks], () => ({})),
       streets: d.context.streets.l.map((l, i) => ({ path: linePath(l), a: d.context!.streets.a[i], m: d.context!.streets.m[i] })),
+      subwayIn: (d.context.subway?.in ?? []).map(linePath),
+      subwayOut: (d.context.subway?.out ?? []).map(linePath),
     },
     trees: { inside: todayTrees(d, true), outside: todayTrees(d, false) },
     pins,
@@ -287,6 +289,25 @@ export function buildLayers(ctx: LayerContext): Layer[] {
 
   layers.push(ground("park", hex(C.park)), ground("plaza", hex(C.plaza)), ground("road", hex(C.road)));
 
+  // Subway lines, faint, to find your way by. Inside the district they go under the sidewalks and
+  // the heat; outside, over the wash on the buffer (below).
+  const subway = (id: string, data: [number, number][][]) =>
+    new PathLayer<[number, number][]>({
+      id: `subway-${id}`,
+      ...coords,
+      data,
+      getPath: (r) => r,
+      getColor: hex(C.subway),
+      getWidth: 5,
+      widthUnits: "meters",
+      widthMinPixels: 2,
+      widthMaxPixels: 3,
+      jointRounded: true,
+      capRounded: true,
+      parameters: FLAT,
+    });
+  if (p.city) layers.push(subway("in", p.city.subwayIn));
+
   if (mode === "priorities") {
     layers.push(
       new SolidPolygonLayer<PolyRecord<{ t: number }>>({
@@ -365,6 +386,7 @@ export function buildLayers(ctx: LayerContext): Layer[] {
       }),
     );
   }
+  if (p.city) layers.push(subway("out", p.city.subwayOut));
   layers.push(
     new PathLayer({
       id: "boundary",

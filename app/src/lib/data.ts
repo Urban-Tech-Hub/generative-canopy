@@ -44,12 +44,17 @@ export interface Overview {
   boroughs: [number, number][][][]; // each a polygon: outer ring, then holes
   districts: { id: string; label: string; at: [number, number]; rings: [number, number][][][] }[];
   bounds: [number, number, number, number]; // the pilot districts: west, south, east, north
+  subway: [number, number][][]; // subway lines (subway.json, scripts/build_context.py); empty if not built
 }
 
 let overviewPromise: Promise<Overview> | null = null;
 
 export function loadOverview(cfg: AppConfig): Promise<Overview> {
-  overviewPromise ??= getJson<Overview>(`data/${cfg.dataVersion}/overview.json`);
+  overviewPromise ??= Promise.all([
+    getJson<Omit<Overview, "subway">>(`data/${cfg.dataVersion}/overview.json`),
+    // scenery: a store built without it still works
+    getJson<{ l: Overview["subway"] }>(`data/${cfg.dataVersion}/subway.json`).catch(() => ({ l: [] })),
+  ]).then(([ov, subway]) => ({ ...ov, subway: subway.l }));
   return overviewPromise;
 }
 
