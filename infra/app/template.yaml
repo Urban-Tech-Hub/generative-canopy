@@ -1,10 +1,10 @@
 AWSTemplateFormatVersion: "2010-09-09"
 Description: >
-  Generative Canopy planning tool (staging). One CloudFront distribution on its own
-  *.cloudfront.net address serves the React app, the district data and the prebuilt results
-  from S3. Static only: every setting is built ahead on a laptop (canopy precompute and
-  canopy prebuild) and uploaded; nothing a visitor does starts a computation. The stack has
-  no functions. Separate from the landing-page stack (infra/site.yaml). Deploy in us-east-1
+  Generative Canopy planning tool (staging). One CloudFront distribution, on its own
+  *.cloudfront.net address and an optional custom domain, serves the React app, the district
+  data and the prebuilt results from S3. Static only: every setting is built ahead on a laptop (canopy precompute and
+  canopy prebuild) and uploaded; nothing a visitor does starts a computation. The only code
+  that runs is the password check at the edge. Separate from the landing-page stack (infra/site.yaml). Deploy in us-east-1
   with scripts/deploy_app.sh.
 
 Parameters:
@@ -15,9 +15,27 @@ Parameters:
   MonthlyBudgetUsd:
     Type: Number
     Default: 25
+  DomainName:
+    Type: String
+    Default: ""
+    Description: Optional custom domain. Empty serves the *.cloudfront.net address only
+  HostedZoneId:
+    Type: String
+    Default: ""
+    Description: Route 53 hosted zone that holds DomainName (required with DomainName)
+  BasicAuthUser:
+    Type: String
+    Default: ""
+  BasicAuthPassword:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Leave empty to serve the tool without a password
 
 Conditions:
   HasAlertEmail: !Not [!Equals [!Ref AlertEmail, ""]]
+  HasDomain: !Not [!Equals [!Ref DomainName, ""]]
+  HasAuth: !Not [!Equals [!Ref BasicAuthPassword, ""]]
 
 Resources:
   # --- storage -------------------------------------------------------------------------------
@@ -89,6 +107,74 @@ Resources:
   # pipeline/ (canopy_pipeline.aws.handlers, pipeline/Dockerfile) and docs/app/shade-drop-contract.md
   # describes the drop; it can come back once the exchange with the lab is agreed.
 
+  # --- custom domain (optional) --------------------------------------------------------------
+  # The certificate must be in us-east-1 for CloudFront. CloudFormation adds its DNS check
+  # record to the hosted zone.
+  Certificate:
+    Type: AWS::CertificateManager::Certificate
+    Condition: HasDomain
+    Properties:
+      DomainName: !Ref DomainName
+      ValidationMethod: DNS
+      DomainValidationOptions:
+        - DomainName: !Ref DomainName
+          HostedZoneId: !Ref HostedZoneId
+      Tags:
+        - { Key: project, Value: generative-canopy }
+
+  DnsA:
+    Type: AWS::Route53::RecordSet
+    Condition: HasDomain
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref DomainName
+      Type: A
+      AliasTarget:
+        DNSName: !GetAtt Distribution.DomainName
+        HostedZoneId: Z2FDTNDATAQYW2 # CloudFront's fixed zone id
+
+  DnsAAAA:
+    Type: AWS::Route53::RecordSet
+    Condition: HasDomain
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref DomainName
+      Type: AAAA
+      AliasTarget:
+        DNSName: !GetAtt Distribution.DomainName
+        HostedZoneId: Z2FDTNDATAQYW2
+
+  # --- password gate (optional) --------------------------------------------------------------
+  # HTTP Basic auth at the edge, as on the landing page (infra/site.yaml): every request to the
+  # app, the district data and the results needs the shared user and password.
+  AuthFunction:
+    Type: AWS::CloudFront::Function
+    Condition: HasAuth
+    Properties:
+      Name: !Sub "${AWS::StackName}-basic-auth"
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Shared-password gate for the planning tool
+        Runtime: cloudfront-js-2.0
+      FunctionCode: !Sub
+        - |
+          function handler(event) {
+            var auth = event.request.headers.authorization;
+            if (auth && auth.value === "Basic ${Token}") {
+              return event.request;
+            }
+            return {
+              statusCode: 401,
+              statusDescription: "Unauthorized",
+              headers: {
+                "www-authenticate": { value: 'Basic realm="Generative Canopy preview", charset="UTF-8"' },
+                "cache-control": { value: "no-store" }
+              }
+            };
+          }
+        - Token:
+            Fn::Base64: !Sub "${BasicAuthUser}:${BasicAuthPassword}"
+
   # --- CloudFront ----------------------------------------------------------------------------
   OriginAccessControl:
     Type: AWS::CloudFront::OriginAccessControl
@@ -133,6 +219,7 @@ Resources:
       DistributionConfig:
         Enabled: true
         Comment: Generative Canopy planning tool (staging)
+        Aliases: !If [HasDomain, [!Ref DomainName], !Ref "AWS::NoValue"]
         DefaultRootObject: index.html
         HttpVersion: http2and3
         IPV6Enabled: true
@@ -155,6 +242,11 @@ Resources:
           Compress: true
           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
           ResponseHeadersPolicyId: !Ref ResponseHeaders
+          FunctionAssociations: !If
+            - HasAuth
+            - - EventType: viewer-request
+                FunctionARN: !GetAtt AuthFunction.FunctionMetadata.FunctionARN
+            - !Ref AWS::NoValue
         CacheBehaviors:
           - PathPattern: /data/*
             TargetOriginId: data
@@ -163,6 +255,11 @@ Resources:
             Compress: true
             CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
             ResponseHeadersPolicyId: !Ref ResponseHeaders
+            FunctionAssociations: !If
+              - HasAuth
+              - - EventType: viewer-request
+                  FunctionARN: !GetAtt AuthFunction.FunctionMetadata.FunctionARN
+              - !Ref AWS::NoValue
           - PathPattern: /results/*
             TargetOriginId: data
             ViewerProtocolPolicy: redirect-to-https
@@ -170,13 +267,22 @@ Resources:
             Compress: true
             CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
             ResponseHeadersPolicyId: !Ref ResponseHeaders
+            FunctionAssociations: !If
+              - HasAuth
+              - - EventType: viewer-request
+                  FunctionARN: !GetAtt AuthFunction.FunctionMetadata.FunctionARN
+              - !Ref AWS::NoValue
         # A setting's results appear once uploaded: never cache a miss. No SPA fallback page,
         # because the app keeps its state in the URL hash and a missing result must stay a 404.
         CustomErrorResponses:
           - { ErrorCode: 403, ErrorCachingMinTTL: 0 }
           - { ErrorCode: 404, ErrorCachingMinTTL: 0 }
-        ViewerCertificate:
-          CloudFrontDefaultCertificate: true
+        ViewerCertificate: !If
+          - HasDomain
+          - AcmCertificateArn: !Ref Certificate
+            SslSupportMethod: sni-only
+            MinimumProtocolVersion: TLSv1.2_2021
+          - CloudFrontDefaultCertificate: true
       Tags:
         - { Key: project, Value: generative-canopy }
 
@@ -252,7 +358,10 @@ Resources:
 Outputs:
   Url:
     Description: Staging address of the planning tool
-    Value: !Sub "https://${Distribution.DomainName}/"
+    Value: !If
+      - HasDomain
+      - !Sub "https://${DomainName}/"
+      - !Sub "https://${Distribution.DomainName}/"
   DistributionId:
     Value: !Ref Distribution
   AppBucketName:

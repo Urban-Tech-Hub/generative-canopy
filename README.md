@@ -36,7 +36,7 @@ until partners have reviewed it. The data-package page below stays on GitHub Pag
 The interactive tool compares tree-planting strategies by the shade and heat relief they would
 deliver. Its code is in [`app/`](app/) (React + deck.gl), [`pipeline/`](pipeline/) (the
 scenario pipeline) and [`infra/app/`](infra/app/template.yaml) (a CloudFormation stack with its own
-CloudFront address, separate from the landing page). It uses real geometry from this package,
+address, separate from the landing page but behind the same password). It uses real geometry from this package,
 with synthetic results for now.
 
 - [`docs/app/README.md`](docs/app/README.md): how it works, local development, and deploying from

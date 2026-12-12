@@ -41,9 +41,9 @@ Related pages:
 ## How it works
 
 ```
-                        https://<random>.cloudfront.net   (unlisted, noindex, no password)
+                        https://<staging domain>   (unlisted, noindex, shared password)
                                         │
-                      CloudFront (PriceClass_100, HTTP/2+3, security headers, CSP)
+                      CloudFront (PriceClass_100, HTTP/2+3, password check, security headers, CSP)
         ┌──────────────────────┬────────┴─────────────┐
         │ /  /assets/*         │ /data/*  /results/*  │
         ▼                      ▼                      │
@@ -54,7 +54,7 @@ Related pages:
                                      after canopy precompute builds every setting
 ```
 
-The stack has no API and no functions, and computes nothing for visitors. The function that
+The stack has no API, runs no code but the password check, and computes nothing for visitors. The function that
 ingested a Technion raster drop on upload was taken out on Dec 8, 2026, because nothing used it; a
 drop is ingested on a laptop instead ([Operating it](#operating-it)).
 
@@ -217,10 +217,10 @@ The URL hash carries the full state, so any view can be shared as a link.
 
 | Decision | Choice | Why |
 |---|---|---|
-| Staging address | Own random `*.cloudfront.net` distribution in its own stack | Leaves the landing page and its stack alone |
-| Access | Unlisted, no password; `noindex` header and meta tag | Easy to share with partners for review |
+| Staging address | Its own CloudFront distribution and stack, on a custom domain since Dec 10, 2026 (`STAGING_DOMAIN`) | Leaves the landing page and its stack alone |
+| Access | The landing page's shared password (since Dec 10, 2026), `noindex` header and meta tag | One login for partners to review both |
 | Data | Real geometry and tree sites, synthetic shade, heat and priority places, permanent banner | The UI and pipeline can be judged now; shade and heat numbers can't |
-| Infrastructure as code | CloudFormation (`infra/app/template.yaml`) | One template with no functions, deployed with `aws cloudformation deploy`; no SAM or Docker |
+| Infrastructure as code | CloudFormation (`infra/app/template.yaml`) | One template with no Lambda functions, deployed with `aws cloudformation deploy`; no SAM or Docker |
 | Compute | Every setting built ahead, fully simulated and stored (16 per district, 48 in all). The public tool only reads stored files; the stack has no compute route | Keeps Infrared.city calls inside a budget you set, and no visitor can start a run |
 | Technion shade | Proposed: the tool reads Technion's per-street tables and shade curves and applies them to each setting ([technion-integration.md](technion-integration.md)) | Their model stays theirs; nothing is called live |
 | Frontend | React + TypeScript + Vite + MapLibre + deck.gl | 3D buildings and trees, binary layers, no tile server |
@@ -328,6 +328,15 @@ ALERT_EMAIL=you@example.org scripts/deploy_app.sh    # inputs → build-data →
 scripts/deploy_app.sh url                            # the staging address
 ```
 
+`STAGING_DOMAIN=tool.example.org` is optional too. With it, the stack serves the tool at that domain,
+with its own certificate and DNS records; the domain must be in a Route 53 zone of the same account.
+The `*.cloudfront.net` address keeps working, behind the same password.
+
+The password is the landing page's: the `stack` step reads `.site-auth` (gitignored, one line,
+`user:password`; `off` removes the gate), and a CloudFront Function checks it on every request. If you
+change the file, run both `scripts/deploy_site.sh` and `scripts/deploy_app.sh stack`. The stack keeps
+the email, domain and password it has when a later run leaves them out.
+
 `ALERT_EMAIL` is optional. With it, the stack adds a monthly AWS Budget, `MonthlyBudgetUsd`
 (default $25), that emails at 80 % of actual spend and at 100 % of forecast spend.
 
@@ -336,7 +345,7 @@ simulated, and then `canopy prebuild`, which only fills gaps. Both skip settings
 a second run is quick.
 
 The `stack` step runs `aws cloudformation deploy` on `infra/app/template.yaml`. The template has
-no functions and no IAM resources, so it needs no SAM, no Docker and no capabilities.
+no Lambda functions and no IAM resources, so it needs no SAM, no Docker and no capabilities.
 
 The `data` step stops before uploading if `build/app-data/data/<v>/config.json` has a different
 `resultsVersion` from `config/app.json` (run `build-data`), or if any of the 48 settings is not
@@ -484,5 +493,3 @@ The full list is in [datasets.md](datasets.md); in short:
    They gather the Brief's ten land types (`whoPlants`), which About the data lists with who
    controls the land, who would plant and the Urban Forest Plan actions. The roster is a draft until
    NY4P reviews it. Are these the groups and land types the plan uses?
-6. **Staging after review.** Keep the random CloudFront address, or move it under the landing
-   page's domain (for example `tool.generativecanopy.urbantech.info`) with the same password gate?
