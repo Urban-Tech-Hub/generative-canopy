@@ -51,7 +51,7 @@ A project of the [Urban Tech Hub](https://urban.tech.cornell.edu/) at Cornell Te
 
 ### What does a citywide goal mean for a single block?
 
-New York City’s [Urban Forest Plan](https://www.nyc.gov/assets/climate/downloads/pdfs/NYC-Urban-Forest-Plan-2026.pdf), released in April 2026, sets a 30% canopy cover target for the city as a whole. Under-canopied communities are prioritized for planting new trees.
+New York City has set a 30% canopy cover target for the city as a whole. Under-canopied communities are prioritized for planting new trees.
 
 - **23.4%** citywide canopy cover (2021)
 - **19%** canopy cover in Environmental Justice Areas (2021)
@@ -94,7 +94,7 @@ The Generative Canopy is meant to give them one. Here's how it will work. STOPPE
 
 #### 01 · Where could new trees go?
 
-Four switches, one for each kind of land, make up a strategy for expanding the canopy. **Street trees** fills every open street-tree site, the kind of planting NYC Parks’ Neighborhood Tree Planting Program has done block by block since 2025 ([Urban Forest Plan](https://www.nyc.gov/assets/climate/downloads/pdfs/NYC-Urban-Forest-Plan-2026.pdf), p. 70). **Public land** adds trees in parks, public housing, schools and other public sites. **Backyards and businesses** adds trees on private land. **Paved ground** adds trees in parking lots and paved yards that would first have to be opened up. Each combination shows how far it would move the district toward the citywide 30% goal, and whether even all four together would get there.
+Four switches, one for each kind of land, make up a strategy for expanding the canopy. **Street trees** fills every open street-tree site, the kind of planting NYC Parks’ Neighborhood Tree Planting Program has done block by block since 2025. **Public land** adds trees in parks, public housing, schools and other public sites. **Backyards and businesses** adds trees on private land. **Paved ground** adds trees in parking lots and paved yards that would first have to be opened up. Each combination shows how far it would move the district toward the citywide 30% goal, and whether even all four together would get there.
 
 *Picture description:* Mock-up of the tool: a 3D view of a block; on the left, a panel for choosing a district, jumping to a place in it, switching on any of four kinds of land to plant, and clearing the choices; on the right, the results, for the whole district or the part in view: two plain sentences on new trees and tree cover, a bar that marks the 30% goal, and four topics that are also the map views (priority places, shade, heat, who would plant), with shade open; and a Hold to see today button.
 
@@ -235,10 +235,10 @@ Community Boards, elected officials, agencies and the press can reach the projec
 
 *Logo description:* Jacobs Technion-Cornell Institute at Cornell Tech
 
-*Links:* [Tree Folio NYC](https://www.treefolio.org/) · [Urban Tech Hub](https://urban.tech.cornell.edu/) · [NYC Council Speaker’s Office](https://council.nyc.gov/speaker/) · [Urban Forest Plan](https://www.nyc.gov/assets/climate/downloads/pdfs/NYC-Urban-Forest-Plan-2026.pdf)
+*Links:* [Tree Folio NYC](https://www.treefolio.org/) · [Urban Tech Hub](https://urban.tech.cornell.edu/) · [NYC Council Speaker’s Office](https://council.nyc.gov/speaker/)
 
 The Generative Canopy is an independent research project. It is not a City planting plan, and nothing on this page represents a commitment by a City agency.
 
-The renderings on this page are conceptual illustrations of fictitious locations. They are not planting proposals. Canopy figures are from the NYC Urban Forest Plan (2026).
+The renderings on this page are conceptual illustrations of fictitious locations. They are not planting proposals. Canopy figures are from the City of New York (2026).
 
 Urban Tech Hub, Jacobs Technion-Cornell Institute at Cornell Tech · 2026
