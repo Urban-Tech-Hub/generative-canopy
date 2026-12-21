@@ -312,6 +312,11 @@
   ],
   "crownShadeFactor": 0.8,
   "crownBaseFraction": 0.35,
+  "growth": {
+    "_about": "How big a new tree is and whether it is alive in the results. fixed: the rule in use, every new tree at its treeSizes crown (27 ft) and all surviving. growth-2040-v1: the growth and survival model of config/growth.json (docs/app/growth-model.md): each new tree at its crown in 2040, counted by its chance of being alive; canopy, shade and heat are then expected values for the one year 2040. The trees stand in the same places under both. Switching it changes results, so it needs a new resultsVersion, and the wording listed in docs/app/growth-model.md has to change with it.",
+    "model": "fixed",
+    "_options": ["fixed (one crown per tree from treeSizes, every tree alive)", "growth-2040-v1 (config/growth.json: crowns in 2040, weighted by survival)"]
+  },
   "siting": {
     "_about": "Where new trees can stand. sites: the planting-land layout (scripts/planting_land.py, read from dir): NYC Parks' empty street spaces plus the sites of one spacing scenario (B: 30 ft on public land and in yards, 35 ft on other lots and paved ground, 10 ft from buildings), every tree drawn at treeSizes[size]. Without sites, stand-in sites are generated (spacingM, maxPerLot, pavedMinWidthM). spacingM is still checked between planned sites and only drops a lot site that crowds a street space; no per-lot cap applies to planned sites.",
     "sites": { "dir": "work/planting_land/out", "layout": "B", "size": "m" },

@@ -78,6 +78,10 @@ outside what a planting simulation can model.
 
 ## Growth, survival and existing canopy: the model
 
+*Update, Dec 21, 2026.* On Dec 15 the owner fixed the simulation at one year, 2040, with one heat
+build; that replaces the two horizons below. A first model of sections 1 and 2 at that one year is
+built and switched off: [growth-model.md](growth-model.md). Section 3 (today's trees) is not built.
+
 ### What it must answer
 
 For any combination of switches, three figures in place of today's one:

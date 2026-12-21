@@ -37,6 +37,7 @@ Related pages:
 - [heat-model.md](heat-model.md): Infrared.city costs, and the heat runs for every setting.
 - [known-issues.md](known-issues.md): the review of Dec 7, 2026, with what to fix before sharing the tool.
 - [ui-rescope.md](ui-rescope.md): the design locked on Dec 8, 2026, and the change to switches made later that day.
+- [growth-model.md](growth-model.md): growth and survival of new trees at 2040. Built on Dec 21, 2026 and switched off; with its open decisions and a comparison with the rule in use.
 
 ## How it works
 
@@ -238,19 +239,21 @@ app/                       React app (Vite). src/lib: hashing, sun, data loading
                            src/state: store and URL; src/map: deck.gl layers; src/panels: UI
 pipeline/                  Python package canopy_pipeline (numpy only at runtime)
   src/canopy_pipeline/     scenario, select, placement/ (placement engines and their rules), shade/,
-                           heat/, run (the 4 steps), sites and landclass (the planting sites format
+                           heat/, run (the 4 steps), growth (new trees at 2040, switched off), sites and landclass (the planting sites format
                            and the owner split), api, devserver, aws/handlers (Technion ingest
                            handler, not deployed), store (local folder or S3), cli
   tests/                   pytest; tests/data holds the hash test vectors shared with the app
   Dockerfile               arm64 Lambda image for the Technion ingest function (not deployed)
 config/app.json            districts, switches, land tiers, priorities, engines, versions, design day
 config/datasets.json       dataset registry
+config/growth.json         the growth and survival model's settings and sources (growth-model.md)
 infra/app/                 CloudFormation template for the tool's stack
 scripts/planting_land.py   TNC Practical Canopy + Parks planting spaces → planting sites files (work/planting_land/out/)
 scripts/check_planting_sites.py   checks a planting sites file against its format
 scripts/build_app_data.py  v1.1 package + planting sites → district files (build/app-data/)
 scripts/fetch_priority_places.py   real priority places from NYC Open Data / data.ny.gov
 scripts/render_datasets.py config/datasets.json → docs/app/datasets.md
+scripts/growth_inputs.py   USDA growth equations and the district class mix → config/growth.json
 scripts/dev_setup.sh       data for a contributor's working copy: starter kit, or sources and a rebuild
 scripts/deploy_app.sh      laptop deploy: inputs, build-data, results, stack, data, app
 build/app-data/            local store, same layout as the S3 data bucket (gitignored)
@@ -301,6 +304,7 @@ Other commands:
 ```bash
 uv run canopy run '{"district":"202","strategies":{"street":1,"public":1}}'    # one setting
 uv run canopy place --district 202                                            # placement engines side by side; stores nothing
+uv run canopy growth --district 202                                           # the 2040 growth model beside the rule in use; stores nothing
 uv run canopy ingest inbox/technion/<drop-id>/                                # a Technion drop
 uv run canopy technion-kit                                                    # files for the lab
 ```

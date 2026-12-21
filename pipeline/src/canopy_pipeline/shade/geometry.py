@@ -113,6 +113,100 @@ def stamp_indices(grid: Grid, xs, ys, offsets: tuple[np.ndarray, np.ndarray]) ->
     return (rows[ok] * grid.nx + cols[ok]).astype(np.int64), owner
 
 
+# --- expected values: crowns that may or may not stand (canopy_pipeline.growth) --------------------
+SUBSAMPLES = 8  # per cell side, when working out the share of a cell a crown or shadow covers
+
+
+def _cell_shares(inside, r_lo: int, r_hi: int, c_lo: int, c_hi: int, cell: float, ss: int):
+    """(drow, dcol, share) for the cells r_lo..r_hi, c_lo..c_hi around a trunk cell: the share
+    of each cell where inside(x, y) holds, from ss x ss points per cell. x and y are meters
+    east and north of the trunk cell's center. Cells with no share are left out."""
+    u = (np.arange((c_hi - c_lo + 1) * ss) + 0.5) / ss + c_lo - 0.5
+    v = (np.arange((r_hi - r_lo + 1) * ss) + 0.5) / ss + r_lo - 0.5
+    px, py = np.meshgrid(u * cell, v * cell)
+    share = inside(px, py).reshape(r_hi - r_lo + 1, ss, c_hi - c_lo + 1, ss).mean(axis=(1, 3))
+    dr, dc = np.nonzero(share > 0)
+    return (dr + r_lo).astype(np.int32), (dc + c_lo).astype(np.int32), share[dr, dc]
+
+
+def disc_fractions(radius: float, cell: float, ss: int = SUBSAMPLES) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(drow, dcol, share): the share of each cell a crown seen from above covers, the trunk at
+    its cell's center. Unlike disc_offsets the shares add up to the crown's true area, which
+    matters when a crown is only a few cells wide."""
+    n = math.ceil(radius / cell) + 1
+    return _cell_shares(lambda x, y: x**2 + y**2 <= radius**2, -n, n, -n, n, cell, ss)
+
+
+def crown_fractions(radius: float, height: float, sun: Sun, cell: float, base_frac: float,
+                    ss: int = SUBSAMPLES) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(drow, dcol, share): the share of each cell one tree's shadow covers. The same ellipse
+    as crown_offsets, without the half-meter floor on its width."""
+    rz = max(0.5, (1 - base_frac) * height / 2)
+    zc = height - rz
+    cot = sun.cot
+    tx, ty = sun.toward
+    dx, dy = -tx, -ty  # shadow direction
+    ox, oy = zc * cot * dx, zc * cot * dy
+    a = math.hypot(radius, rz * cot)  # along the shadow direction
+    b = radius
+    ext = a + cell
+    c_lo, c_hi = math.floor((ox - ext) / cell), math.ceil((ox + ext) / cell)
+    r_lo, r_hi = math.floor((oy - ext) / cell), math.ceil((oy + ext) / cell)
+
+    def inside(x, y):
+        u = (x - ox) * dx + (y - oy) * dy
+        v = -(x - ox) * dy + (y - oy) * dx
+        return (u / a) ** 2 + (v / b) ** 2 <= 1.0
+
+    return _cell_shares(inside, r_lo, r_hi, c_lo, c_hi, cell, ss)
+
+
+def stamp_weighted(grid: Grid, xs, ys, dr: np.ndarray, dc: np.ndarray, w: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The offset pattern (dr, dc) with a weight per offset, placed at each (x, y): (flat grid
+    indices, the weight of each), clipped to the grid. A cell appears once per tree over it."""
+    c, r = grid.col_row(xs, ys)
+    rows = r[:, None] + dr[None, :]
+    cols = c[:, None] + dc[None, :]
+    ok = (rows >= 0) & (rows < grid.ny) & (cols >= 0) & (cols < grid.nx)
+    return (rows[ok] * grid.nx + cols[ok]).astype(np.int64), np.broadcast_to(np.asarray(w)[None, :], rows.shape)[ok]
+
+
+def expected_log_transmittance(
+    grid: Grid, xs, ys, stands: list, sun: Sun, shade_factor: float, base_frac: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """tree_log_transmittance for trees that may or may not stand.
+
+    stands: a list of (positions into xs, states); the trees at those positions share states,
+    a list of (crown radius m, height m, chance): the trees one of which may stand on the site,
+    with the chance of each (they exclude each other; the chances sum to at most 1).
+
+    The sun let through a cell by one site is 1 - shade_factor x the chance one of its trees
+    shades the cell, a shadow's edge counting by the share of the cell it covers; sites are
+    independent, so their logs add. Returns (cells, logT) with unique cells; expected shade
+    there is 1 - exp(logT)."""
+    xs, ys = np.asarray(xs, float), np.asarray(ys, float)
+    cells, logs = [], []
+    for pos, states in stands:
+        cover: dict[tuple[int, int], float] = {}
+        for radius, height, p in states:
+            if p <= 0 or radius <= 0:
+                continue
+            dr, dc, share = crown_fractions(radius, height, sun, grid.cell, base_frac)
+            for r_, c_, f_ in zip(dr.tolist(), dc.tolist(), share.tolist(), strict=True):
+                cover[(r_, c_)] = cover.get((r_, c_), 0.0) + p * f_
+        if not cover or len(pos) == 0:
+            continue
+        off = np.array(list(cover), np.int32)
+        q = np.minimum(np.array(list(cover.values()), np.float64), 1.0)
+        flat, w = stamp_weighted(grid, xs[pos], ys[pos], off[:, 0], off[:, 1], np.log1p(-shade_factor * q))
+        cells.append(flat)
+        logs.append(w)
+    if not cells:
+        return np.zeros(0, np.int64), np.zeros(0, np.float32)
+    flat, inv = np.unique(np.concatenate(cells), return_inverse=True)
+    return flat, np.bincount(inv, weights=np.concatenate(logs)).astype(np.float32)
+
+
 def _groups(radius: np.ndarray, height: np.ndarray, rq: float = 0.5, hq: float = 1.0):
     """Group trees by quantized crown size so each group shares one stamp pattern."""
     rk = np.maximum(1, np.round(radius / rq)).astype(np.int32)
