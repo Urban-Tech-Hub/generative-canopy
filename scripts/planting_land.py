@@ -1,10 +1,16 @@
 """Planting land from TNC's Practical Canopy 2026 release, for the three pilot districts.
 
 For each district this clips TNC's polygons to the district line, splits the area by land type
-(MapPLUTO lots, Parks properties, everything else as right of way), places tree sites in TNC's
-plantable ground at a fixed spacing, counts TNC's simulated street trees, and measures paved
+(MapPLUTO lots, Parks properties, everything else as right of way), marks every spot a tree
+could stand on TNC's plantable ground, counts TNC's simulated street trees, and measures paved
 ground on lots that TNC leaves out (the depaving question). Street trees come from NYC Parks'
 empty street planting spaces (NYC Open Data 82zj-84is, fetched into work/planting_land/parks/).
+
+This script says where a tree could stand and what kind of ground that is. It does not say how
+far apart trees go or which spots get one: that is the placement engine's job
+(docs/app/placement-api.md), and the sites file is the only thing the two share. The tree
+counts this script prints, at three spacings, are its own quick estimate of what the land
+could hold, so the land rules can be judged without running the tool.
 
 Run from the repo root:
     uv run python -I scripts/planting_land.py --fetch   # Parks' planting spaces, once
@@ -16,8 +22,9 @@ names another folder. Nothing tracked by git is written.
 Outputs, per district:
     <cd>_tree_sites.gpkg            the planting sites file the tool ingests (format 1:
                                     canopy_pipeline.sites, docs/app/planting-sites-contract.md).
-                                    scripts/build_app_data.py reads Parks' empty street spaces and
-                                    the layout config siting.sites names.
+                                    Parks' empty street spaces, and every other spot a tree
+                                    could stand (layer sites_all: one every 4 ft, none closer
+                                    to a building than SITE_SETBACK_FT). No spacing is applied.
     <cd>_lots.csv                   one row per tax lot: land class, tier, areas and site counts
     <cd>_tnc_practical_canopy.gpkg  TNC's polygons clipped to the district line
 and summary.json, the figures behind the README's planting sites section. Check a sites file
@@ -57,6 +64,7 @@ DISTRICTS = {"202": "Bronx CD2", "305": "Brooklyn CD5", "404": "Queens CD4"}
 SQFT_ACRE = 43560.0
 DECIMATE = 4  # land cover is 0.5 ft; work on a 2 ft grid
 TNC_CROWN_RADIUS_FT = 13.5  # TNC grows canopy 13.5 ft out from plantable ground
+# The scenarios are this script's estimate only; the sites file is not spaced.
 # Every scenario draws a 27 ft crown (TNC's figure, the average of existing NYC trees of all ages).
 # What changes is how far apart new trees stand and how far they keep from buildings, in feet.
 #   A: crowns just touch, no setback: the closest a tree layout comes to TNC's own assumption.
@@ -70,6 +78,8 @@ SCENARIOS = [
     {"label": "C", "name": "wide", "spacing": {"public": 40, "yards": 40, "other": 45, "depave": 45}, "setback": 15},
 ]
 CROWN_RADIUS_FT = 13.5
+ALL_LAYOUT = "all"  # the sites file's layer of every spot: sites_all
+SITE_SETBACK_FT = 10  # no spot closer to a building than this (Northeast Community Tree Guide)
 MIN_PATCH_SQFT = 25.0  # smallest plantable patch that takes a tree: a 5 x 5 ft bed
 PAVED_MIN_WIDTH_CELLS = 7  # depaving counts paved ground at least 14 ft wide (drops driveways, walks, slivers)
 PARKS = WORK / "parks"
@@ -267,8 +277,24 @@ def district(cd: str, tnc_summary: dict) -> dict:
 
     sp = parks_street_spaces(cd, cdb)
     sites_path = OUT / sites_format.file_name(cd)
+    sites_path.unlink(missing_ok=True)  # so no layer of an earlier run is left in the file
     gpd.GeoDataFrame(geometry=shapely.points(sp["points"]), crs=tnc.crs).to_file(
         sites_path, layer=sites_format.STREET_SPACES_LAYER, driver="GPKG")
+    # every spot a tree could stand, for the placement engine to space and choose from
+    building = lc == 5
+    k = 2 * round(SITE_SETBACK_FT / cell) + 1
+    spot = np.flatnonzero(~(boxsum(building, k) > 0)[r_, c_])
+    spot = spot[np.unique(np.round(allc[spot], 2), axis=0, return_index=True)[1]]  # no two on one point
+    spot.sort()
+    bbl_of = np.append(lots["BBL"].astype(str).values.astype(object), "")  # -1 (off every lot) reads ""
+    gpd.GeoDataFrame(
+        {"land_class": np.array([sites_format.STREET] + LAND_CLASSES[1:], dtype=object)[c_land[spot]],
+         "ground": np.where(is_paved[spot], "paved", "open"),
+         "bbl": bbl_of[c_lot[spot]]},
+        geometry=shapely.points(allc[spot]), crs=tnc.crs,
+    ).to_file(sites_path, layer=sites_format.layout_layer(ALL_LAYOUT), driver="GPKG")
+    log(cd, f"sites file: {sp['empty_exact']:,} street spaces, {len(spot):,} other spots "
+            f"({int(is_paved[spot].sum()):,} on paved ground)")
     ids = {t: [LAND_CLASSES.index(c) for c in cs] for t, cs in TIERS.items()}
     public_ids = ids["Public land"]
     private_ids = ids["Residential yards"] + ids["Other private land"]
@@ -294,8 +320,7 @@ def district(cd: str, tnc_summary: dict) -> dict:
     key_of[ids["Residential yards"]] = "yards"
     key_of[ids["Other private land"]] = "other"
     c_key = np.where(is_paved, "depave", key_of[c_land])
-    building = lc == 5
-    scen_out = {}
+    scen_out = {}  # the estimate: trees that fit at each spacing, taken in grid order
     radius = CROWN_RADIUS_FT
     for sc in SCENARIOS:
         label = sc["label"]
@@ -320,22 +345,13 @@ def district(cd: str, tnc_summary: dict) -> dict:
         # street trees: crowns drawn at the spaces with an exact location, scaled to all empty spaces
         a = add(sp["points"]) * (sp["empty"] / max(sp["empty_exact"], 1))
         steps = [{"step": "Street trees (Parks' empty spaces)", "trees": sp["empty"], "canopy_ac": a}]
-        step_of = np.full(len(keep), "", dtype=object)
         for step, cls, on_paved in groups:
             sel = np.isin(k_land, cls) & (k_paved == on_paved)
-            step_of[sel] = step
             steps.append({"step": step, "trees": int(sel.sum()), "canopy_ac": add(allc[keep][sel])})
         tag = label
         for key, sel in (("sites_", ~k_paved), ("depave_sites_", k_paved)):
             lot = k_lot[sel & (k_lot >= 0)]
             per_lot[key + tag] = np.bincount(lot, minlength=n_lots)[:n_lots]
-        gpd.GeoDataFrame(
-            {"land_class": [sites_format.STREET if k == 0 else LAND_CLASSES[k] for k in k_land],
-             "ground": np.where(k_paved, "paved", "open"),
-             "bbl": [str(lots["BBL"].iloc[i]) if i >= 0 else "" for i in k_lot],
-             "step": step_of},  # the row of the report this site is counted in
-            geometry=shapely.points(allc[keep]), crs=tnc.crs,
-        ).to_file(sites_path, layer=sites_format.layout_layer(tag), driver="GPKG")
         scen_out[label] = {"name": sc["name"], "spacing_ft": sc["spacing"], "setback_ft": sc["setback"],
                            "crown_radius_ft": radius, "steps": steps}
         log(cd, f"{label}: {sum(x['trees'] for x in steps):,} trees, canopy {sum(x['canopy_ac'] for x in steps):,.0f} ac")

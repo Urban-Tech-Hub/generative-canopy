@@ -3,7 +3,7 @@
   "defaultView": "planted",
   "schemaVersion": 5,
   "dataVersion": "v1",
-  "resultsVersion": "r12",
+  "resultsVersion": "r13",
   "synthetic": true,
   "syntheticNotice": "Synthetic results. Buildings, sidewalks, today's trees and land use are real (NYC open data and TNC/UVM 2021 canopy). Tree sites are real ground: NYC Parks' empty street-tree spaces and TNC's plantable ground (Practical Canopy 2026), spaced 30 to 35 feet apart, not planting proposals. Priority places, shade and felt heat are placeholders, not model output. Felt-heat figures in degrees use a made-up scale until Infrared.city results are in.",
   "assumptions": {
@@ -318,10 +318,10 @@
     "_options": ["fixed (one crown per tree from treeSizes, every tree alive)", "growth-2040-v1 (config/growth.json: crowns in 2040, weighted by survival)"]
   },
   "siting": {
-    "_about": "Where new trees can stand. sites: the planting-land layout (scripts/planting_land.py, read from dir): NYC Parks' empty street spaces plus the sites of one spacing scenario (B: 30 ft on public land and in yards, 35 ft on other lots and paved ground, 10 ft from buildings), every site spaced for the treeSizes[size] crown (27 ft). With growth.model on, the crown that is drawn and counted comes from config/growth.json instead. Without sites, stand-in sites are generated (spacingM, maxPerLot, pavedMinWidthM). spacingM is still checked between planned sites and only drops a lot site that crowds a street space; no per-lot cap applies to planned sites.",
-    "sites": { "dir": "work/planting_land/out", "layout": "B", "size": "m" },
+    "_about": "Where new trees can stand, and how far apart. sites: the planting sites file (scripts/planting_land.py, read from dir): NYC Parks' empty street spaces plus layer sites_<layout>. Layout all is every spot a tree could stand, one every 4 ft on plantable and paved ground and none within 10 ft of a building; the file applies no spacing. Spacing is for the treeSizes[size] crown (27 ft); with growth.model on, the crown that is drawn and counted comes from config/growth.json instead. Without sites, stand-in sites are generated (pavedMinWidthM). spacingM is the only spacing rule, applied by the placement engine: two new trees stand at least the larger of their two spacings apart. A site's spacing is streetBed for one of Parks' existing street-tree beds, paved for a site on paved ground, else its land class's entry, else default. 9.144 m is 30 ft (parks, other public land, yards); 10.668 m is 35 ft (other private lots, paved ground). Until Dec 21, 2026 the sites file was spaced before the engine saw it (layout B, the same distances) and spacingM was a 6 m backstop. maxPerLot caps trees per tax lot by land class; no entry, no cap.",
+    "sites": { "dir": "work/planting_land/out", "layout": "all", "size": "m" },
     "pavedMinWidthM": 3.7,
-    "spacingM": { "street": 3, "park": 6, "default": 6 },
+    "spacingM": { "streetBed": 3, "paved": 10.668, "institution": 10.668, "commercial": 10.668, "industrial_other": 10.668, "default": 9.144 },
     "maxPerLot": {}
   },
   "landTiers": [

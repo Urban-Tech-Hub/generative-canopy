@@ -3,7 +3,7 @@
 #
 #   scripts/dev_setup.sh kit FILE [DEST]  unpack a starter kit: the three districts' files and the
 #                                          planting sites, enough for `canopy place`, `canopy
-#                                          precompute` and the app (about 90 MB unpacked; no downloads)
+#                                          precompute` and the app (about 390 MB unpacked; no downloads)
 #   scripts/dev_setup.sh sources          download what a full rebuild reads (about 2.9 GB, 9 GB on
 #                                          disk): package GeoPackages and land cover from the v1.1
 #                                          release, TNC's Practical Canopy 2026 from Zenodo, NYC

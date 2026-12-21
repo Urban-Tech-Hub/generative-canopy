@@ -145,7 +145,7 @@
     {
       "id": "tnc-practical-canopy-2026", "name": "Practical Canopy for New York City, 2026 release", "provider": "The Nature Conservancy (Treglia and Leu)",
       "source": "Zenodo record 22117856: spatial layer (GeoPackage) and summary tables. Clipped and turned into tree sites by scripts/planting_land.py", "vintage": "2026 (canopy and land cover 2021)", "license": "CC BY-NC-SA 3.0",
-      "status": "derived", "usedFor": ["lot, park and median tree sites: TNC's plantable ground, sites spaced by the rule config siting.sites names (Public land, Backyards and businesses switches)", "paved-ground sites: paved ground on lots at least 14 ft wide that TNC puts no canopy over (the Paved ground switch)"], "appFiles": [],
+      "status": "derived", "usedFor": ["lot, park and median tree sites: TNC's plantable ground, every spot a tree could stand, spaced by the placement engine (Public land, Backyards and businesses switches)", "paved-ground sites: paved ground on lots at least 14 ft wide that TNC puts no canopy over (the Paved ground switch)"], "appFiles": [],
       "caveats": "TNC maps area of potential canopy, not tree sites; the sites are placed here at a fixed spacing with a 27 ft crown. TNC counts nothing that needs depaving: the paved-ground sites are ours. Non-commercial license.", "planRef": ""
     },
     {

@@ -1,6 +1,6 @@
 """Check a planting sites file before the tool ingests it.
 
-    uv run python -I scripts/check_planting_sites.py [202 305 404] [--dir DIR] [--layout B]
+    uv run python -I scripts/check_planting_sites.py [202 305 404] [--dir DIR] [--layout all]
 
 Reads <dir>/<cd>_tree_sites.gpkg (default: the folder and layout config siting.sites names) and
 the district's packaged vectors (package/<cd>/vectors_<cd>.gpkg). It tests the rules of

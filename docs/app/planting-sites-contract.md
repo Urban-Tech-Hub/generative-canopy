@@ -16,7 +16,7 @@ Anything that produces a file in this format can feed the tool: a changed
 - [Rules](#rules)
 - [Checking a file](#checking-a-file)
 - [How the tool reads it](#how-the-tool-reads-it)
-- [Layouts](#layouts)
+- [Who decides what](#who-decides-what)
 - [Changing the owner split](#changing-the-owner-split)
 - [Files that travel with it](#files-that-travel-with-it)
 
@@ -36,8 +36,10 @@ Anything that produces a file in this format can feed the tool: a changed
 space NYC Parks records as Empty (Forestry Planting Spaces, NYC Open Data 82zj-84is). Every site in
 this layer is land class `street` on open ground. No column is required.
 
-**`sites_<layout>`**: every other site of one layout, for example `sites_B`. A file can hold
-several layouts; config `siting.sites.layout` names the one the tool reads.
+**`sites_<layout>`**: every other site. The tool reads `sites_all`: every spot a tree could
+stand, with no spacing applied ([Who decides what](#who-decides-what)). A file can hold other
+layers of the same form, under other names; config `siting.sites.layout` names the one the tool
+reads.
 
 | Column | Required | Values | Meaning |
 |---|---|---|---|
@@ -45,18 +47,17 @@ several layouts; config `siting.sites.layout` names the one the tool reads.
 | `ground` | yes | `open` or `paved` | `paved`: the site stands on pavement that would have to be opened up. Paved sites belong to the Paved ground switch whatever their land class |
 | `bbl` | yes | 10 digits, or empty | The tax lot the site stands on (MapPLUTO `BBL`). Empty for a site off every tax lot |
 | `size` | no | An id from config `treeSizes` (`s`, `m`, `l`), or empty | Tree size for this site. Empty, or no column: config `siting.sites.size`. Also read on the street spaces layer |
-| `step` | no | Text | The row of `planting_land.py`'s report the site is counted in. Not read by the tool |
 
 Other columns are ignored. All values are text. Never put an owner's name in the file: the tool
 names owner types and large public owners only, and takes those names from MapPLUTO itself.
 
-Example rows of `sites_B` in Bronx 2:
+Example rows of `sites_all` in Bronx 2:
 
-| land_class | ground | bbl | step |
-|---|---|---|---|
-| `home` | `open` | `2026940097` | Residential yards |
-| `other_public` | `paved` | `2027810500` | Depave: public land |
-| `street` | `open` | | Medians and other rights of way |
+| land_class | ground | bbl |
+|---|---|---|
+| `home` | `open` | `2026940097` |
+| `other_public` | `paved` | `2027810500` |
+| `street` | `open` | |
 
 ## Rules
 
@@ -77,14 +78,14 @@ Example rows of `sites_B` in Bronx 2:
 10. Each layer is in EPSG:2263 and holds only points.
 11. Every `bbl` is a tax lot in the district's package (`vectors_<cd>.gpkg`, layer `mappluto`).
 
-Spacing is not a rule of the file. A layout may space its sites or leave that to the placement
-engine ([Layouts](#layouts)).
+Spacing is not a rule of the file, and the file the tool reads applies none
+([Who decides what](#who-decides-what)).
 
 ## Checking a file
 
 ```bash
 uv run python -I scripts/check_planting_sites.py                    # the files and layout the config names
-uv run python -I scripts/check_planting_sites.py 202 --dir work/my_sites --layout dense
+uv run python -I scripts/check_planting_sites.py 202 --dir work/my_sites --layout trial
 ```
 
 It prints the sites by land class and ground, the closest pair, and then:
@@ -101,8 +102,8 @@ request. `build_app_data.py` applies rules 1 to 9 again and refuses a file that 
 `scripts/build_app_data.py` (`planned_sites`) turns the two layers into the candidates of
 `pipeline-data/v1/<cd>/candidates.npz`:
 
-- Street candidates: every point of `parks_empty_street_spaces`, plus the `street` sites of the
-  layout.
+- Street candidates: every point of `parks_empty_street_spaces` (each marked as an existing bed),
+  plus the `street` sites of the layout (medians and other rights of way).
 - Lot candidates: the sites with a `bbl`. **Their land class is the tax lot's**, worked out from
   MapPLUTO by `canopy_pipeline.landclass.lot_classes`, not the file's `land_class`. So the trees,
   the lots on the map and the who-would-plant figures always agree.
@@ -123,27 +124,36 @@ uv run canopy place --district 202
 A change that alters results needs a new `resultsVersion` (`config/app.json`) before anything is
 stored for others. That step is the project lead's.
 
-## Layouts
+## Who decides what
 
-A layout is one answer to "where could trees stand", stored as a layer. `planting_land.py` writes
-three, which differ in spacing and distance from buildings:
+The file and the placement engine split the work in one place, and neither needs the other's
+code.
 
-| Layer | Spacing | From buildings |
+| | The planting sites file | The placement engine |
 |---|---|---|
-| `sites_A` | 27 ft everywhere (crowns touch) | 0 |
-| `sites_B` | 30 ft on public land and in yards, 35 ft on other lots and paved ground | 10 ft |
-| `sites_C` | 40 and 45 ft | 15 ft |
+| Decides | Where a tree could stand, and what kind of ground that is | How far apart trees go, and which spots get one |
+| Code | `scripts/planting_land.py`, `canopy_pipeline.landclass` | `pipeline/src/canopy_pipeline/placement/` |
+| Config | `landClasses`, `whoGroups`, `landTiers` | `siting.spacingM`, `siting.maxPerLot`, `selection`, `engines.placement` |
+| Specification | This page | [placement-api.md](placement-api.md) |
 
-The tool reads `B`. To try another, write it as a new layer (any name after `sites_`), or write
-whole files to another folder with `planting_land.py --out DIR`, then point config
-`siting.sites.layout` or `siting.sites.dir` at it locally.
+So `sites_all` holds every spot: one point every 4 ft on TNC's plantable ground and on paved
+ground at least 14 ft wide, none within 10 ft of a building (`SITE_SETBACK_FT`), 0.3 to 1.3 million
+per district. Most of them will never hold a tree. The engine keeps trees 30 to 35 ft apart
+(config `siting.spacingM`) and chooses among them.
 
-The placement engine applies its own spacing (config `siting.spacingM`: 3 m between street sites,
-6 m elsewhere) on top of the layout's. With layouts A to C it changes almost nothing, because the
-sites are already further apart than that. A layout of every candidate point before spacing would
-hand the whole spacing decision to the engine. `planting_land.py` builds those points (one every
-4 ft on plantable and wide paved ground, 0.6 to 1.8 million per district) and does not write them
-out today.
+A change to where trees could stand (new ground, a new land class, a different setback) is a
+change to the file. A change to spacing or to the choice is a change to the engine or its config.
+Neither needs an edit on the other side: rebuild the district files and run `canopy place`.
+
+`planting_land.py` also prints how many trees the land would hold at three spacings (27 ft; 30 to
+35 ft; 40 to 45 ft), taking spots in grid order. That is its own quick estimate, so a change to
+the land rules can be judged without running the tool. The tool's trees come from the engine.
+
+To try a different set of sites, write whole files to another folder with
+`planting_land.py --out DIR` and point config `siting.sites.dir` at it locally.
+
+Until Dec 21, 2026 the file was spaced before the engine saw it (layers `sites_A`, `sites_B`,
+`sites_C`), which left the engine almost nothing to choose.
 
 ## Changing the owner split
 
@@ -168,9 +178,9 @@ To change it:
 
 | File | Contents |
 |---|---|
-| `<cd>_lots.csv` | One row per tax lot: `bbl`, `land_class`, `tier`, `owner_type`, `land_use`, land, canopy, TNC plantable and paved areas in square feet, and site counts per layout. No owner names |
+| `<cd>_lots.csv` | One row per tax lot: `bbl`, `land_class`, `tier`, `owner_type`, `land_use`, land, canopy, TNC plantable and paved areas in square feet, and the script's estimate of trees at three spacings. No owner names |
 | `<cd>_tnc_practical_canopy.gpkg` | TNC's polygons clipped to the district line, with `canopy_type` and `sqft` |
-| `summary.json` | Per district: land and canopy areas, TNC's area by land class, street spaces, paved ground, and trees and canopy per layout and step. The source of the figures in the README's Planting sites section |
+| `summary.json` | Per district: land and canopy areas, TNC's area by land class, street spaces, paved ground, and the script's estimate of trees and canopy at three spacings. The source of the figures in the README's Planting sites section |
 
 The tool does not read these. They are the record of the layer, and the starting point for its
 methods note.

@@ -55,7 +55,8 @@ class SwitchesV1(PlacementEngine):
     """The tool's engine since Dec 8, 2026. One greedy pass over every eligible candidate: land
     tiers in config order (street, public, private, paved), best score first inside a tier,
     ties broken by index. A candidate is kept unless it breaks a hard rule against those
-    already kept."""
+    already kept. Best first leaves gaps too small for another tree, so it plants fewer trees
+    than a pass in grid order."""
 
     name = "switches-v1"
 
@@ -71,9 +72,10 @@ class SwitchesV1(PlacementEngine):
 
 @register
 class UnrankedV0(PlacementEngine):
-    """A floor to compare against, and the shortest example of an engine: the same pass with no
-    score, taking eligible candidates in the order they are stored. An engine that does no
-    better than this on `canopy place` is not using the score to any effect."""
+    """A yardstick, and the shortest example of an engine: the same pass with no score, taking
+    eligible candidates in the order they are stored. The sites file stores them row by row,
+    so this packs trees in rows: more trees than best first, in spots chosen for nothing but
+    their place in the file."""
 
     name = "unranked-v0"
 

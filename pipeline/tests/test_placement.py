@@ -175,3 +175,62 @@ def test_place_command_compares_engines(mini, cfg, monkeypatch, capsys, tmp_path
     lon, lat = gj["features"][0]["geometry"]["coordinates"]
     assert abs(lon + 73.89) < 0.01 and abs(lat - 40.81) < 0.01
     assert set(gj["features"][0]["properties"]) == {"candidate", "tier", "land_class", "size", "paved", "score"}
+
+
+def test_spacing_is_the_engines_alone(mini, cfg):
+    """The sites file lists every spot and applies no spacing, so config siting.spacingM is the
+    whole rule: an existing street bed, paved ground, the land class, then the default."""
+    store, _info = mini
+    dd = load_district(store, cfg, DID)
+    classes = [c["id"] for c in cfg["landClasses"]]
+    sp = {"streetBed": 3, "paved": 11, "park": 7, "default": 9}
+    c2 = {**cfg, "siting": {**cfg["siting"], "spacingM": sp}}
+    street = dd.cand["cls"] == classes.index("street")
+    paved = dd.cand["paved"].astype(bool)
+    park = (dd.cand["cls"] == classes.index("park")) & ~paved
+    need = spacing_m(dd, c2)
+    # data built before the bed field: every street site is an existing bed
+    assert "bed" not in dd.cand and set(need[street]) == {3}
+    assert set(need[paved]) == {11} and set(need[park]) == {7}
+    assert set(need[~street & ~paved & ~park]) == {9}
+    # with the field, a street site that is not a bed (a median) is spaced like other ground
+    bed = street & (np.arange(len(street)) % 2 == 0)
+    marked = dataclasses.replace(dd, cand={**dd.cand, "bed": bed.astype(np.uint8)}, extra={})
+    need = spacing_m(marked, c2)
+    assert set(need[bed]) == {3} and set(need[street & ~bed]) == {9}
+    # and the engine keeps it
+    placed = place_district(marked, c2)
+    assert problems(marked, c2, placed.idx) == []
+
+
+def test_shade_gain_is_the_same_in_slices(mini, cfg, monkeypatch):
+    """shade_gain works a slice of cells at a time, and once per cell for candidates that share
+    one: neither changes a candidate's gain."""
+    from canopy_pipeline import prep
+    from canopy_pipeline.shade.geometry import Sun, crown_offsets, stamp_indices
+
+    store, info = mini
+    dd = load_district(store, cfg, DID)
+    grid, base_full = info["grid"], info["base_full"]
+    ground = dd.ground
+    sidewalk = np.zeros(grid.shape, bool)
+    sidewalk.reshape(-1)[dd.sw_cells] = True
+    # two candidates in one cell, and a third elsewhere
+    x = np.array([10.2, 10.9, -31.0], np.float32)
+    y = np.array([4.1, 4.8, 22.0], np.float32)
+    cand = {"x": x, "y": y, "size": np.array([1, 1, 2], np.uint8)}
+    suns = dd.meta["sun"]
+    whole = prep.shade_gain(grid, cand, base_full, sidewalk, ground, suns, cfg)
+    monkeypatch.setattr(prep, "GAIN_STAMP_CELLS", 1)  # one cell per slice
+    sliced = prep.shade_gain(grid, cand, base_full, sidewalk, ground, suns, cfg)
+    assert np.array_equal(whole, sliced) and whole[0] == whole[1] and whole.max() > 0
+    # against the sum written out for one candidate
+    size = cfg["treeSizes"][2]
+    want = 0.0
+    for hi, s in enumerate(suns):
+        offs = crown_offsets(size["crownDiameterM"] / 2, size["heightM"], Sun(s["elevation"], s["azimuth"]), grid.cell, cfg["crownBaseFraction"])
+        idx, _ = stamp_indices(grid, x[2:], y[2:], offs)
+        left = 1 - base_full[hi].reshape(-1)[idx].astype(np.float32) / 255
+        wgt = np.where(sidewalk.reshape(-1)[idx], 1.0, np.where(ground.reshape(-1)[idx], 0.25, 0.0))
+        want += float((left * wgt * cfg["crownShadeFactor"] * grid.cell**2).sum())
+    assert whole[2] == pytest.approx(want, rel=1e-5)

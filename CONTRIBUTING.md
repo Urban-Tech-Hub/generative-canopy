@@ -69,11 +69,11 @@ All three should pass on a fresh clone. If they do not, stop and ask.
 The data is too large for git. `package/`, `work/` and `build/` hold it locally and are ignored.
 Pick one of two ways in.
 
-**A. Starter kit (a 31 MB file, about 90 MB unpacked, two minutes).** Enough to run the pipeline, the placement engines
-and the app on the three real districts. Ask the project lead for `canopy-dev-kit-r8.tar.gz`, then:
+**A. Starter kit (an 82 MB file, about 390 MB unpacked, two minutes).** Enough to run the pipeline, the placement engines
+and the app on the three real districts. Ask the project lead for `canopy-dev-kit-r13.tar.gz`, then:
 
 ```bash
-scripts/dev_setup.sh kit ~/Downloads/canopy-dev-kit-r8.tar.gz
+scripts/dev_setup.sh kit ~/Downloads/canopy-dev-kit-r13.tar.gz
 ```
 
 It unpacks the district files (`build/app-data/`) and the planting sites
@@ -139,12 +139,23 @@ Start every piece of work from an up-to-date `main`, on its own branch:
 ```bash
 git checkout main
 git pull upstream main
-git checkout -b placement/dense-candidates     # area/short-description
+git checkout -b placement/pack-in-rows     # area/short-description
 ```
 
-Keep a branch to one idea. Exploratory work is welcome as a pull request marked Draft, or as a
-notebook or note under `work/` that you describe in an issue; it does not need to be finished to
-be shared.
+**Work in small pull requests, about one for each day you work.** Push what you have at the end
+of the day, even when it is not finished, and start the next day from a fresh `main`. A small
+pull request is one the project lead can read in ten minutes: one idea, a test, and the evidence
+below. They are reviewed and merged as they come, so the prototype on `main` grows with your work
+and nobody has a large merge to untangle at the end of the month.
+
+- Split a large task into steps that each leave `main` working: a function and its test first,
+  then the code that calls it.
+- Work that is not ready to be used goes in switched off (not registered, or behind a config
+  value that stays at its old setting), not held back on your branch.
+- A branch that lives longer than two or three days is a sign the step is too big. Say so and
+  ask how to split it.
+- Exploratory work is welcome as a pull request marked Draft, or as a notebook or note under
+  `work/` that you describe in an issue. It does not need to be finished to be shared.
 
 Before every commit:
 
@@ -159,13 +170,13 @@ The code is linted, not auto-formatted. Do not run `ruff format` over existing f
 most of them and buries your change. New code needs a test. New Python packages go in with `uv add <package>`
 (`uv add --dev` for tools), and `pyproject.toml` and `uv.lock` are committed together.
 
-Commit messages: one line in the imperative saying what changes ("Add a dense layout to the
+Commit messages: one line in the imperative saying what changes ("Add a size column to the
 planting sites file"), then a blank line and the why, if it is not obvious.
 
 ## 8. Open a pull request
 
 ```bash
-git push -u origin placement/dense-candidates
+git push -u origin placement/pack-in-rows
 gh pr create --repo Urban-Tech-Hub/generative-canopy --base main --draft
 ```
 
