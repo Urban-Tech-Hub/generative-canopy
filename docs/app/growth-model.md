@@ -14,6 +14,7 @@ one heat build. The plan's second horizon ("when grown") is not built.
 - [Inputs and their sources](#inputs-and-their-sources)
 - [Stand-ins until the sites file says more](#stand-ins-until-the-sites-file-says-more)
 - [Results: today's rule beside the 2040 model](#results-todays-rule-beside-the-2040-model)
+- [Check: the two growth curves against trees Parks planted](#check-the-two-growth-curves-against-trees-parks-planted)
 - [How it is wired](#how-it-is-wired)
 - [What it does not do](#what-it-does-not-do)
 - [Wording that has to change when it is switched on](#wording-that-has-to-change-when-it-is-switched-on)
@@ -33,9 +34,11 @@ all four switches on (default: +4.1 points of canopy).
 
 Notes on the defaults:
 
-1. The fitted curves are the plan's central case. They are fitted to trees that survived, so they
-   are likely fast for a tree planted today. The plan's own test of which curve is honest (its
-   check 2, against crowns measured in 2021) has not been run.
+1. The fitted curves are the plan's central case. The plan's own test of which curve is honest
+   (its check 2) was run on Dec 21, 2026 and is [written up below](#check-the-two-growth-curves-against-trees-parks-planted).
+   Trunks of trees Parks planted in the three districts grew 1.0 cm a year, close to the fitted
+   curves (1.1) and faster than the observed curve (0.7). Crowns measured in 2021 are too young to
+   tell the two apart. The evidence favours `fitted`; the choice is still the owner's.
 2. "All by 2030" is read as one planting year, 2030. Any tree planted earlier would be larger in
    2040 and a little less likely to be alive.
 3. Not replacing is the conservative reading. NYC Parks' contracts carry a guarantee, so the truth
@@ -226,6 +229,107 @@ Shade is still the geometric stand-in and heat the synthetic one, so read these 
 the build runs and moves the right way, not as findings. Under the rule in use those builds wrote
 the same `sites.json`, shade and heat files, byte for byte, as the stored `r8` results.
 
+## Check: the two growth curves against trees Parks planted
+
+This is the plan's check 2, run on Dec 21, 2026 with `uv run python scripts/growth_check.py`. It
+uses the trees in the three districts whose planting date NYC Parks recorded, and sets each
+beside the curve of its own size class. It reads the data in two ways.
+
+**What it found.** Trunks grew about 1.0 cm a year, close to the fitted curves and well above the
+0.7 cm of the observed curve. Crowns measured in 2021 cannot tell the curves apart: recorded
+planting dates begin in 2015, so no tree was more than 5.5 years in the ground at the flight, and
+half of the young trees have no mapped crown.
+
+### Trunk diameter at a later inspection
+
+Parks records a trunk diameter again when it inspects a tree. 1,616 trees were inspected between
+half a year and 10.3 years after planting.
+
+| Years since planting | Trees | Mean trunk diameter, cm | Still 3 in or less | Fitted curve, cm | Observed curve, cm |
+|---|---:|---:|---:|---:|---:|
+| 0 to 2 | 523 | 6.9 | 97% | 6.3 | 5.8 |
+| 2 to 4 | 456 | 8.3 | 78% | 8.3 | 7.0 |
+| 4 to 6 | 269 | 10.6 | 28% | 10.8 | 8.4 |
+| 6 to 8 | 298 | 12.6 | 19% | 12.7 | 9.7 |
+| 8 to 10 | 69 | 14.5 | 6% | 14.6 | 10.9 |
+
+Trunk growth in cm a year, from a straight line through trunk diameter by years since planting:
+
+| Size class | Trees | Measured | Fitted curve, same trees | Observed curve |
+|---|---:|---:|---:|---:|
+| All classes | 1,616 | 1.02 | 1.14 | 0.70 |
+| Large, fast | 233 | 1.26 | 1.31 | 0.70 |
+| Large, moderate | 435 | 1.17 | 1.25 | 0.70 |
+| Medium | 517 | 0.94 | 0.99 | 0.70 |
+| Narrow or small | 431 | 0.79 | 1.11 | 0.70 |
+
+How to read it:
+
+- From the second year on, measured trunks sit within 0.2 cm of the fitted curve. At 8 to 10
+  years, the age the model uses, they are 14.5 cm against 14.6 fitted and 10.9 observed.
+- The match in size is partly luck. Parks records new trees at 2.9 in (7.4 cm) on average and the
+  curves start at 5 cm; measured growth is a little slower than fitted (1.02 against 1.14 cm a
+  year), and the two differences cancel by year 2.
+- The fitted curve is fast for the narrow or small class: 1.11 cm a year against 0.79 measured.
+  For the other three classes it is within 0.1.
+
+What limits it:
+
+- Diameters are recorded in whole inches.
+- An inspection may not always measure the trunk again. That would make measured growth look
+  slower, not faster.
+- Each age group is different trees, not the same trees followed over time.
+- Only trees still in the inventory are counted, so trees that died are missing. The model applies
+  the curve to survivors, which is the same group.
+- The oldest group has 69 trees.
+- These are trees Parks planted and manages. The check says nothing about yards or parking lots.
+
+### Crowns measured in May 2021
+
+1,754 trees with a recorded planting date were in the ground at the flight. 653 of them stand
+under a neighbour's crown and are left out, because their own crown cannot be read. Of the other
+1,101, 564 have a mapped crown of their own: a crown within 2 m of the tree point and centred on
+it. An unmapped tree has a crown too small or thin for the lidar to pick up. The mean over all
+trees is therefore a range: an unmapped crown counts as nothing at one end, and as 5.6 ft at the
+other, the smallest crown the lidar usually maps (the 5th percentile of all mapped crowns).
+
+| Years since planting | Trees | With a mapped crown | Mean crown where mapped, ft | Mean over all trees, ft | Fitted curve, ft | Observed curve, ft |
+|---|---:|---:|---:|---:|---:|---:|
+| 0 to 1 | 142 | 38% | 10.0 | 3.8 to 7.2 | 7.2 | 6.9 |
+| 1 to 2 | 466 | 47% | 9.9 | 4.7 to 7.6 | 8.5 | 7.7 |
+| 2 to 3 | 300 | 57% | 11.5 | 6.5 to 8.9 | 9.6 | 8.3 |
+| 3 to 4 | 94 | 61% | 13.4 | 8.1 to 10.3 | 11.1 | 9.2 |
+| 4 to 5 | 66 | 73% | 13.8 | 10.0 to 11.5 | 11.7 | 9.7 |
+| 5 to 6 | 33 | 45% | 14.5 | 6.6 to 9.6 | 12.9 | 10.3 |
+
+How to read it:
+
+- **Size.** Where a crown is mapped it is wider than both curves say. Over all trees the fitted
+  curve sits at the top of the range or up to 0.9 ft above it, and the observed curve sits inside
+  the range or within 0.3 ft of it. The two curves are only 0.3 to 2.6 ft apart at these ages,
+  and the range is 1.5 to 3.4 ft wide, so this does not separate them.
+- **Growth.** From the first year to the fifth, the mean over all trees rises 1.1 to 1.6 ft a
+  year, whichever end of the range is taken. The fitted curve rises 1.1 ft a year and the observed
+  curve 0.7. This agrees with the trunks, on few trees: 66 in the fifth year.
+- **The start.** Both curves give a new tree a crown of about 7 ft. Only 38% of trees in their
+  first year have a mapped crown, so many new trees are narrower than that. The model may
+  overstate a tree's crown in its first years, under either curve. By the fifth year the gap is
+  0.2 to 1.7 ft.
+
+What limits it:
+
+- No tree is older than 5.5 years, and the model uses 10. The last row has 33 trees.
+- The upper end of the range assumes no unmapped tree has a crown over 5.6 ft. A thin crown in
+  mid-May, or a tree point more than 2 m from its tree, would also be unmapped.
+- Each age group is different trees, planted in different years.
+
+### What it means for open decision 1
+
+Both readings put growth at the fitted rate or near it, and neither supports 0.7 cm a year for
+trees Parks planted in these districts. The default stays `fitted`. Two things the check suggests
+and this version does not act on: the fitted curve looks fast for the narrow or small class, and
+crowns in the first few years may be narrower than either curve says.
+
 ## How it is wired
 
 | Where | What |
@@ -240,6 +344,7 @@ the same `sites.json`, shade and heat files, byte for byte, as the stored `r8` r
 | `sites.json` | With the model on, a `growth` block: per tree its class, site type, planting year, 2040 crown and height, and chance of being alive. The existing columns are unchanged |
 | `uv run canopy growth [--district 202] [--markdown]` | The tables on this page. Stores nothing |
 | `scripts/growth_inputs.py` | Rewrites the `equations` and `classMix` blocks from their sources |
+| `scripts/growth_check.py [--markdown]` | The check of the two growth curves against trees Parks planted. Writes nothing |
 
 Tests: `pipeline/tests/test_growth.py`.
 
@@ -249,9 +354,8 @@ Tests: `pipeline/tests/test_growth.py`.
   than new planting for the 2040 figure.
 - **A range in stored results.** A build uses one case. The low and high cases and the other
   choices are in `canopy growth` only.
-- **The checks the plan asks for before a default is chosen.** Its check 1 (reproduce the 27 ft
-  mean from today's trees) and check 2 (growth against crowns measured in 2021) are not done.
-  Check 2 is what should settle open decision 1.
+- **The plan's check 1.** Reproducing the 27 ft mean from today's trees is not done. Its check 2
+  is [above](#check-the-two-growth-curves-against-trees-parks-planted).
 - **Small tree beds.** The plan would use observed growth for standard street beds and paved
   cutouts. Bed type is not in the data, so one curve applies everywhere. A site type can carry its
   own `curve` when it is.

@@ -254,6 +254,7 @@ scripts/build_app_data.py  v1.1 package + planting sites → district files (bui
 scripts/fetch_priority_places.py   real priority places from NYC Open Data / data.ny.gov
 scripts/render_datasets.py config/datasets.json → docs/app/datasets.md
 scripts/growth_inputs.py   USDA growth equations and the district class mix → config/growth.json
+scripts/growth_check.py    the two growth curves against trees NYC Parks planted (writes nothing)
 scripts/dev_setup.sh       data for a contributor's working copy: starter kit, or sources and a rebuild
 scripts/deploy_app.sh      laptop deploy: inputs, build-data, results, stack, data, app
 build/app-data/            local store, same layout as the S3 data bucket (gitignored)
