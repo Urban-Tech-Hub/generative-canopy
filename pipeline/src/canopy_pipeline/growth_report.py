@@ -3,7 +3,7 @@
 Nothing is stored and no setting is built, so it is safe to run at any time. It prints the
 crown of each size class, survival by site type, and, per district, canopy with every switch
 on under the fixed rule (one crown, every tree alive), under the model as config/growth.json
-sets it, and under each alternative of the open decisions taken one at a time.
+sets it, and under each choice the owner set aside on Dec 21, 2026, taken one at a time.
 """
 
 from __future__ import annotations
@@ -20,12 +20,13 @@ if TYPE_CHECKING:
 
 FT = 0.3048
 
-# One alternative per open decision or range, as changes to config/growth.json blocks.
+# The choices set aside when the three decisions were made, and the mortality range, as changes
+# to config/growth.json blocks.
 ALTERNATIVES = [
-    ("growth as observed on NYC street trees", {"growth": {"curve": "observed"}}),
-    ("planting spread over 2027 to 2034", {"planting": {"firstYear": 2027, "lastYear": 2034}}),
+    ("growth by the fitted Queens curves", {"growth": {"curve": "fitted"}}),
+    ("every tree planted in 2030", {"planting": {"firstYear": 2030, "lastYear": 2030}}),
     ("planting spread over 2027 to 2030", {"planting": {"firstYear": 2027, "lastYear": 2030}}),
-    ("dead trees replaced the next year", {"replacement": {"mode": "next_year"}}),
+    ("dead trees not replaced", {"replacement": {"mode": "none"}}),
     ("low mortality", {"survival": {"case": "low"}}),
     ("high mortality", {"survival": {"case": "high"}}),
 ]
@@ -43,16 +44,18 @@ def table(head: list[str], rows: list[list[str]], markdown: bool) -> str:
 
 
 def crown_rows(g: dict) -> tuple[list[str], list[list[str]]]:
-    """Crown diameter of each size class, in feet: at the model's ages, and along the curve."""
+    """Crown diameter of each size class, in feet: at the youngest and oldest ages the planting
+    years give and at 10 years, by the growth curve in use and by the other one."""
     model_ages = sorted({int(g["horizonYear"]) - y for y in G.planting_years(g)})
-    ages = sorted({*model_ages, 10, 14, 20, 40})
-    head = ["Size class", "Built from", *[f"{t} yr" for t in ages], *[f"{t} yr, observed growth" for t in model_ages]]
+    ages = sorted({model_ages[0], 10, model_ages[-1]})
+    used = g["growth"]["curve"]
+    other = "fitted" if used == "observed" else "observed"
+    head = ["Size class", "Built from", *[f"{t} yr" for t in ages], *[f"{t} yr, {other} growth" for t in ages]]
     rows = []
     for c in g["sizeClasses"]:
         names = ", ".join(g["equations"]["species"][s]["name"] for s in c["species"])
-        fitted = [f"{G.class_size(g, c['id'], t, 'fitted')[0] / FT:.1f}" for t in ages]
-        observed = [f"{G.class_size(g, c['id'], t, 'observed')[0] / FT:.1f}" for t in model_ages]
-        rows.append([c["label"], names, *fitted, *observed])
+        sizes = [f"{G.class_size(g, c['id'], t, curve)[0] / FT:.1f}" for curve in (used, other) for t in ages]
+        rows.append([c["label"], names, *sizes])
     return head, rows
 
 

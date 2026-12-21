@@ -4,18 +4,18 @@
   "horizonYear": 2040,
   "_horizonYear": "The one year the tool simulates (decided Dec 15, 2026): the date of the Urban Forest Plan's 30% goal. There is no second horizon.",
   "planting": {
-    "_about": "OPEN DECISION 2. When the trees go in the ground. The tool models no schedule, so this is one stated assumption: an equal share of the trees is planted in each year from firstYear to lastYear, and each tree's planting year is fixed by its position. Default: every tree in 2030 (10 years old in 2040). The alternative on the table is a spread to 2034, the end of NYC Parks' nine-year program: firstYear 2027, lastYear 2034.",
-    "firstYear": 2030,
-    "lastYear": 2030
+    "_about": "Decided by the owner on Dec 21, 2026: planting spread over 2027 to 2034. When the trees go in the ground. The tool models no schedule, so this is one stated assumption: an equal share of the trees is planted in each year from firstYear to lastYear, and each tree's planting year is fixed by its position. 2027 to 2034 is the span of NYC Parks' nine-year program, so trees are 6 to 13 years old in 2040. The choices set aside: every tree in 2030 (firstYear and lastYear 2030), or a spread over 2027 to 2030.",
+    "firstYear": 2027,
+    "lastYear": 2034
   },
   "replacement": {
-    "_about": "OPEN DECISION 3. What happens when a new tree dies. none: it is not replaced, so a site's tree counts by its chance of being alive. next_year: a tree that dies is replaced the following year with a new young tree, so a site holds a tree of some age, or is empty for the one year between. NYC Parks' planting contracts carry a guarantee, so the truth lies between the two.",
-    "mode": "none",
+    "_about": "Decided by the owner on Dec 21, 2026: next_year. What happens when a new tree dies. none: it is not replaced, so a site's tree counts by its chance of being alive. next_year: a tree that dies is replaced the following year with a new young tree, so a site holds a tree of some age, or is empty for the one year between. NYC Parks' planting contracts carry a guarantee, so the truth lies between the two. The mode applies to every site type, yards and parking lots included, where nobody is obliged to replant.",
+    "mode": "next_year",
     "_options": ["none", "next_year"]
   },
   "growth": {
-    "_about": "OPEN DECISION 1. How fast a new tree grows. fitted: trunk diameter by age from the USDA Urban Tree Database equations for the Northeast, whose reference city is Queens. observed: trunk diameter grows observedDbhCmPerYear every year, the mean measured on NYC street trees. Both feed the same USDA equations from trunk diameter to crown diameter and height. A site type may name its own curve (siteTypes[].curve).",
-    "curve": "fitted",
+    "_about": "Decided by the owner on Dec 21, 2026: observed, the more conservative rate from the literature. How fast a new tree grows. fitted: trunk diameter by age from the USDA Urban Tree Database equations for the Northeast, whose reference city is Queens. observed: trunk diameter grows observedDbhCmPerYear every year, the mean measured on NYC street trees. Both feed the same USDA equations from trunk diameter to crown diameter and height. A site type may name its own curve (siteTypes[].curve). A check against trees NYC Parks planted in the three districts (scripts/growth_check.py, docs/app/growth-model.md) measured 1.0 cm a year, nearer the fitted curves; observed was chosen as the cautious case.",
+    "curve": "observed",
     "_options": ["fitted", "observed"],
     "plantingDbhCm": 5.0,
     "_plantingDbhCm": "Trunk diameter of a tree on the day it is planted. An assumption from docs/app/ufp-alignment-plan.md: NYC Parks plants at 2.5 to 3.5 inch caliper (NYC Parks, Street Tree Planting Standards, 2026), larger than the equations' year-0 tree, so each fitted curve starts at the age where it reaches this diameter (1 to 3 years in).",

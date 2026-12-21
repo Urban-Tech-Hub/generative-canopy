@@ -6,9 +6,11 @@ As of Dec 21, 2026. A first version. It is built and tested, and it is **off**: 
 Code: `pipeline/src/canopy_pipeline/growth.py`. Settings: `config/growth.json`. It follows
 [ufp-alignment-plan.md](ufp-alignment-plan.md) ("Growth, survival and existing canopy: the model",
 and Phase 3), with one change decided on Dec 15, 2026: the tool simulates **one year, 2040**, with
-one heat build. The plan's second horizon ("when grown") is not built.
+one heat build. The plan's second horizon ("when grown") is not built. The owner made the model's
+three decisions on Dec 21, 2026; they are the settings in `config/growth.json` and every figure on
+this page uses them.
 
-- [Open decisions](#open-decisions)
+- [Decisions](#decisions)
 - [What changes](#what-changes)
 - [The model](#the-model)
 - [Inputs and their sources](#inputs-and-their-sources)
@@ -20,38 +22,40 @@ one heat build. The plan's second horizon ("when grown") is not built.
 - [Wording that has to change when it is switched on](#wording-that-has-to-change-when-it-is-switched-on)
 - [Switching it on](#switching-it-on)
 
-## Open decisions
+## Decisions
 
-Three choices are the owner's. Each is one named setting in `config/growth.json`. The default is
-what the figures on this page use; the last column is what the other choice does in Bronx 2 with
-all four switches on (default: +4.1 points of canopy).
+Decided by the owner on Dec 21, 2026. Each is one named setting in `config/growth.json`. The last
+column is what the choice set aside would give in Bronx 2 with all four switches on, where the
+settings as decided give +3.0 points of canopy.
 
-| # | Decision | Setting | Default used | The other choice |
+| # | Decision | Setting | Decided | Set aside |
 |---|---|---|---|---|
-| 1 | Growth curve: fitted Queens curves, or growth observed on NYC street trees | `growth.curve` | `fitted` | `observed`: +2.4 points |
-| 2 | Planting year: all by 2030, or spread to 2034 | `planting.firstYear`, `lastYear` | every tree planted in 2030, so 10 years old in 2040 | spread evenly over 2027 to 2034: +3.9 points. Spread over 2027 to 2030: +4.5 |
-| 3 | Dead trees: replaced or not | `replacement.mode` | `none` | `next_year`: +5.1 points |
+| 1 | How fast new trees grow | `growth.curve` | `observed`: trunks gain 0.7 cm a year, the rate measured on NYC street trees | `fitted`, the Queens curves: +4.8 points |
+| 2 | When the trees are planted | `planting.firstYear`, `lastYear` | spread evenly over 2027 to 2034, so trees are 6 to 13 years old in 2040 | every tree in 2030: +3.1 points. Spread over 2027 to 2030: +3.5 |
+| 3 | Whether a dead tree is replaced | `replacement.mode` | `next_year`: replaced the year after it dies | `none`: +2.3 points |
 
-Notes on the defaults:
+Notes:
 
-1. The fitted curves are the plan's central case. The plan's own test of which curve is honest
-   (its check 2) was run on Dec 21, 2026 and is [written up below](#check-the-two-growth-curves-against-trees-parks-planted).
-   Trunks of trees Parks planted in the three districts grew 1.0 cm a year, close to the fitted
-   curves (1.1) and faster than the observed curve (0.7). Crowns measured in 2021 are too young to
-   tell the two apart. The evidence favours `fitted`; the choice is still the owner's.
-2. "All by 2030" is read as one planting year, 2030. Any tree planted earlier would be larger in
-   2040 and a little less likely to be alive.
-3. Not replacing is the conservative reading. NYC Parks' contracts carry a guarantee, so the truth
-   is between the two.
+1. The owner chose the slower rate as the more conservative one from the literature. The plan's
+   check 2 is [written up below](#check-the-two-growth-curves-against-trees-parks-planted):
+   trunks of trees Parks planted in the three districts grew 1.0 cm a year, closer to the fitted
+   curves (1.1) than to 0.7. So for trees Parks plants, this setting is on the cautious side.
+2. 2027 to 2034 is the span of NYC Parks' nine-year planting program. The model gives each site a
+   year by its position. That spreads the ages evenly; it is not a schedule.
+3. Replacement applies to every kind of site. NYC Parks' contracts carry a guarantee, but nobody
+   is obliged to replant a yard or a parking lot, so this setting is on the generous side there.
+   A version that replaces on streets and public land only is not built.
 
 ## What changes
 
 Under the rule in use, every new tree is drawn with a 27 ft crown and every tree survives. With
 the model on:
 
-- each new tree has its crown **in 2040**: 15 to 22 ft across at 10 years, which is 32% to 64% of
-  the area of a 27 ft crown;
-- each tree counts by its **chance of being alive** in 2040: 55% to 70%, by the kind of site;
+- each new tree has its crown **in 2040**: 10 to 18 ft across at 6 to 13 years old, which is 14%
+  to 43% of the area of a 27 ft crown;
+- each tree counts by its **chance of being alive** in 2040, and a tree that dies is **replaced
+  the next year** by a new young tree. In 2040 about 62% of sites hold the tree first planted,
+  and 93% to 96% hold a tree of some age, by district;
 - canopy, sidewalk shade and felt heat are therefore **expected values** for 2040.
 
 The trees stand in the same places. Today's trees are left exactly as they are.
@@ -63,26 +67,27 @@ crown diameter and height. A tree is planted at 5 cm trunk diameter, so each fit
 at the age where it reaches 5 cm (0.9 to 2.9 years in). The tool does not choose species. It uses
 four size classes, each the plain average of two or three species.
 
-Crown diameter, years after planting:
+Crown diameter, years after planting. The model uses the first three columns, by the tree's age
+in 2040:
 
-| Size class | Built from | 6 yr | 10 yr | 14 yr | 10 yr, observed growth |
+| Size class | Built from | 6 yr | 10 yr | 13 yr | 10 yr, fitted curves |
 |---|---|---:|---:|---:|---:|
-| Large, fast | Japanese zelkova, pin oak | 5.0 m (17 ft) | **6.6 m (22 ft)** | 8.0 m (26 ft) | 4.8 m (16 ft) |
-| Large, moderate | London plane, littleleaf linden | 4.3 m (14 ft) | **5.8 m (19 ft)** | 7.1 m (23 ft) | 4.1 m (14 ft) |
-| Medium | Red maple, northern red oak | 3.8 m (13 ft) | **4.8 m (16 ft)** | 5.8 m (19 ft) | 4.1 m (13 ft) |
-| Narrow or small | Ginkgo, Kwanzan cherry, crabapple | 3.8 m (12 ft) | **4.6 m (15 ft)** | 5.4 m (18 ft) | 3.9 m (13 ft) |
+| Large, fast | Japanese zelkova, pin oak | 3.8 m (12.5 ft) | 4.8 m (15.6 ft) | 5.4 m (17.8 ft) | 6.6 m (21.6 ft) |
+| Large, moderate | London plane, littleleaf linden | 3.1 m (10.2 ft) | 4.1 m (13.5 ft) | 4.8 m (15.7 ft) | 5.8 m (19.1 ft) |
+| Medium | Red maple, northern red oak | 3.3 m (10.9 ft) | 4.1 m (13.4 ft) | 4.7 m (15.3 ft) | 4.8 m (15.9 ft) |
+| Narrow or small | Ginkgo, Kwanzan cherry, crabapple | 3.3 m (10.7 ft) | 3.9 m (12.8 ft) | 4.4 m (14.3 ft) | 4.6 m (15.2 ft) |
 
-The bold column is what the default uses. Heights at 10 years are 7.9, 7.8, 7.0 and 5.8 m.
-`uv run canopy growth` prints the table for any settings, and
-`growth.crown_table(growth.load_growth())` returns it in meters.
+Heights at 10 years are 6.1, 6.4, 6.3 and 4.9 m. `uv run canopy growth` prints the table for any
+settings, and `growth.crown_table(growth.load_growth())` returns it in meters.
 
-The curves were recomputed from the published coefficients, not copied from the plan. At 10, 14,
-20 and 40 years they agree with the plan's rounded table to the foot for the first three classes.
+**The growth in use** adds 0.7 cm of trunk a year to the planting size, the mean measured on NYC
+street trees, and uses the Queens equations from trunk to crown and height. The fitted curves take
+trunk diameter by age from the Queens equations too; they are the choice set aside.
+
+The fitted curves were recomputed from the published coefficients, not copied from the plan. At
+10, 14, 20 and 40 years they agree with the plan's rounded table to the foot for the first three classes.
 The plan's fourth row is ginkgo alone (13 ft at 10 years); this file averages ginkgo, cherry and
 crabapple (15 ft), since all three are in range at this horizon.
-
-"Observed growth" adds 0.7 cm of trunk a year to the planting size, the mean measured on NYC
-street trees, and uses the same equations from trunk to crown.
 
 **Survival.** The chance a tree is alive t years after planting is
 
@@ -93,6 +98,9 @@ street trees, and uses the same equations from trunk to crown.
 | Low mortality | 3% a year | 1% | 82% |
 | **Central** (used) | 5% | 2% | 70% |
 | High mortality | 9% | 4% | 51% |
+
+With planting spread over 2027 to 2034, a street tree first planted is alive in 2040 with a
+chance of 66% (planted 2027) to 76% (planted 2034).
 
 `factor` multiplies the mortality rate, by the kind of site:
 
@@ -113,17 +121,19 @@ five years, then the case's later rate. It is evidence from another city.
 **Canopy.** A cell under today's canopy adds nothing. Elsewhere, the chance a cell is under a new
 crown is 1 − the product, over the trees whose crown reaches it, of (1 − the chance the tree
 stands × the share of the cell its crown covers). So overlapping crowns are not counted twice, and
-trees are treated as dying independently. Crowns at 2040 are only two to four cells wide on the
-2 m grid, so a cell at a crown's edge counts by the share of it the crown covers. With one 27 ft
+trees are treated as dying independently. Crowns at 2040 are only one and a half to three cells wide on
+the 2 m grid, so a cell at a crown's edge counts by the share of it the crown covers. With one 27 ft
 crown and no deaths this gives the rule in use to within 1% (a test holds it to 4%).
 
 **Shade and heat.** The shade step casts each tree's shadow at its 2040 crown and height, and
 multiplies the shadow's strength by the chance the tree stands. The heat step reads that shade,
 so there is still one heat run per setting, now for 2040.
 
-**Replacement.** With `replacement.mode` `next_year`, a tree that dies leaves its site empty
-that year and a new tree takes its place the year after. A site then holds a tree of some age,
-or is in its empty year; canopy and shade sum over those cases.
+**Replacement.** A tree that dies leaves its site empty that year, and a new tree takes its place
+the year after (`replacement.mode` `next_year`). A site then holds a tree of some age, or is in
+its empty year; canopy and shade sum over those cases. On a street, 98% of sites hold a tree in
+2040. In yards it is 83%, because 15% of owners are taken never to plant. With `none`, a dead
+tree leaves its site empty for good.
 
 ## Inputs and their sources
 
@@ -185,36 +195,38 @@ widths per class are the table above; an engine that wants to space by them can 
 ## Results: today's rule beside the 2040 model
 
 All four switches on. Produced on Dec 21, 2026 with `uv run canopy growth` on the built district
-data behind results `r8`. Points are points of district canopy.
+data behind results `r8`, with the settings as decided. Points are points of district canopy.
 
 | | Bronx 2 (202) | Brooklyn 5 (305) | Queens 4 (404) |
 |---|---:|---:|---:|
 | Canopy today | 10.0% | 18.6% | 15.3% |
 | New trees planted | 17,120 | 36,465 | 11,766 |
 | **Rule in use** (27 ft crown, all alive) | **24.5%** (+14.5) | **30.1%** (+11.5) | **24.2%** (+8.8) |
-| **2040 model as set** | **14.0%** (+4.1) | **21.7%** (+3.0) | **17.7%** (+2.3) |
-| Trees expected alive in 2040 | 10,671 (62%) | 22,228 (61%) | 7,148 (61%) |
-| Mean crown in 2040 | 17.6 ft | 17.2 ft | 17.1 ft |
-| *One change at a time:* | | | |
-| Growth as observed on NYC street trees | 12.4% (+2.4) | 20.5% (+1.8) | 16.7% (+1.4) |
-| Planting spread over 2027 to 2034 | 13.8% (+3.9) | 21.5% (+2.9) | 17.5% (+2.2) |
-| Planting spread over 2027 to 2030 | 14.5% (+4.5) | 22.0% (+3.4) | 17.9% (+2.6) |
-| Dead trees replaced the next year | 15.1% (+5.1) | 22.5% (+3.8) | 18.2% (+2.9) |
-| Low mortality | 14.9% (+5.0) | 22.3% (+3.7) | 18.2% (+2.8) |
-| High mortality | 12.6% (+2.7) | 20.7% (+2.0) | 16.9% (+1.5) |
+| **2040 model as decided** | **13.0%** (+3.0) | **21.0%** (+2.3) | **17.1%** (+1.8) |
+| Sites holding a tree in 2040 | 16,469 (96%) | 33,917 (93%) | 10,924 (93%) |
+| Sites still holding the tree first planted | 10,826 (63%) | 22,533 (62%) | 7,250 (62%) |
+| Mean crown of a first-planted tree in 2040 | 13.3 ft | 13.2 ft | 13.1 ft |
+| *One change at a time, to a choice set aside:* | | | |
+| Growth by the fitted Queens curves | 14.8% (+4.8) | 22.3% (+3.6) | 18.1% (+2.8) |
+| Every tree planted in 2030 | 13.0% (+3.1) | 21.0% (+2.4) | 17.2% (+1.8) |
+| Planting spread over 2027 to 2030 | 13.5% (+3.5) | 21.3% (+2.7) | 17.4% (+2.1) |
+| Dead trees not replaced | 12.3% (+2.3) | 20.4% (+1.8) | 16.7% (+1.4) |
+| Low mortality | 13.3% (+3.3) | 21.2% (+2.5) | 17.3% (+1.9) |
+| High mortality | 12.4% (+2.5) | 20.6% (+1.9) | 16.8% (+1.5) |
 
-The model gives about a quarter of the canopy the tool shows now: 28% in Bronx 2, 26% in
-Brooklyn 5 and Queens 4. Two things multiply: the mean crown has about 42% of the area of a 27 ft
-crown, and about 61% of the trees are alive.
+The model gives about a fifth of the canopy the tool shows now: 21% in Bronx 2, 20% in Brooklyn 5
+and Queens 4. The main reason is crown size. A first-planted tree's crown in 2040 has about 24% of
+the area of a 27 ft crown, and a replacement tree is younger and smaller still. Replacement keeps
+nearly every site occupied, so survival matters less than it would without it.
 
 What each switch adds on its own, rule in use → 2040 model:
 
 | Switch | Bronx 2 | Brooklyn 5 | Queens 4 |
 |---|---:|---:|---:|
-| Street trees | +0.7 → +0.2 | +1.0 → +0.3 | +1.2 → +0.4 |
-| Public land | +2.3 → +0.7 | +1.5 → +0.5 | +0.6 → +0.2 |
-| Backyards and businesses | +1.2 → +0.3 | +4.0 → +1.0 | +2.8 → +0.7 |
-| Paved ground | +10.4 → +2.8 | +5.0 → +1.3 | +4.3 → +1.1 |
+| Street trees | +0.7 → +0.1 | +1.0 → +0.2 | +1.2 → +0.3 |
+| Public land | +2.3 → +0.5 | +1.5 → +0.3 | +0.6 → +0.1 |
+| Backyards and businesses | +1.2 → +0.2 | +4.0 → +0.7 | +2.8 → +0.5 |
+| Paved ground | +10.4 → +2.1 | +5.0 → +1.0 | +4.3 → +0.9 |
 
 The same setting was also built end to end (`canopy run`, all four steps) for each district under
 both rules, in a scratch copy of the store. Sidewalk in shade, 1 to 5 p.m.:
@@ -223,7 +235,7 @@ both rules, in a scratch copy of the store. Sidewalk in shade, 1 to 5 p.m.:
 |---|---:|---:|---:|
 | Today | 33.4% | 34.9% | 35.0% |
 | Rule in use | 41.6% | 43.3% | 42.5% |
-| 2040 model | 36.1% | 37.4% | 37.4% |
+| 2040 model as decided | 35.6% | 36.9% | 36.9% |
 
 Shade is still the geometric stand-in and heat the synthetic one, so read these as a check that
 the build runs and moves the right way, not as findings. Under the rule in use those builds wrote
@@ -231,8 +243,9 @@ the same `sites.json`, shade and heat files, byte for byte, as the stored `r8` r
 
 ## Check: the two growth curves against trees Parks planted
 
-This is the plan's check 2, run on Dec 21, 2026 with `uv run python scripts/growth_check.py`. It
-uses the trees in the three districts whose planting date NYC Parks recorded, and sets each
+This is the plan's check 2, run on Dec 21, 2026 with `uv run python scripts/growth_check.py`,
+before the owner chose the growth curve. In its tables "fitted curve" is the Queens curves and
+"observed curve" is the 0.7 cm a year now in use. It uses the trees in the three districts whose planting date NYC Parks recorded, and sets each
 beside the curve of its own size class. It reads the data in two ways.
 
 **What it found.** Trunks grew about 1.0 cm a year, close to the fitted curves and well above the
@@ -323,12 +336,17 @@ What limits it:
   mid-May, or a tree point more than 2 m from its tree, would also be unmapped.
 - Each age group is different trees, planted in different years.
 
-### What it means for open decision 1
+### What it means for decision 1
 
 Both readings put growth at the fitted rate or near it, and neither supports 0.7 cm a year for
-trees Parks planted in these districts. The default stays `fitted`. Two things the check suggests
-and this version does not act on: the fitted curve looks fast for the narrow or small class, and
-crowns in the first few years may be narrower than either curve says.
+trees Parks planted in these districts. The owner chose 0.7 cm a year all the same, as the more
+conservative rate from the literature. For trees Parks plants, the model is therefore cautious on
+growth: at 8 to 10 years it gives a trunk of 10.9 cm where 14.5 cm was measured. The check says
+nothing about yards or parking lots.
+
+Two things the check suggests and this version does not act on: the fitted curves look fast for
+the narrow or small class, and crowns in the first few years may be narrower than either curve
+says.
 
 ## How it is wired
 
@@ -352,13 +370,15 @@ Tests: `pipeline/tests/test_growth.py`.
 
 - **Today's trees.** They neither grow nor die. That is the plan's Phase 4, and it matters more
   than new planting for the 2040 figure.
-- **A range in stored results.** A build uses one case. The low and high cases and the other
-  choices are in `canopy growth` only.
+- **A range in stored results.** A build uses one case. The low and high cases and the choices
+  set aside are in `canopy growth` only.
 - **The plan's check 1.** Reproducing the 27 ft mean from today's trees is not done. Its check 2
   is [above](#check-the-two-growth-curves-against-trees-parks-planted).
-- **Small tree beds.** The plan would use observed growth for standard street beds and paved
-  cutouts. Bed type is not in the data, so one curve applies everywhere. A site type can carry its
-  own `curve` when it is.
+- **Growth by bed type.** The plan would use the slower growth for standard street beds and
+  paved cutouts and the fitted curves elsewhere. Bed type is not in the data, so the slower growth
+  applies everywhere. A site type can carry its own `curve` when it is.
+- **Replacement by owner.** Dead trees are replaced on every kind of site, yards and parking lots
+  included. The count of replacement plantings is not in the summary.
 - **Care.** The plan's "with neighbors caring for them" figure is not built.
 - **Placement.** Sites are still spaced and checked for the 27 ft crown. Shadow footprints
   computed ahead for one crown (a Technion stamp library) are not used with the model on.
@@ -374,13 +394,13 @@ Nothing below was changed. With the model on, each line would be wrong or missin
 
 | Where | Now | Why it changes |
 |---|---|---|
-| `config/app.json` `assumptions.short` (on every output) | "Trees at typical mature size, assumed to survive." | Trees are at their 2040 size and counted by survival |
+| `config/app.json` `assumptions.short` (on every output) | "Trees at typical mature size, assumed to survive." | Trees are at their 2040 size and counted by survival. The line should also say planting is spread over 2027 to 2034 and that dead trees are replaced |
 | `config/app.json` `heatDisplay.label` | "… trees at maturity …" | The same |
 | `app/src/panels/Results.tsx:157` (legend) | "New trees at mature size" | The same |
-| `app/src/panels/Chrome.tsx:81` (About) | "drawn with a 27-foot crown" | Crowns are 15 to 22 ft, by class |
+| `app/src/panels/Chrome.tsx:81` (About) | "drawn with a 27-foot crown" | Crowns are 10 to 18 ft, by class and age |
 | `app/src/map/layers.ts:533` (hover on a tree) | "Medium: 8.2 m crown at maturity" | Should give the tree's class and 2040 crown from the `growth` block of `sites.json` |
 | `app/src/map/layers.ts:177` (drawing, not wording) | Crown and height from `treeSizes` | Should draw `growth.crownDm` and `heightDm`, or the map shows 27 ft crowns beside 2040 figures |
-| `app/src/panels/DetailPanel.tsx:24` | "17,120 new trees. Tree cover 10.0% today, 24.5% planted." | Needs "planted" beside "expected alive in 2040" (`summary.growth.expectedAlive`), and "in 2040" for the cover |
+| `app/src/panels/DetailPanel.tsx:24` | "17,120 new trees. Tree cover 10.0% today, 24.5% planted." | Needs "planted" beside "sites holding a tree in 2040" (`summary.growth.expectedStanding`; `expectedAlive` is the trees first planted that are still alive), and "in 2040" for the cover |
 | A new line, map or results | none | The plan asks for one line saying how many trees would need replacing |
 | `Results.tsx:43`, `DetailPanel.tsx:25`, `canopyGoal.label` | "30% by 2040" | No change: with the model on the date is finally right (plan issue 11) |
 | `site/index.html:469, 474, 480, 494, 501` (landing page) | "at mature size" | The same as the legend |
@@ -390,7 +410,7 @@ Nothing below was changed. With the model on, each line would be wrong or missin
 
 ## Switching it on
 
-1. Settle the three open decisions in `config/growth.json`.
+1. The three decisions are made (above); `config/growth.json` holds them.
 2. Set `growth.model` to `growth-2040-v1` in `config/app.json` and bump `resultsVersion`. The
    model is not part of a setting's hash, so without a new version old and new results would
    share addresses.

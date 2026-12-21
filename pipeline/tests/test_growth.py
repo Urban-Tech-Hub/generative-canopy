@@ -29,9 +29,19 @@ from .conftest import ALL_ON, DID, scenario
 FT = 0.3048
 
 
+# The plain case most tests reason from: fitted growth, one planting year, no replacement. The
+# settings as decided (config/growth.json) have their own tests below.
+PLAIN = {"growth": {"curve": "fitted"}, "planting": {"firstYear": 2030, "lastYear": 2030}, "replacement": {"mode": "none"}}
+
+
+def plain(cfg, **changes):
+    """The config with the model on in the plain case, then `changes` to settings blocks."""
+    return G.with_model(cfg, **{k: {**PLAIN.get(k, {}), **v} for k, v in {**PLAIN, **changes}.items()})
+
+
 @pytest.fixture()
-def g():
-    return G.load_growth()
+def g(cfg):
+    return G.active(plain(cfg))
 
 
 def only(*ids):
@@ -64,10 +74,21 @@ def test_the_fixed_rule_is_the_default(cfg, g):
     on = G.with_model(cfg)
     assert G.active(on)["model"] == g["model"] == G.model_name(on)
     assert G.active(G.with_model(on, on=False)) is None
-    spread = G.active(G.with_model(cfg, planting={"firstYear": 2027}))
-    assert spread["planting"] == {**g["planting"], "firstYear": 2027} and g["planting"]["firstYear"] == 2030
+    shipped = G.load_growth()
+    early = G.active(G.with_model(cfg, planting={"firstYear": 2026}))
+    assert early["planting"] == {**shipped["planting"], "firstYear": 2026} and shipped["planting"]["firstYear"] != 2026
     with pytest.raises(G.GrowthError):
         G.active({**cfg, "growth": {"model": "no-such-model"}})
+
+
+def test_the_settings_as_decided(cfg):
+    """The owner's three decisions of Dec 21, 2026 (docs/app/growth-model.md)."""
+    g = G.active(G.with_model(cfg))
+    assert g["growth"]["curve"] == "observed"
+    assert (g["planting"]["firstYear"], g["planting"]["lastYear"]) == (2027, 2034)
+    assert g["replacement"]["mode"] == "next_year"
+    assert G.planting_years(g) == list(range(2027, 2035))
+    assert G.crown_table(g)[0]["ages"] == list(range(6, 14))  # 6 to 13 years old in 2040
 
 
 # --- growth -------------------------------------------------------------------------------------
@@ -182,7 +203,7 @@ def test_site_type_scales_mortality_not_survival(g):
 def test_replacement_conserves_trees(cfg, g, site):
     """With dead trees replaced the next year, a site holds a tree of some age or is in its one
     empty year: the chances add up to 1 (to the planted share), every year."""
-    replaced = G.active(G.with_model(cfg, replacement={"mode": "next_year"}))
+    replaced = G.active(plain(cfg, replacement={"mode": "next_year"}))
     share = G.planted_share(g, site)
     for planted in (2027, 2030, 2039, 2040):
         who, empty = G.standing(replaced, site, planted)
@@ -200,7 +221,7 @@ def test_replacement_conserves_trees(cfg, g, site):
     with pytest.raises(G.GrowthError):
         G.standing(g, site, 2041)
     with pytest.raises(G.GrowthError):
-        G.standing(G.active(G.with_model(cfg, replacement={"mode": "sometimes"})), site, 2030)
+        G.standing(G.active(plain(cfg, replacement={"mode": "sometimes"})), site, 2030)
 
 
 # --- which tree is which ------------------------------------------------------------------------
@@ -224,7 +245,7 @@ def test_assignment_is_fixed_by_position(mini, cfg, g):
     # a site keeps its class and year when the candidate list is rebuilt in another order
     order = np.random.default_rng(1).permutation(n)
     shuffled = dataclasses.replace(dd, cand={k: v[order] for k, v in dd.cand.items()}, extra={})
-    spread = G.active(G.with_model(cfg, planting={"firstYear": 2027, "lastYear": 2034}))
+    spread = G.active(plain(cfg, planting={"firstYear": 2027, "lastYear": 2034}))
     b, c = G.assign(dd, cfg, spread), G.assign(shuffled, cfg, spread)
     assert (b.cls[order] == c.cls).all() and (b.year[order] == c.year).all() and (b.site[order] == c.site).all()
     assert set(np.unique(b.year)) == set(range(2027, 2035)) and (b.cls == a.cls).all()
@@ -284,7 +305,7 @@ def test_expected_canopy_equals_the_fixed_rule_when_nothing_differs(mini, cfg, g
 def test_the_model_lowers_canopy_and_keeps_the_layout(mini, cfg, g):
     store, _ = mini
     dd = load_district(store, cfg, DID)
-    on = G.with_model(cfg)
+    on = plain(cfg)
     fixed, model = select_sites(dd, cfg, ALL_ON), select_sites(dd, on, ALL_ON)
     assert (fixed.idx == model.idx).all()  # the same trees in the same places
     assert 0 < model.added_cells < fixed.added_cells
@@ -299,8 +320,8 @@ def test_the_model_lowers_canopy_and_keeps_the_layout(mini, cfg, g):
         sel = select_sites(dd, on, combo)
         assert len(sel.idx) == sum(len(alone[sid].idx) for sid in ALL_ON if combo[sid])
         assert sel.added_cells <= sum(alone[sid].added_cells for sid in ALL_ON if combo[sid]) + 1e-6
-    # the open decisions move the figure the way they should
-    cells = {name: new_canopy_cells(dd, G.with_model(cfg, **change), model.idx) for name, change in {
+    # the three decided settings, and the mortality case, move the figure the way they should
+    cells = {name: new_canopy_cells(dd, plain(cfg, **change), model.idx) for name, change in {
         "observed": {"growth": {"curve": "observed"}}, "replaced": {"replacement": {"mode": "next_year"}},
         "low": {"survival": {"case": "low"}}, "high": {"survival": {"case": "high"}},
         "early": {"planting": {"firstYear": 2026, "lastYear": 2026}},
@@ -308,13 +329,17 @@ def test_the_model_lowers_canopy_and_keeps_the_layout(mini, cfg, g):
     assert cells["observed"] < model.added_cells < cells["replaced"]
     assert cells["high"] < model.added_cells < cells["low"]
     assert cells["early"] > model.added_cells  # four more years of growth outweigh four more of mortality
+    # as decided: slower growth and a spread of ages lower it, replacement raises it; still under the fixed rule
+    decided = select_sites(dd, G.with_model(cfg), ALL_ON)
+    assert (decided.idx == fixed.idx).all() and 0 < decided.added_cells < fixed.added_cells
+    assert decided.added_cells == pytest.approx(new_canopy_cells(dd, G.with_model(cfg), fixed.idx))
 
 
 def test_stands_describe_every_tree_once(mini, cfg, g):
     store, _ = mini
     dd = load_district(store, cfg, DID)
     idx = place_district(dd, cfg).idx
-    replaced = G.active(G.with_model(cfg, replacement={"mode": "next_year"}, planting={"firstYear": 2028, "lastYear": 2031}))
+    replaced = G.active(plain(cfg, replacement={"mode": "next_year"}, planting={"firstYear": 2028, "lastYear": 2031}))
     for settings in (g, replaced):
         stands = G.stands(dd, cfg, settings, idx)
         assert sorted(np.concatenate([s.pos for s in stands]).tolist()) == list(range(len(idx)))
@@ -360,7 +385,7 @@ def test_a_build_with_the_model(mini, cfg, g):
     assert "growth" not in read_json(store, rkey(fixed["hash"], "sites.json"))
 
     # a new resultsVersion, as a real switch needs: the two builds must not share a hash
-    on = {**G.with_model(cfg), "resultsVersion": cfg["resultsVersion"] + "-growth"}
+    on = {**plain(cfg), "resultsVersion": cfg["resultsVersion"] + "-growth"}
     summ = run_all(store, on, scenario(), mode="precompute")
     assert summ["hash"] != fixed["hash"] and summ["engines"]["growth"] == g["model"]
     assert summ["trees"] == fixed["trees"]  # the same trees
@@ -391,3 +416,22 @@ def test_a_build_with_the_model(mini, cfg, g):
     # nothing switched on is still the district today
     none = run_all(store, on, scenario(strategies=only()), mode="precompute")
     assert none["canopy"]["afterPct"] == none["canopy"]["todayPct"] and none["growth"]["treesPlanted"] == 0
+
+
+def test_a_build_with_the_settings_as_decided(mini, cfg):
+    """Slower growth, planting spread over 2027 to 2034, dead trees replaced the next year."""
+    store, _ = mini
+    fixed = run_all(store, cfg, scenario(), mode="precompute")
+    on = {**G.with_model(cfg), "resultsVersion": cfg["resultsVersion"] + "-decided"}
+    summ = run_all(store, on, scenario(), mode="precompute")
+    assert summ["trees"] == fixed["trees"]
+    assert fixed["canopy"]["todayPct"] < summ["canopy"]["afterPct"] < fixed["canopy"]["afterPct"]
+    assert fixed["shade"]["windowToday"] < summ["shade"]["windowAfter"] < fixed["shade"]["windowAfter"]
+    gb, n = summ["growth"], summ["trees"]["new"]
+    assert gb["curve"] == "observed" and gb["replacement"] == "next_year"
+    assert gb["planting"] == {"firstYear": 2027, "lastYear": 2034}
+    # replacement: more sites hold a tree than first trees are alive, and nearly every site holds one
+    assert 0.4 * n < gb["expectedAlive"] < gb["expectedStanding"] <= n and gb["expectedStanding"] > 0.85 * n
+    cols = read_json(store, rkey(summ["hash"], "sites.json"))["growth"]
+    assert set(cols["plantYear"]) == set(range(2027, 2035))
+    assert 25 < min(cols["crownDm"]) and max(cols["crownDm"]) < 60  # under 20 ft at the slower rate

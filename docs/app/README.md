@@ -37,7 +37,7 @@ Related pages:
 - [heat-model.md](heat-model.md): Infrared.city costs, and the heat runs for every setting.
 - [known-issues.md](known-issues.md): the review of Dec 7, 2026, with what to fix before sharing the tool.
 - [ui-rescope.md](ui-rescope.md): the design locked on Dec 8, 2026, and the change to switches made later that day.
-- [growth-model.md](growth-model.md): growth and survival of new trees at 2040. Built on Dec 21, 2026 and switched off; with its open decisions and a comparison with the rule in use.
+- [growth-model.md](growth-model.md): growth and survival of new trees at 2040. Built on Dec 21, 2026 and switched off; with the owner's three decisions and a comparison with the rule in use.
 
 ## How it works
 
