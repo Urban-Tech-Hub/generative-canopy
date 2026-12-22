@@ -13,6 +13,8 @@ build/app-data/ (the same layout as the S3 data bucket):
     data/v1/<cd>/shade_base.u8             baseline shade [hour][sidewalk cell], 0..255
     data/v1/<cd>/heat_cells.u32, heat_base.u8   10 m heat grid cells and baseline felt heat
     data/v1/<cd>/context.json              the surrounding city (written by scripts/build_context.py)
+    data/v1/<cd>/shade_then.u8, trees_then.json   today's trees in the horizon year of config/baseline.json:
+                                           sidewalk shade as shade_base.u8, and each tree's height and crown
     pipeline-data/v1/<cd>/...              what the pipeline needs (see canopy_pipeline.district)
 
 Real: buildings, sidewalks, roads, parks, lots, today's trees and the planting sites (NYC Parks'
@@ -24,6 +26,10 @@ first). Synthetic or approximate: priority places, shade and heat (see config/da
         results but not the district files (the growth model, a results version): rewrites
         config.json and what each switch adds in meta.json from the files already built, and
         needs no package
+    uv run python scripts/build_app_data.py --todays-trees [--package DIR]     after a change to
+        config/baseline.json: redraws today's trees at their size in the horizon year and their
+        shade (then.npz, shade_then.u8, trees_then.json) for districts already built, and
+        touches nothing else. A full build writes these files too.
 """
 
 from __future__ import annotations
@@ -39,6 +45,8 @@ import numpy as np
 import pandas as pd
 import rasterio
 import shapely
+from canopy_pipeline import baseline as baseline_mod
+from canopy_pipeline import baseline_map
 from canopy_pipeline import sites as sites_format
 from canopy_pipeline.config import load_config
 from canopy_pipeline.district import clear_cache, load_district
@@ -49,6 +57,7 @@ from canopy_pipeline.select import in_district, parts
 from canopy_pipeline.store import (
     LocalStore,
     read_json,
+    read_npz,
     write_array,
     write_json,
     write_npz,
@@ -67,7 +76,7 @@ FT = 0.3048
 USES = [
     "cd-boundaries", "building-footprints", "planimetric-sidewalk", "planimetric-roadbed",
     "planimetric-public-plazas", "mappluto", "lion", "parks-properties", "forestry-tree-points",
-    "tnc-canopy-2021", "landcover-2021", "bus-stops", "subway-entrances", "schools", "older-adult-centers", "nycha",
+    "tnc-canopy-2021", "tnc-canopy-change", "landcover-2021", "bus-stops", "subway-entrances", "schools", "older-adult-centers", "nycha",
     "health-libraries", "residential-units",
     "playgrounds", "shopping-streets", "planting-spaces", "tnc-practical-canopy-2026", "tree-sizes",
     "urban-tree-database", "tree-survival-studies", "canopy-targets",
@@ -380,6 +389,123 @@ def on_paved_ground(path: Path, crs: str, x, y, min_width_m: float) -> np.ndarra
 
 
 # --- main build ----------------------------------------------------------------------------------
+def building_heights(R: Raster, bld) -> tuple[np.ndarray, np.ndarray]:
+    """(height of each building in meters, the same burned onto the grid, tallest on top)."""
+    h = pd.to_numeric(bld["height_roof"], errors="coerce").fillna(0).values * FT
+    h = np.where(h > 2, np.minimum(h, 250), 8.0)
+    order = np.argsort(h)
+    return h, R.burn(((g, float(v)) for g, v in zip(bld.geometry.values[order], h[order])), dtype="float32")
+
+
+def trees_today(tnc, aoi) -> dict:
+    """Today's trees inside the area of interest: x, y, height and crown radius in meters."""
+    txy = shapely.get_coordinates(tnc.geometry.values)
+    inside = shapely.contains_xy(aoi, txy[:, 0], txy[:, 1])
+    tnc, txy = tnc[inside], txy[inside]
+    return {
+        "x": txy[:, 0], "y": txy[:, 1],
+        "h": np.clip(tnc["Height"].values * FT, 2.5, 40), "r": np.clip(tnc["Radius"].values * FT, 0.8, 16),
+    }
+
+
+def tree_land_classes(R: Raster, trees: dict, parks, lots, lot_cls_id: np.ndarray, class_ids: list[str]) -> np.ndarray:
+    """The kind of land each of today's trees stands on, as scripts/baseline_inputs.py sorts
+    the canopy: the street unless the trunk is in a park or on a lot, a lot's class over a
+    park's."""
+    land = np.full(R.grid.shape, class_ids.index("street"), np.uint8)
+    land[R.mask(parks.geometry.values)] = class_ids.index("park")
+    lot_idx = R.burn(((g, i) for i, g in enumerate(lots.geometry.values)), fill=-1, dtype="int32")
+    on_lot = lot_idx >= 0
+    land[on_lot] = lot_cls_id[lot_idx[on_lot]]
+    return R.sample(land, trees["x"], trees["y"], default=class_ids.index("street"))
+
+
+def write_then(cfg: dict, store: LocalStore, cd: str, grid: Grid, height: np.ndarray, trees: dict,
+               tree_cls: np.ndarray, class_ids: list[str], suns: list[dict], sw_cells: np.ndarray,
+               in_district: np.ndarray):
+    """Today's trees at their simulated size in the horizon year (canopy_pipeline.baseline_map)
+    and the shade they and the buildings cast, stored beside today's. Written whatever
+    config baseline.model says, so the model can be switched on without a rebuild.
+    in_district: which trees stand inside the district line (the rest are in the buffer)."""
+    b = baseline_mod.load_baseline()
+    then, rows = baseline_map.crowns_then(grid, trees, tree_cls, class_ids, b, cd)
+    for r in rows:
+        how = (f"trunks +{r['trunkCmPerYear']:.2f} cm a year" if r["trunkCmPerYear"] is not None else "")
+        how += (", " if how and r["crownRatio"] != 1 else "") + (f"crowns x{r['crownRatio']:.2f} wide" if r["crownRatio"] != 1 else "")
+        log(cd, f"{b['horizonYear']} crowns {r['id']:<16} {r['trees']:>6} trees, canopy x{r['canopyFactor']:.2f}, "
+                f"{how or 'as today'} (drawn x{r['drawnFactor']:.2f})")
+    published = baseline_map.published_factors(grid, trees, tree_cls, class_ids, b, cd, inside=in_district)
+    for r in published["rows"]:
+        log(cd, f"{b['horizonYear']} by published rates, {100 * r['deathsPerYear']:.0f}% of trees dying a year: "
+                f"canopy x{r['factor']:.2f} ({r['treesLost']:,} of {published['trees']:,} trees lost, "
+                f"{r['treesReplaced']:,} replaced)")
+    hours = cfg["hours"]
+    win = [x for x in hours if cfg["heatWindow"]["from"] <= x <= cfg["heatWindow"]["to"]]
+
+    def shade_log(s, sh):
+        log(cd, f"{b['horizonYear']} shade {s['hour']:>2}:00 sidewalk shaded {sh.reshape(-1)[sw_cells].mean():.2f}")
+
+    full = baseline_shade(grid, height, then, suns, cfg, log=shade_log)
+    base_sw = full.reshape(len(hours), -1)[:, sw_cells]
+    sig = baseline_map.signature(cfg, b, cd)
+    v = cfg["dataVersion"]
+    pp, dp = f"pipeline-data/{v}/{cd}/", f"data/{v}/{cd}/"
+    write_npz(store, pp + baseline_map.FILE, base_sw=base_sw, base_win=full[[hours.index(x) for x in win]],
+              signature=np.str_(sig))
+    write_array(store, dp + "shade_then.u8", base_sw)
+    write_json(store, dp + "trees_then.json", {k: np.round(then[k] * 10).astype(int).tolist() for k in ("h", "r")})
+    return {"model": b["model"], "year": int(b["horizonYear"]), "signature": sig, "byClass": rows,
+            "published": published}
+
+
+def build_todays_trees(cfg: dict, dmeta: dict, store: LocalStore):
+    """Rewrite one built district's files for today's trees in the horizon year (write_then)
+    from the package, leaving every other file as it is. Before writing, today's shade is drawn
+    again from the same layers and compared with the stored one, so a package that differs
+    from the one the district was built with is caught."""
+    cd = dmeta["id"]
+    v = cfg["dataVersion"]
+    pp = f"pipeline-data/{v}/{cd}/"
+    meta = read_json(store, pp + "meta.json")
+    vec = PACKAGE / cd / f"vectors_{cd}.gpkg"
+    can = PACKAGE / cd / f"tree_canopy_2021_{cd}.gpkg"
+    if not vec.exists() or not can.exists():
+        raise SystemExit(f"missing {vec} or {can}: fetch the v1.1 package first (docs/fetch_all.sh)")
+    crs = meta["crs"]
+
+    def L(layer, path=vec):
+        g = gpd.read_file(path, layer=layer)
+        return g[g.geometry.notna()].to_crs(crs)
+
+    grid = Grid.from_dict(meta["grid2"])
+    R = Raster(grid)
+    log(cd, "today's trees: reading layers")
+    aoi = L("aoi_buffer300m").geometry.iloc[0]
+    _h, height = building_heights(R, L("building_footprints"))
+    trees = trees_today(L("tree_centroids", can), aoi)
+    if len(trees["x"]) != meta["stats"]["treesToday"]:
+        raise SystemExit(f"{cd}: the package has {len(trees['x'])} trees, the built district {meta['stats']['treesToday']}")
+    lots = L("mappluto").reset_index(drop=True)
+    class_ids = [c["id"] for c in cfg["landClasses"]]
+    lot_cls_id = np.array([class_ids.index(c) for c in lot_classes(lots)], np.uint8)
+    tree_cls = tree_land_classes(R, trees, L("parks_properties"), lots, lot_cls_id, class_ids)
+
+    g = read_npz(store, pp + "grid.npz")
+    sw_cells = g["sw_cells"]
+    if "baseline" not in meta:  # today's shade is the build's own (not re-baselined from a drop)
+        again = baseline_shade(grid, height, trees, meta["sun"], cfg).reshape(len(cfg["hours"]), -1)[:, sw_cells]
+        off = float((again != g["base_sw"]).mean())
+        log(cd, f"today's shade drawn again: {100 * off:.3f}% of sidewalk cell-hours differ from the stored one")
+        if off > 0.001:
+            raise SystemExit(f"{cd}: the package does not reproduce the district's shade today; rebuild the district")
+    in_district = R.sample(g["cd"].astype(bool), trees["x"], trees["y"]).astype(bool)
+    meta["then"] = write_then(cfg, store, cd, grid, height, trees, tree_cls, class_ids, meta["sun"], sw_cells,
+                              in_district)
+    for prefix in ("pipeline-data", "data"):
+        write_json(store, f"{prefix}/{v}/{cd}/meta.json", meta)
+    clear_cache()
+
+
 def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7):
     cd = dmeta["id"]
     rng = np.random.default_rng(rng_seed + int(cd))
@@ -420,10 +546,7 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
     log(cd, f"grid {nx}x{ny} @2m, frame origin {lon0},{lat0}")
 
     # rasters ---------------------------------------------------------------------------------
-    h = pd.to_numeric(bld["height_roof"], errors="coerce").fillna(0).values * FT
-    h = np.where(h > 2, np.minimum(h, 250), 8.0)
-    order = np.argsort(h)
-    height = R.burn(((g, float(v)) for g, v in zip(bld.geometry.values[order], h[order])), dtype="float32")
+    h, height = building_heights(R, bld)
     in_aoi = R.mask([aoi])
     in_cd = R.mask([cdb])
     building = height > 0.5
@@ -441,14 +564,7 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
     log(cd, f"canopy today {canopy_pct:.1f}% of {cd_cells * 4 / 1e6:.2f} km2; sidewalk {sidewalk.sum() * 4 / 1e6:.3f} km2")
 
     # today's trees and the sun -----------------------------------------------------------------
-    txy = shapely.get_coordinates(tnc.geometry.values)
-    inside = shapely.contains_xy(aoi, txy[:, 0], txy[:, 1])
-    tnc = tnc[inside]
-    txy = txy[inside]
-    trees = {
-        "x": txy[:, 0], "y": txy[:, 1],
-        "h": np.clip(tnc["Height"].values * FT, 2.5, 40), "r": np.clip(tnc["Radius"].values * FT, 0.8, 16),
-    }
+    trees = trees_today(tnc, aoi)
     suns = design_day_positions(cfg, lat0, lon0)
 
     # baseline shade ------------------------------------------------------------------------------
@@ -587,6 +703,10 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
     write_npz(store, pp + "heat.npz", **heat)
     write_npz(store, pp + "candidates.npz", **cand)
     write_json(store, pp + "owners.json", owners)
+    # today's trees in the horizon year: their crowns and shade, beside today's
+    tree_cls = tree_land_classes(R, trees, parks, lots, lot_cls_id, class_ids)
+    meta["then"] = write_then(cfg, store, cd, grid, height, trees, tree_cls, class_ids, suns, sw_cells,
+                              R.sample(in_cd, trees["x"], trees["y"]).astype(bool))
     write_json(store, pp + "meta.json", meta)
 
     clear_cache()
@@ -685,13 +805,18 @@ def trees_xy(trees):
 
 
 def main():
+    global PACKAGE
     ap = argparse.ArgumentParser()
     ap.add_argument("--cd", nargs="*")
     ap.add_argument("--out", default=str(ROOT / "build" / "app-data"))
     ap.add_argument("--shared-only", action="store_true", help="write config.json and overview.json only, no districts")
     ap.add_argument("--stats-only", action="store_true",
                     help="rewrite config.json and what each switch adds from the district files already built")
+    ap.add_argument("--todays-trees", action="store_true",
+                    help="redraw today's trees in the horizon year and their shade for districts already built")
+    ap.add_argument("--package", default=str(PACKAGE), help="the data package folder (default: package/ in the repo)")
     a = ap.parse_args()
+    PACKAGE = Path(a.package)
     cfg = load_config()
     reg = json.loads((ROOT / "config" / "datasets.json").read_text())
     known = {d["id"] for d in reg["datasets"]}
@@ -702,11 +827,13 @@ def main():
     for d in cfg["districts"]:
         if a.shared_only or (a.cd and d["id"] not in a.cd):
             continue
-        if a.stats_only:
+        if a.todays_trees:
+            build_todays_trees(cfg, d, store)
+        if a.stats_only or a.todays_trees:
             refresh_stats(cfg, d["id"], store)
         else:
             build_district(cfg, d, store)
-    if not a.stats_only:  # the overview does not depend on the config's results settings
+    if not (a.stats_only or a.todays_trees):  # the overview does not depend on the config's results settings
         build_overview(cfg, store)
     # the "Jump to" places per district (scripts/build_jump_to.py), when they have been built
     jump = ROOT / "config" / "jump_to.json"

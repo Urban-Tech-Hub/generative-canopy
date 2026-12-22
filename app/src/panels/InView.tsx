@@ -42,7 +42,7 @@ function windowShade(cfg: AppConfig, d: DistrictData, r: ResultArrays): { today:
   }
   let after = afterCache.get(r);
   if (!after) {
-    after = sidewalkShade(d.shadeBase, d.sidewalk.length, "window", idx, { pos: r.shadePos, values: r.shadeAfter });
+    after = sidewalkShade(d.shadeThen ?? d.shadeBase, d.sidewalk.length, "window", idx, { pos: r.shadePos, values: r.shadeAfter });
     afterCache.set(r, after);
   }
   return { today, after };
@@ -121,7 +121,7 @@ export function useInViewFigures(s: Summary | null, arrays: ResultArrays | null,
     const v = viewStats({ ...base, shadeToday: today, shadeAfter: after, siteGroup: siteGroups(cfg, arrays), groups: cfg.whoGroups.length });
     const hi = Math.max(0, cfg.hours.indexOf(hour));
     const hToday = sidewalkShade(d.shadeBase, d.sidewalk.length, hi, [hi]);
-    const hAfter = sidewalkShade(d.shadeBase, d.sidewalk.length, hi, [hi], { pos: arrays.shadePos, values: arrays.shadeAfter });
+    const hAfter = sidewalkShade(d.shadeThen ?? d.shadeBase, d.sidewalk.length, hi, [hi], { pos: arrays.shadePos, values: arrays.shadeAfter });
     const h = viewStats({ ...base, shadeToday: hToday, shadeAfter: hAfter });
     return { v, hourToday: h.shadeToday, hourAfter: h.shadeAfter };
   }, [cfg, d, quad, s, arrays, hour]);

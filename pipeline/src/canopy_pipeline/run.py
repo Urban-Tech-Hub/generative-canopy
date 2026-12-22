@@ -23,6 +23,8 @@ from datetime import UTC, datetime
 
 import numpy as np
 
+from . import baseline as baseline_mod
+from . import baseline_map
 from . import growth as growth_mod
 from . import heat as heat_mod
 from . import shade as shade_mod
@@ -196,6 +198,15 @@ def step_shade(store: Store, cfg: dict, h: str, engine: str = "geometric", **_) 
     set_status(store, h, "running", step="shade")
     dd = load_district(store, cfg, sc["district"])
     sel = _selection(store, h)
+    baseline = baseline_mod.active(cfg)
+    if len(sel.idx) == 0 and baseline is not None:
+        # nothing switched on, but today's trees have changed by the horizon year: no new shadow
+        # to add, and a shade change for the heat step all the same
+        res = shade_mod.get_engine(engine, store, cfg).scenario(dd, None)
+        write_array(store, rkey(h, "shade_pos.u32"), res.sw_pos.astype(np.uint32), cache_control=IMMUTABLE)
+        write_array(store, rkey(h, "shade_after.u8"), res.sw_after.astype(np.uint8), cache_control=IMMUTABLE)
+        write_npz(store, wkey(h, "shade.npz"), win_cells=res.win_cells, win_delta=res.win_delta, engine=np.str_(res.engine))
+        return {"engine": res.engine, "changedSidewalkCells": 0, "seconds": round(time.perf_counter() - t, 3)}
     if len(sel.idx) == 0:  # nothing switched on: the district today, no engine to run
         n_hours = len(dd.hours)
         write_array(store, rkey(h, "shade_pos.u32"), np.zeros(0, np.uint32), cache_control=IMMUTABLE)
@@ -257,7 +268,11 @@ def step_summarize(store: Store, cfg: dict, h: str, timings: dict | None = None,
     pos = read_array(store, rkey(h, "shade_pos.u32"), np.uint32).astype(np.int64)
     after_vals = read_array(store, rkey(h, "shade_after.u8"), np.uint8).reshape(len(dd.hours), -1)
     base = dd.base_sw.astype(np.float32) / 255
-    after = base.copy()
+    # the shade the new trees were added to: today's, or with config baseline.model on that of
+    # today's trees in the horizon year
+    then = baseline_map.then_base(store, cfg, dd)
+    start = base if then is None else then[0].astype(np.float32) / 255
+    after = start.copy()
     after[:, pos] = after_vals.astype(np.float32) / 255
     win = [dd.hours.index(x) for x in dd.win_hours]
     ca = dd.cell_area
@@ -287,10 +302,13 @@ def step_summarize(store: Store, cfg: dict, h: str, timings: dict | None = None,
     cells = dd.heat["cells"].astype(np.int64)
     heat_today = dd.heat["base_value"].reshape(-1)[cells]
     heat_after = read_array(store, rkey(h, "heat_after.u8"), np.uint8).astype(np.float32) / 255
-    if len(sel.idx) == 0:
-        heat_after = heat_today  # no trees: exactly today's, not today's rounded to a byte
-    sw_changed = np.zeros(len(dd.sw_cells), bool)
-    sw_changed[pos] = True
+    if str(heat_w["engine"]) == "baseline":
+        heat_after = heat_today  # nothing changes: exactly today's, not today's rounded to a byte
+    if then is None:
+        sw_changed = np.zeros(len(dd.sw_cells), bool)
+        sw_changed[pos] = True
+    else:  # shade changes wherever a tree of today's stands near a sidewalk
+        sw_changed = (np.abs(after - base) > 0.5 / 255).any(axis=0)
     sw_changed &= inside
     cand = dd.cand
     sizes = np.bincount(cand["size"][sel.idx], minlength=len(cfg["treeSizes"]))
@@ -298,6 +316,8 @@ def step_summarize(store: Store, cfg: dict, h: str, timings: dict | None = None,
     parts = sel.parts
     on = [s for s in cfg["strategies"] if sc["strategies"][s["id"]]]
     growth = growth_mod.active(cfg)
+    baseline = baseline_mod.active(cfg)
+    start_in = start[:, inside]
     summary = {
         "hash": h,
         "scenario": sc,
@@ -333,6 +353,9 @@ def step_summarize(store: Store, cfg: dict, h: str, timings: dict | None = None,
             "windowToday": float(base_in[win].mean()),
             "windowAfter": float(after_in[win].mean()),
             "newlyShadedM2ByHour": [float(v) for v in ((after_in - base_in).sum(axis=1) * ca)],
+            # with config baseline.model on: today's trees in the horizon year, with no new tree
+            **({"windowTodaysTrees": float(start_in[win].mean()),
+                "todaysTreesByHour": [float(v) for v in start_in.mean(axis=1)]} if then is not None else {}),
             "nearPriority": near,
             "nearAnyPriority": near_any,
         },
@@ -347,9 +370,13 @@ def step_summarize(store: Store, cfg: dict, h: str, timings: dict | None = None,
         # the growth model's assumptions and what it makes of these trees; absent under the
         # fixed rule (one crown, every tree alive)
         **({"growth": growth_mod.summary_block(dd, cfg, growth, sel.idx)} if growth is not None else {}),
+        # today's trees in the horizon year; absent while today's canopy is held as it is
+        **({"baseline": baseline_mod.summary_block(cfg, baseline, dd.id, dd.canopy_today_pct, dd.meta.get("then"))}
+           if baseline is not None else {}),
         "engines": {
             "select": sel.engine,  # the placement engine
             "growth": growth_mod.model_name(cfg),
+            "baseline": baseline_mod.model_name(cfg),
             "shade": str(shade_w["engine"]),
             "heat": str(heat_w["engine"]),
             "heatNote": str(heat_w["note"]),

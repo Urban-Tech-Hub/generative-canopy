@@ -197,7 +197,8 @@ export function MapView() {
       const today = sidewalkShade(d.shadeBase, d.sidewalk.length, hi, [hi]);
       if (!showAfter) paint(p.swRgba, p.swOffsets, today, SHADE_LUT);
       else {
-        const planted = sidewalkShade(d.shadeBase, d.sidewalk.length, hi, [hi], { pos: result!.shadePos, values: result!.shadeAfter });
+        // the new trees' shade is stored against today's trees in the model's year, when that model is on
+        const planted = sidewalkShade(d.shadeThen ?? d.shadeBase, d.sidewalk.length, hi, [hi], { pos: result!.shadePos, values: result!.shadeAfter });
         if (showChange) paintShadeWithGain(p.swRgba, p.swOffsets, today, planted, SHADE_LUT);
         else paint(p.swRgba, p.swOffsets, planted, SHADE_LUT);
       }
@@ -207,7 +208,8 @@ export function MapView() {
   }, [cfg, d, p, mode, hour, showAfter, showChange, result]);
 
   const heatRange = shown?.summary.heat.rangeC;
-  const noNewTrees = (shown?.summary.trees.new ?? 0) === 0;
+  // nothing to compare today with: no new trees, and today's trees held as they are
+  const noNewTrees = (shown?.summary.trees.new ?? 0) === 0 && !shown?.summary.baseline;
   const heatImage = useMemo(() => {
     if (!d || !p || mode !== "heat") return null;
     const g = d.meta.grid10;

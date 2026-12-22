@@ -5,7 +5,7 @@
 
 import { useEffect, useRef } from "react";
 import { coolerShortF, degF, engineLabel, int, pct, pct0, pct1 } from "../lib/format";
-import { growthLine } from "../lib/headlines";
+import { growthLine, todaysTreesLine } from "../lib/headlines";
 import type { Summary } from "../lib/types";
 import { useResultStatus, useStore } from "../state/store";
 import { ViewTable } from "./InView";
@@ -18,12 +18,14 @@ function Figures({ s }: { s: Summary }) {
     const r = s.parts.switches[st.id];
     return r && s.strategies.on.includes(st.id) ? [{ st, r }] : [];
   });
+  // the column the setting's figures stand in: the model's year once today's trees change too
+  const after = s.baseline ? `In ${s.baseline.year}` : "Planted";
   return (
     <>
       <p>
         {s.strategies.labels.length ? s.strategies.labels.join(" + ") : "Nothing switched on"}, {s.district.name}:{" "}
         <b>{int(s.trees.new)}</b> new trees. Tree cover {pct1(s.canopy.todayPct)} today, {pct1(s.canopy.afterPct)}{" "}
-        {s.growth ? `in ${s.growth.year}` : "planted"}.{growthLine(s)}{" "}
+        {s.growth ? `in ${s.growth.year}` : "planted"}.{growthLine(s)}{todaysTreesLine(s)}{" "}
         The citywide goal is {pct0(s.goal.pct)} by 2040; the Urban Forest Plan sets no figure for a single district, so
         the tool uses it as a yardstick.
       </p>
@@ -62,10 +64,17 @@ function Figures({ s }: { s: Summary }) {
       <h4 id="detail-shade">Shade</h4>
       <table className="tbl tbl--data">
         <thead>
-          <tr><th>Sidewalk in shade, {s.shade.window}</th><th>Today</th><th>Planted</th></tr>
+          <tr><th>Sidewalk in shade, {s.shade.window}</th><th>Today</th><th>{after}</th></tr>
         </thead>
         <tbody>
           <tr><td>All sidewalks</td><td>{pct(s.shade.windowToday)}</td><td>{pct(s.shade.windowAfter)}</td></tr>
+          {s.baseline && s.shade.windowTodaysTrees !== undefined && (
+            <tr>
+              <td>All sidewalks, with today’s trees alone in {s.baseline.year}</td>
+              <td>{pct(s.shade.windowToday)}</td>
+              <td>{pct(s.shade.windowTodaysTrees)}</td>
+            </tr>
+          )}
           {s.shade.nearAnyPriority.sidewalkM2 > 0 && s.shade.nearAnyPriority.today !== null && s.shade.nearAnyPriority.after !== null && (
             <tr>
               <td>Near any priority place</td>
@@ -97,7 +106,7 @@ function Figures({ s }: { s: Summary }) {
       </p>
       <table className="tbl tbl--data">
         <thead>
-          <tr><th>Change in felt temperature</th><th>Planted, compared with today</th></tr>
+          <tr><th>Change in felt temperature</th><th>{after}, compared with today</th></tr>
         </thead>
         <tbody>
           <tr><td>Where new shade falls on sidewalks</td><td>{coolerShortF(s.heat.newShadeChangeC, hd.aboutTheSameC)}</td></tr>
@@ -109,7 +118,7 @@ function Figures({ s }: { s: Summary }) {
       </table>
       <table className="tbl tbl--data">
         <thead>
-          <tr><th>Share of the district by heat stress</th><th>Today</th><th>Planted</th></tr>
+          <tr><th>Share of the district by heat stress</th><th>Today</th><th>{after}</th></tr>
         </thead>
         <tbody>
           {hd.bands.map((b) => (

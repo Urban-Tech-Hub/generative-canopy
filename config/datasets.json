@@ -72,6 +72,12 @@
       "caveats": "Crowns under 8 ft are not mapped. Attribution and share-alike apply to anything derived; the app shows the credit.", "planRef": ""
     },
     {
+      "id": "tnc-canopy-change", "name": "Tree canopy change 2017 to 2021, 6 inch", "provider": "The Nature Conservancy / UVM Spatial Analysis Lab",
+      "source": "Zenodo 10.5281/zenodo.14053441, canopy_change_2017_2021_6in_<cd>.tif", "vintage": "lidar May 2017 and May 2021", "license": "CC BY-NC-SA 4.0",
+      "status": "packaged", "usedFor": ["today's trees in 2040: canopy gained and lost on each kind of land (config/baseline.json)", "the simulated 2040 size of today's crowns, which shade and heat are computed from"], "appFiles": ["trees_then.json", "shade_then.u8"],
+      "caveats": "Gain and loss include lidar noise, crown edges that moved and pruning, so net change is reliable and a loss rate is not a tree-removal rate. One four-year interval sets the rates.", "planRef": ""
+    },
+    {
       "id": "dsm-dtm-2021", "name": "DSM and DTM 2021, 50 cm", "provider": "NYC OTI lidar via NYS ITS; gridded in this repo",
       "source": "dsm_2021_50cm_m_<cd>.tif, dtm_2021_50cm_m_<cd>.tif", "vintage": "May 2021", "license": "public domain",
       "status": "planned", "usedFor": ["input to the Technion shade model"], "appFiles": [],

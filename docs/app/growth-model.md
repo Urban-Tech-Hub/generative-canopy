@@ -59,7 +59,8 @@ the model on:
   and 93% to 96% hold a tree of some age, by district;
 - canopy, sidewalk shade and felt heat are therefore **expected values** for 2040.
 
-The trees stand in the same places. Today's trees are left exactly as they are.
+The trees stand in the same places. This model leaves today's trees exactly as they are; since
+results `r14` a second model carries them to 2040 ([todays-trees-model.md](todays-trees-model.md)).
 
 ## The model
 
@@ -145,7 +146,7 @@ Every number is in `config/growth.json` with its source beside it.
 | Growth equations, 21 species | `equations` | USDA Forest Service Urban Tree Database, Northeast region (reference city Queens, measured 2005): McPherson, van Doorn and Peper (2016), PSW-GTR-253; data doi:10.2737/RDS-2016-0005, table TS6, January 2020 release | Copied by `scripts/growth_inputs.py equations`. A test evaluates all 126 published range values; 125 agree to rounding |
 | Size classes and their species | `sizeClasses` | The plan, after McPherson et al. (2011), Million Trees LA | Recomputed, see above |
 | Planting size, 5 cm | `growth.plantingDbhCm` | An assumption in the plan, from NYC Parks' 2.5 to 3.5 inch planting caliper | No |
-| Observed growth, 0.7 cm a year | `growth.observedDbhCmPerYear` | Mailloux et al. (2024), as quoted in the plan | Paper not re-read |
+| Observed growth, 0.7 cm a year | `growth.observedDbhCmPerYear` | Mailloux et al. (2024), as quoted in the plan | Read on Dec 22, 2026: 0.699 ± 0.594 cm a year, the mean over 126,362 street trees alive in both censuses (survivors only). Growth falls with trunk size and differs about threefold by species |
 | Survival cases | `survival.cases` | Hilbert et al. (2019); Lu et al. (2010); City of Toronto (2026), as given in the plan | Papers not re-read. A test checks the central case against Lu's 74% at 8 to 9 years (it gives 71% to 73%) and the plan's 78%, 65%, 43% at 14 years |
 | Site factors | `siteTypes` | Lu et al. (2010), survival by land use, as derived in the plan | Paper not re-read |
 | Yard rates | `siteTypes` (yard) | Roman, Battles and McBride (2014), as quoted in the plan | Paper not re-read |
@@ -374,8 +375,9 @@ Tests: `pipeline/tests/test_growth.py`.
 
 ## What it does not do
 
-- **Today's trees.** They neither grow nor die. That is the plan's Phase 4, and it matters more
-  than new planting for the 2040 figure.
+- **Today's trees.** This model does not touch them. A second model carries them to 2040, on
+  since results `r14` (Dec 22, 2026): [todays-trees-model.md](todays-trees-model.md). By the canopy
+  change measured from 2017 to 2021, it matters about as much as the planting.
 - **A range in stored results.** A build uses one case. The low and high cases and the choices
   set aside are in `canopy growth` only.
 - **The plan's check 1.** Reproducing the 27 ft mean from today's trees is not done. Its check 2

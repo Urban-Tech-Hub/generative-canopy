@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { inAbout } from "./format";
-import { canopyAfter, goalLine, growthLine, newTreeLines, noTreesNote, points, privateLine, whoWords } from "./headlines";
+import {
+  canopyAfter,
+  goalLine,
+  growthLine,
+  newTreeLines,
+  noTreesNote,
+  points,
+  privateLine,
+  sameAsToday,
+  todaysTreesLine,
+  todaysTreesShade,
+  whoWords,
+} from "./headlines";
 import type { SiteGrowth, Summary } from "./types";
 
 describe("who would plant wording", () => {
@@ -147,5 +159,52 @@ describe("the growth model in words", () => {
       "New tree, planted 2031\nCrown about 3.9 m across in 2040 (size class: medium)\n70% chance it is alive in 2040. Replaced the next year if it dies.",
     );
     expect(newTreeLines({ growth: { ...g, replacement: "none" } }, 1)).toContain("Not replaced if it dies.");
+  });
+});
+
+describe("today's trees in the model's year", () => {
+  const trees = { new: 0, byTier: {}, bySize: {} };
+  const baseline: NonNullable<Summary["baseline"]> = {
+    model: "trend-2040-v1",
+    year: 2040,
+    method: "trend",
+    measured: { fromYear: 2017, toYear: 2021 },
+    plantedShare: 0.12,
+    todayPct: 9.974,
+    pct: 13.254,
+    changePts: 3.28,
+    newTreesKept: 0.964,
+    byClass: [],
+  };
+  const shade = { windowTodaysTrees: 0.391 } as Summary["shade"];
+
+  it("counts a setting with no new trees as today only while today's trees are held", () => {
+    expect(sameAsToday({ trees })).toBe(true);
+    expect(sameAsToday({ trees, baseline })).toBe(false);
+    expect(sameAsToday({ trees: { ...trees, new: 5 } })).toBe(false);
+  });
+
+  it("says what today's trees come to and where that comes from", () => {
+    expect(todaysTreesLine({})).toBe("");
+    expect(todaysTreesLine({ baseline })).toBe(
+      " With no new trees, today’s trees grow to 13.3% by 2040: their canopy is carried forward by the gain and loss measured between the 2017 and 2021 lidar flights on each kind of land.",
+    );
+    const measured = todaysTreesLine({ baseline: { ...baseline, planted: "measured" } });
+    expect(measured).toMatch(/on each kind of land, leaving out trees that first appeared between the flights\.$/);
+    const published = { trunkCmPerYear: 0.7, cases: [{ deathsPerYear: 0.01, pct: 12.71 }, { deathsPerYear: 0.02, pct: 10.9 }, { deathsPerYear: 0.03, pct: 9.38 }] };
+    expect(todaysTreesLine({ baseline: { ...baseline, planted: "measured", published } })).toBe(
+      measured +
+        " Growth and death rates published for street trees in other cities would put them between 9.4% and 12.7% instead (with 3 trees in 100 dying each year, or 1 in 100). " +
+        "The tool goes by the change measured in New York; Methods and assumptions, under About the data, sets out both.",
+    );
+    expect(todaysTreesLine({ baseline: { ...baseline, published: { ...published, cases: [] } } })).not.toContain("published");
+    expect(todaysTreesLine({ baseline: { ...baseline, pct: 9.1, changePts: -0.874 } })).toContain("today’s trees fall to 9.1% by 2040");
+    expect(todaysTreesLine({ baseline: { ...baseline, pct: 9.974, changePts: 0 } })).toContain("today’s trees stay at 10.0% by 2040");
+  });
+
+  it("gives sidewalk shade with today's trees alone", () => {
+    expect(todaysTreesShade({ baseline, shade })).toBe("With today’s trees alone: 39% by 2040.");
+    expect(todaysTreesShade({ shade })).toBeNull();
+    expect(todaysTreesShade({ baseline, shade: {} as Summary["shade"] })).toBeNull();
   });
 });

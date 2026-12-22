@@ -6,7 +6,7 @@ The `Plan ref` column is for matching each entry to the planning documents.
 
 | Status | Meaning | Count |
 |---|---|---|
-| packaged | Real data in the v1.1 package, used as is | 11 |
+| packaged | Real data in the v1.1 package, used as is | 12 |
 | fetched | Real data read from its source when the tool's data is built; not in the package | 9 |
 | derived | Computed here from packaged data | 1 |
 | approximate | Stand-in built from real data until the proper source is fetched | 9 |
@@ -28,6 +28,7 @@ The `Plan ref` column is for matching each entry to the planning documents.
 | **Parks properties** `parks-properties` | NYC Parks, live, Oct 2026 | NYC Open Data enfh-gkve, layer parks_properties | park land (streets and parks); playgrounds (approximate); heat surface mix (green share); surrounding city (parks outside the district) | ground.json; context.json | Parks outside the district and its 300 m buffer are read from the live dataset when the tool's data is built, not from the package. |  |
 | **Street and park tree points** `forestry-tree-points` | NYC Parks Forestry (ForMS 2.0), snapshot Oct 2026 | NYC Open Data hn5i-inap, tpstructure = Full | keeps new street-tree sites away from existing trees; which sizes of tree new planting is taken to be: the mix NYC Parks planted in each district since 2016 |  | The same mix is used for yards, lots and paved ground, for want of better evidence. |  |
 | **Tree canopy, crowns and tree points 2021** `tnc-canopy-2021` | The Nature Conservancy / UVM Spatial Analysis Lab, lidar May 2021 | Zenodo 10.5281/zenodo.14053441, tree_canopy_2021_<cd>.gpkg | today's canopy % and canopy map; today's trees in 3D (height, radius); baseline tree shade | trees.json | Crowns under 8 ft are not mapped. Attribution and share-alike apply to anything derived; the app shows the credit. |  |
+| **Tree canopy change 2017 to 2021, 6 inch** `tnc-canopy-change` | The Nature Conservancy / UVM Spatial Analysis Lab, lidar May 2017 and May 2021 | Zenodo 10.5281/zenodo.14053441, canopy_change_2017_2021_6in_<cd>.tif | today's trees in 2040: canopy gained and lost on each kind of land (config/baseline.json); the simulated 2040 size of today's crowns, which shade and heat are computed from | trees_then.json; shade_then.u8 | Gain and loss include lidar noise, crown edges that moved and pruning, so net change is reliable and a loss rate is not a tree-removal rate. One four-year interval sets the rates. |  |
 | **Land cover 2021, 6 inch** `landcover-2021` | TNC / UVM, 2021 | landcover_2021_6in_<cd>.tif | which lot sites stand on paved ground (the Paved ground switch); heat surface mix (planned: should replace the polygon approximation) |  | Read at 4 ft from the raster's overviews. Class 7, other impervious, counts as paved: parking lots, paved yards and driveways, not roads or buildings. |  |
 
 ## Fetched

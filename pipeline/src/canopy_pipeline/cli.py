@@ -12,6 +12,9 @@
     growth       the growth and survival model: crowns by size class, survival by site type, and
                  canopy with every switch on under the fixed rule and under the model; stores
                  nothing (docs/app/growth-model.md)
+    baseline     today's trees in 2040: canopy gained and lost 2017 to 2021 by kind of land, and
+                 canopy with every switch on with today's canopy held and carried forward;
+                 stores nothing (docs/app/todays-trees-model.md)
     ingest       ingest a Technion shade drop folder already in the store
     technion-kit write what the Technion lab needs to compute shade for a district
 """
@@ -56,6 +59,9 @@ def main(argv: list[str] | None = None) -> None:
     gr = sub.add_parser("growth")
     gr.add_argument("--district", nargs="*")
     gr.add_argument("--markdown", action="store_true", help="print the tables as Markdown, for the docs")
+    bl = sub.add_parser("baseline")
+    bl.add_argument("--district", nargs="*")
+    bl.add_argument("--markdown", action="store_true", help="print the tables as Markdown, for the docs")
     i = sub.add_parser("ingest")
     i.add_argument("drop", help="store prefix, e.g. inbox/technion/2027-01-15/")
     k = sub.add_parser("technion-kit")
@@ -128,6 +134,10 @@ def main(argv: list[str] | None = None) -> None:
         from .growth_report import report
 
         report(store, cfg, a.district, markdown=a.markdown)
+    elif a.cmd == "baseline":
+        from .baseline_report import report as baseline_report
+
+        baseline_report(store, cfg, a.district, markdown=a.markdown)
     elif a.cmd == "ingest":
         from .shade.technion import ingest_drop
 
