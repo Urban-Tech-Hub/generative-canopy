@@ -23,7 +23,7 @@ written.
 The owner then asked for a rebuild of the prototype, recorded at the top of
 [ui-rescope.md](ui-rescope.md). A setting is now a district and four switches in any combination
 (street trees; public land; backyards and businesses; paved ground): 16 per district, 48 in all
-(results `r10` since Dec 21, 2026, config schema 5). The 30% goal is a yardstick, not a stopping point. The priorities have no
+(results `r12`; the 2040 growth model is on since `r10`, Dec 21, 2026; config schema 5). The 30% goal is a yardstick, not a stopping point. The priorities have no
 control and are the same for everyone. The rebuild is on staging and the landing page was rewritten and
 published to match (Dec 8); the Brief, deck and work plan still describe three strategies and
 three sliders. Where the Settings and Heat rows below say 29 and 87, read 16 and 48.

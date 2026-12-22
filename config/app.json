@@ -3,7 +3,7 @@
   "defaultView": "planted",
   "schemaVersion": 5,
   "dataVersion": "v1",
-  "resultsVersion": "r10",
+  "resultsVersion": "r12",
   "synthetic": true,
   "syntheticNotice": "Synthetic results. Buildings, sidewalks, today's trees and land use are real (NYC open data and TNC/UVM 2021 canopy). Tree sites are real ground: NYC Parks' empty street-tree spaces and TNC's plantable ground (Practical Canopy 2026), spaced 30 to 35 feet apart, not planting proposals. Priority places, shade and felt heat are placeholders, not model output. Felt-heat figures in degrees use a made-up scale until Infrared.city results are in.",
   "assumptions": {

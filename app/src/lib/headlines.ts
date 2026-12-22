@@ -135,8 +135,8 @@ export function planterRows(groups: { id: string; label: string; color: string; 
 }
 
 /**
- * With the growth model on: when the trees are planted and how many sites hold a living tree in the
- * model's year, as sentences that follow the tree-cover figures. Empty with the model off or no trees.
+ * With the growth model on: when the trees are planted, how many replacement plantings that takes and
+ * how many sites hold a living tree in the model's year, as sentences that follow the tree-cover figures. Empty with the model off or no trees.
  */
 export function growthLine(s: Pick<Summary, "trees" | "growth">): string {
   const g = s.growth;
@@ -145,7 +145,8 @@ export function growthLine(s: Pick<Summary, "trees" | "growth">): string {
   const when = firstYear === lastYear ? `Every tree is planted in ${firstYear}.` : `Planting is spread over ${firstYear} to ${lastYear}.`;
   const then =
     g.replacement === "next_year"
-      ? `About ${int(g.expectedStanding)} of the sites hold a living tree in ${g.year}, because a tree that dies is replaced the next year.`
+      ? `A tree that dies is replaced the next year, which takes about ${int(g.expectedReplantings)} replacement plantings by ${g.year}. ` +
+        `About ${int(g.expectedStanding)} of the sites hold a living tree in ${g.year}.`
       : `About ${int(g.expectedAlive)} of the trees are expected to be alive in ${g.year}. A tree that dies is not replaced.`;
   return ` ${when} ${then}`;
 }
