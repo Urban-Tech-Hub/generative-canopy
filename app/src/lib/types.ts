@@ -160,7 +160,7 @@ export interface AppConfig {
   datasets: Dataset[];
 }
 
-/** What the map shows: the district today, with the planted trees at maturity, or what changes. */
+/** What the map shows: the district today, with the planted trees at the size the results use, or what changes. */
 export type View = "today" | "planted" | "change";
 
 export interface GridDef {
@@ -319,7 +319,14 @@ export interface Summary {
   };
   whoPlants: WhoPlantsRow[];
   whoGroups: { groups: WhoGroupRow[]; publicShare: number };
-  engines: { select: string; shade: string; heat: string; heatNote?: string };
+  engines: { select: string; growth?: string; shade: string; heat: string; heatNote?: string };
+  /** With the growth model on: its settings and what they give for this setting's trees. */
+  growth?: GrowthAssumptions & {
+    treesPlanted: number;
+    expectedAlive: number; // trees planted first that are alive in the model's year
+    expectedStanding: number; // sites holding a living tree of any age
+    meanCrownDiameterM: number | null;
+  };
   timings?: Record<string, unknown>;
 }
 
@@ -335,6 +342,31 @@ export interface Sites {
   sizes: string[];
   crownDiameterM: number[];
   heightM: number[];
+  /** With the growth model on (config growth.model): what it says about each tree. */
+  growth?: SiteGrowth;
+}
+
+/** The growth model's settings, as a result was built with them (docs/app/growth-model.md). */
+export interface GrowthAssumptions {
+  model: string;
+  year: number; // the one year the tool shows
+  curve: string;
+  survivalCase: string;
+  planting: { firstYear: number; lastYear: number };
+  replacement: "none" | "next_year";
+}
+
+/** Per tree, in the order of Sites.x: size class, planting year, and the tree planted first. */
+export interface SiteGrowth extends GrowthAssumptions {
+  classes: string[];
+  classLabels: string[];
+  siteTypes: string[];
+  cls: number[];
+  siteType: number[];
+  plantYear: number[];
+  crownDm: number[]; // crown diameter in the model's year, decimeters
+  heightDm: number[];
+  alivePct: number[]; // chance the tree planted first is alive in the model's year
 }
 
 /** A setting's map layers, decoded. */

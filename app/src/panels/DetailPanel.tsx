@@ -5,6 +5,7 @@
 
 import { useEffect, useRef } from "react";
 import { coolerShortF, degF, engineLabel, int, pct, pct0, pct1 } from "../lib/format";
+import { growthLine } from "../lib/headlines";
 import type { Summary } from "../lib/types";
 import { useResultStatus, useStore } from "../state/store";
 import { ViewTable } from "./InView";
@@ -21,7 +22,8 @@ function Figures({ s }: { s: Summary }) {
     <>
       <p>
         {s.strategies.labels.length ? s.strategies.labels.join(" + ") : "Nothing switched on"}, {s.district.name}:{" "}
-        <b>{int(s.trees.new)}</b> new trees. Tree cover {pct1(s.canopy.todayPct)} today, {pct1(s.canopy.afterPct)} planted.
+        <b>{int(s.trees.new)}</b> new trees. Tree cover {pct1(s.canopy.todayPct)} today, {pct1(s.canopy.afterPct)}{" "}
+        {s.growth ? `in ${s.growth.year}` : "planted"}.{growthLine(s)}{" "}
         The citywide goal is {pct0(s.goal.pct)} by 2040; the Urban Forest Plan sets no figure for a single district, so
         the tool uses it as a yardstick.
       </p>

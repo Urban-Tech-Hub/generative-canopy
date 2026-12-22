@@ -1,4 +1,4 @@
-"""`canopy growth`: what the growth and survival model says, beside the rule in use.
+"""`canopy growth`: what the growth and survival model says, beside the fixed rule.
 
 Nothing is stored and no setting is built, so it is safe to run at any time. It prints the
 crown of each size class, survival by site type, and, per district, canopy with every switch
@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from .store import Store
 
 FT = 0.3048
+FIXED_RULE = "Fixed rule: 27 ft crown, every tree alive"
 
 # The choices set aside when the three decisions were made, and the mortality range, as changes
 # to config/growth.json blocks.
@@ -89,7 +90,7 @@ def district_rows(store: Store, cfg: dict, district_id: str) -> tuple[list[str],
                      *[f"+{pt['switches'][s]['canopyPts']:.1f}" for s in switches], standing])
         figures[label] = {"canopyPct": pt["all"]["canopyPct"], "added": added, "trees": pt["all"]["trees"]}
 
-    row("Rule in use: 27 ft crown, every tree alive", G.with_model(cfg, on=False))
+    row(FIXED_RULE, G.with_model(cfg, on=False))
     base = G.with_model(cfg)
     g = G.active(base)
     row(f"{g['horizonYear']} model as set", base)
@@ -120,7 +121,7 @@ def report(store: Store, cfg: dict, districts: list[str] | None = None, markdown
             continue
         head, rows, figures = district_rows(store, cfg, d["id"])
         mix = ", ".join(f"{k} {v:.0%}" for k, v in zip(G.class_ids(g), G.class_mix(g, d["id"]), strict=True))
-        trees = figures["Rule in use: 27 ft crown, every tree alive"]["trees"]
+        trees = figures[FIXED_RULE]["trees"]
         print(f"\n{d['id']} {d['short']}: canopy today {figures['today']:.1f}%, {trees:,} new trees with every "
               f"switch on. Class mix: {mix}\n")
         print(table(head, rows, markdown))

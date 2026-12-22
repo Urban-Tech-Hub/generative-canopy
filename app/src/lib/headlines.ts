@@ -1,7 +1,7 @@
 // Headline wording that depends only on numbers, kept apart from the panels so it can be tested.
 
 import { int, inTen, pct0, pct1 } from "./format";
-import type { Summary } from "./types";
+import type { Sites, Summary } from "./types";
 
 export interface Words {
   value: string;
@@ -132,4 +132,34 @@ export function planterRows(groups: { id: string; label: string; color: string; 
   const out = [...rows.values()].sort((x, y) => y.trees - x.trees);
   for (const r of out) r.parts.sort((x, y) => y.trees - x.trees);
   return out;
+}
+
+/**
+ * With the growth model on: when the trees are planted and how many sites hold a living tree in the
+ * model's year, as sentences that follow the tree-cover figures. Empty with the model off or no trees.
+ */
+export function growthLine(s: Pick<Summary, "trees" | "growth">): string {
+  const g = s.growth;
+  if (!g || s.trees.new <= 0) return "";
+  const { firstYear, lastYear } = g.planting;
+  const when = firstYear === lastYear ? `Every tree is planted in ${firstYear}.` : `Planting is spread over ${firstYear} to ${lastYear}.`;
+  const then =
+    g.replacement === "next_year"
+      ? `About ${int(g.expectedStanding)} of the sites hold a living tree in ${g.year}, because a tree that dies is replaced the next year.`
+      : `About ${int(g.expectedAlive)} of the trees are expected to be alive in ${g.year}. A tree that dies is not replaced.`;
+  return ` ${when} ${then}`;
+}
+
+/** What the growth model says about one new tree, for the hover text on the map. Null with the model off. */
+export function newTreeLines(s: Pick<Sites, "growth">, index: number): string | null {
+  const g = s.growth;
+  if (!g) return null;
+  const crown = (g.crownDm[index] / 10).toFixed(1);
+  const kind = g.classLabels[g.cls[index]];
+  const fate = g.replacement === "next_year" ? "Replaced the next year if it dies." : "Not replaced if it dies.";
+  return (
+    `New tree, planted ${g.plantYear[index]}\n` +
+    `Crown about ${crown} m across in ${g.year}${kind ? ` (size class: ${kind.toLowerCase()})` : ""}\n` +
+    `${g.alivePct[index]}% chance it is alive in ${g.year}. ${fate}`
+  );
 }

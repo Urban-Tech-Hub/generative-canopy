@@ -1,6 +1,6 @@
 {
   "_about": "Registry of every dataset the tool uses, stands in for, or plans to use. status: packaged (in the v1.1 data package and used), fetched (real data read from its source when the tool's data is built; not in the package), derived (computed here from packaged data), approximate (a real dataset standing in for the right one), synthetic (made up until the real data arrives), planned (agreed, not yet received), candidate (worth discussing). planRef is left blank for the comparison with the project plan. scripts/build_app_data.py and scripts/build_context.py refuse to use a source missing from this list, and docs/app/datasets.md is rendered from it (scripts/render_datasets.py).",
-  "asOf": "2026-12-05",
+  "asOf": "2026-12-21",
   "datasets": [
     {
       "id": "cd-boundaries", "name": "Community district boundaries", "provider": "NYC DCP",
@@ -63,7 +63,7 @@
     {
       "id": "forestry-tree-points", "name": "Street and park tree points", "provider": "NYC Parks Forestry (ForMS 2.0)",
       "source": "NYC Open Data hn5i-inap, tpstructure = Full", "vintage": "snapshot Oct 2026", "license": "NYC Open Data terms",
-      "status": "packaged", "usedFor": ["keeps new street-tree sites away from existing trees"], "appFiles": [], "caveats": "", "planRef": ""
+      "status": "packaged", "usedFor": ["keeps new street-tree sites away from existing trees", "which sizes of tree new planting is taken to be: the mix NYC Parks planted in each district since 2016"], "appFiles": [], "caveats": "The same mix is used for yards, lots and paved ground, for want of better evidence.", "planRef": ""
     },
     {
       "id": "tnc-canopy-2021", "name": "Tree canopy, crowns and tree points 2021", "provider": "The Nature Conservancy / UVM Spatial Analysis Lab",
@@ -149,10 +149,22 @@
       "caveats": "TNC maps area of potential canopy, not tree sites; the sites are placed here at a fixed spacing with a 27 ft crown. TNC counts nothing that needs depaving: the paved-ground sites are ours. Non-commercial license.", "planRef": ""
     },
     {
-      "id": "tree-sizes", "name": "Typical mature tree dimensions", "provider": "U.S. Forest Service (e.g. Urban Tree Database)",
+      "id": "tree-sizes", "name": "Crown used to space new trees (27 ft)", "provider": "The Nature Conservancy, Practical Canopy",
       "source": "config/app.json treeSizes", "vintage": "", "license": "",
-      "status": "synthetic", "usedFor": ["new tree crowns and shadows"], "appFiles": [],
-      "caveats": "Three placeholder size classes until the species and size list is chosen.", "planRef": ""
+      "status": "approximate", "usedFor": ["how far apart new trees stand"], "appFiles": [],
+      "caveats": "Used for spacing only. The crown that is drawn and counted is each tree's size in 2040, from the growth equations below.", "planRef": ""
+    },
+    {
+      "id": "urban-tree-database", "name": "Tree growth equations (Urban Tree Database)", "provider": "USDA Forest Service",
+      "source": "McPherson, van Doorn and Peper (2016), PSW-GTR-253; data doi:10.2737/RDS-2016-0005, table TS6, Northeast region. Copied into config/growth.json by scripts/growth_inputs.py", "vintage": "street trees measured in Queens in 2005; January 2020 release", "license": "Free to use with credit",
+      "status": "fetched", "usedFor": ["crown width and height of each new tree in 2040, from its trunk diameter"], "appFiles": [],
+      "caveats": "Four size classes, each the average of two or three species. Street trees in Queens stand in for every kind of site. Trunks are taken to gain 0.7 cm a year, the mean measured on NYC street trees (Mailloux et al. 2024), chosen as the cautious rate: trees NYC Parks planted in the three districts measured 1.0 cm a year.", "planRef": ""
+    },
+    {
+      "id": "tree-survival-studies", "name": "Survival of planted city trees", "provider": "Published studies",
+      "source": "Lu et al. (2010), NYC street trees; Hilbert et al. (2019); Roman, Battles and McBride (2014), yard trees in Sacramento. Rates in config/growth.json", "vintage": "", "license": "",
+      "status": "approximate", "usedFor": ["the chance a new tree is alive in 2040, by the kind of site"], "appFiles": [],
+      "caveats": "5% of trees die each year for five years, then 2%, adjusted by the kind of site. The rates are as quoted in the project's alignment plan; the papers were not re-read. Yard rates come from another city. A tree that dies is taken to be replaced the next year on every kind of site, which is generous for private land.", "planRef": ""
     },
     {
       "id": "canopy-targets", "name": "Canopy targets", "provider": "NYC Urban Forest Plan (Apr 2026)",

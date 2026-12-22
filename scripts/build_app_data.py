@@ -20,6 +20,10 @@ empty street spaces and the planting-land layout of scripts/planting_land.py, wh
 first). Synthetic or approximate: priority places, shade and heat (see config/datasets.json).
 
     uv run python scripts/build_app_data.py [--cd 202 305 404] [--out build/app-data]
+    uv run python scripts/build_app_data.py --stats-only     after a change to config that moves
+        results but not the district files (the growth model, a results version): rewrites
+        config.json and what each switch adds in meta.json from the files already built, and
+        needs no package
 """
 
 from __future__ import annotations
@@ -42,7 +46,13 @@ from canopy_pipeline.grid import Grid
 from canopy_pipeline.landclass import lot_classes
 from canopy_pipeline.prep import baseline_shade, heat_at, heat_inputs, shade_gain
 from canopy_pipeline.select import in_district, parts
-from canopy_pipeline.store import LocalStore, write_array, write_json, write_npz
+from canopy_pipeline.store import (
+    LocalStore,
+    read_json,
+    write_array,
+    write_json,
+    write_npz,
+)
 from canopy_pipeline.sun import design_day_positions
 from pyproj import Transformer
 from rasterio.features import rasterize
@@ -60,7 +70,7 @@ USES = [
     "tnc-canopy-2021", "landcover-2021", "bus-stops", "subway-entrances", "schools", "older-adult-centers", "nycha",
     "health-libraries", "residential-units",
     "playgrounds", "shopping-streets", "planting-spaces", "tnc-practical-canopy-2026", "tree-sizes",
-    "canopy-targets",
+    "urban-tree-database", "tree-survival-studies", "canopy-targets",
 ]
 NOT_SUBWAY = ("AMTRAK", "HELLGATE", "LIRR", "LONG ISLAND", "FREIGHT", "BAY RIDGE", "MONTAUK",
               "PORT MORRIS", "OAK POINT", "SPUR", "METRO NORTH", "METRO-NORTH", "HARLEM", "HUDSON",
@@ -579,15 +589,7 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
     dd = load_district(store, cfg, cd)
     meta["stats"]["candidatesInDistrict"] = int(in_district(dd).sum())
     # what each switch adds on its own, and all together, against the 30% yardstick
-    pt = parts(dd, cfg)
-    meta["stats"]["parts"] = {
-        "goalPct": pt["goalPct"],
-        "switches": {k: {"trees": r["trees"], "canopyPts": round(r["canopyPts"], 2)} for k, r in pt["switches"].items()},
-        "all": {**pt["all"], "canopyPct": round(pt["all"]["canopyPct"], 2)},
-    }
-    for k, r in pt["switches"].items():
-        log(cd, f"{k:<8} {r['trees']:>6} trees, +{r['canopyPts']:.1f} points of canopy")
-    log(cd, f"all      {pt['all']['trees']:>6} trees, canopy {canopy_pct:.1f}% -> {pt['all']['canopyPct']:.1f}%")
+    meta["stats"]["parts"] = stats_parts(cfg, dd, cd)
     write_json(store, pp + "meta.json", meta)
     clear_cache()
 
@@ -624,6 +626,31 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
     log(cd, "done")
 
 
+def stats_parts(cfg, dd, cd: str) -> dict:
+    """What each switch adds on its own, and all together, against the 30% yardstick. It follows
+    config growth.model, so it is rebuilt whenever that changes (refresh_stats)."""
+    pt = parts(dd, cfg)
+    for k, r in pt["switches"].items():
+        log(cd, f"{k:<8} {r['trees']:>6} trees, +{r['canopyPts']:.1f} points of canopy")
+    log(cd, f"all      {pt['all']['trees']:>6} trees, canopy {pt['todayPct']:.1f}% -> {pt['all']['canopyPct']:.1f}%")
+    return {
+        "goalPct": pt["goalPct"],
+        "switches": {k: {"trees": r["trees"], "canopyPts": round(r["canopyPts"], 2)} for k, r in pt["switches"].items()},
+        "all": {**pt["all"], "canopyPct": round(pt["all"]["canopyPct"], 2)},
+    }
+
+
+def refresh_stats(cfg: dict, cd: str, store: LocalStore):
+    """Rewrite meta.stats.parts of a district already built, in both copies of meta.json."""
+    v = cfg["dataVersion"]
+    meta = read_json(store, f"pipeline-data/{v}/{cd}/meta.json")
+    clear_cache()
+    meta["stats"]["parts"] = stats_parts(cfg, load_district(store, cfg, cd), cd)
+    clear_cache()
+    for prefix in ("pipeline-data", "data"):
+        write_json(store, f"{prefix}/{v}/{cd}/meta.json", meta)
+
+
 def build_overview(cfg, store):
     """The opening map: the five boroughs and the pilot districts, lon/lat, simplified."""
     def rings(geom, tol):
@@ -658,6 +685,8 @@ def main():
     ap.add_argument("--cd", nargs="*")
     ap.add_argument("--out", default=str(ROOT / "build" / "app-data"))
     ap.add_argument("--shared-only", action="store_true", help="write config.json and overview.json only, no districts")
+    ap.add_argument("--stats-only", action="store_true",
+                    help="rewrite config.json and what each switch adds from the district files already built")
     a = ap.parse_args()
     cfg = load_config()
     reg = json.loads((ROOT / "config" / "datasets.json").read_text())
@@ -669,8 +698,12 @@ def main():
     for d in cfg["districts"]:
         if a.shared_only or (a.cd and d["id"] not in a.cd):
             continue
-        build_district(cfg, d, store)
-    build_overview(cfg, store)
+        if a.stats_only:
+            refresh_stats(cfg, d["id"], store)
+        else:
+            build_district(cfg, d, store)
+    if not a.stats_only:  # the overview does not depend on the config's results settings
+        build_overview(cfg, store)
     # the "Jump to" places per district (scripts/build_jump_to.py), when they have been built
     jump = ROOT / "config" / "jump_to.json"
     jump_to = {k: v for k, v in json.loads(jump.read_text()).items() if not k.startswith("_")} if jump.exists() else {}

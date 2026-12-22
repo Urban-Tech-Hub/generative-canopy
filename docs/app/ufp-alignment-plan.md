@@ -80,7 +80,7 @@ outside what a planting simulation can model.
 
 *Update, Dec 21, 2026.* On Dec 15 the owner fixed the simulation at one year, 2040, with one heat
 build; that replaces the two horizons below. A first model of sections 1 and 2 at that one year is
-built and switched off: [growth-model.md](growth-model.md). Section 3 (today's trees) is not built.
+built, and on since results `r10`: [growth-model.md](growth-model.md). Section 3 (today's trees) is not built.
 The owner settled decisions 1, 2 and 8 of this plan for that model on Dec 21, 2026: growth at the
 observed 0.7 cm a year, planting spread over 2027 to 2034, and dead trees replaced the next year.
 

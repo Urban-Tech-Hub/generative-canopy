@@ -1,7 +1,8 @@
 # Growth and survival of new trees, at 2040
 
-As of Dec 21, 2026. A first version. It is built and tested, and it is **off**: config
-`growth.model` is `fixed`, so stored results `r8` and the app are unchanged.
+As of Dec 21, 2026. A first version, and it is **on**: config `growth.model` is `growth-2040-v1`
+since results `r10`. Up to `r8` the tool used the **fixed rule**: every new tree drawn with a 27 ft
+crown, and every tree alive. This page compares the two.
 
 Code: `pipeline/src/canopy_pipeline/growth.py`. Settings: `config/growth.json`. It follows
 [ufp-alignment-plan.md](ufp-alignment-plan.md) ("Growth, survival and existing canopy: the model",
@@ -15,12 +16,12 @@ this page uses them.
 - [The model](#the-model)
 - [Inputs and their sources](#inputs-and-their-sources)
 - [Stand-ins until the sites file says more](#stand-ins-until-the-sites-file-says-more)
-- [Results: today's rule beside the 2040 model](#results-todays-rule-beside-the-2040-model)
+- [Results: the fixed rule beside the 2040 model](#results-the-fixed-rule-beside-the-2040-model)
 - [Check: the two growth curves against trees Parks planted](#check-the-two-growth-curves-against-trees-parks-planted)
 - [How it is wired](#how-it-is-wired)
 - [What it does not do](#what-it-does-not-do)
-- [Wording that has to change when it is switched on](#wording-that-has-to-change-when-it-is-switched-on)
-- [Switching it on](#switching-it-on)
+- [Wording changed with the switch](#wording-changed-with-the-switch)
+- [How it was switched on](#how-it-was-switched-on)
 
 ## Decisions
 
@@ -48,7 +49,7 @@ Notes:
 
 ## What changes
 
-Under the rule in use, every new tree is drawn with a 27 ft crown and every tree survives. With
+Under the fixed rule, every new tree was drawn with a 27 ft crown and every tree survived. With
 the model on:
 
 - each new tree has its crown **in 2040**: 10 to 18 ft across at 6 to 13 years old, which is 14%
@@ -123,7 +124,7 @@ crown is 1 − the product, over the trees whose crown reaches it, of (1 − the
 stands × the share of the cell its crown covers). So overlapping crowns are not counted twice, and
 trees are treated as dying independently. Crowns at 2040 are only one and a half to three cells wide on
 the 2 m grid, so a cell at a crown's edge counts by the share of it the crown covers. With one 27 ft
-crown and no deaths this gives the rule in use to within 1% (a test holds it to 4%).
+crown and no deaths this gives the fixed rule to within 1% (a test holds it to 4%).
 
 **Shade and heat.** The shade step casts each tree's shadow at its 2040 crown and height, and
 multiplies the shadow's strength by the chance the tree stands. The heat step reads that shade,
@@ -155,8 +156,9 @@ One detail of the equations. The archive writes its most common form (`loglogw1`
 term inside the logarithm, unlike its other forms. The archive's own published values follow
 that, so the code does too. The usual reading changes a crown by under 1%.
 
-The database is free to use with credit. It is not yet in `config/datasets.json`: that registry
-is shown in the app's About the data, so it is listed with the wording below.
+The database is free to use with credit. It is registered in `config/datasets.json`
+(`urban-tree-database`), with the survival studies (`tree-survival-studies`), so both show in the
+app's About the data.
 
 ## Stand-ins until the sites file says more
 
@@ -192,16 +194,16 @@ for, and checked against, the 27 ft crown (hard rule 5, and the score's `gain`).
 widths per class are the table above; an engine that wants to space by them can read
 `growth.crown_table`.
 
-## Results: today's rule beside the 2040 model
+## Results: the fixed rule beside the 2040 model
 
 All four switches on. Produced on Dec 21, 2026 with `uv run canopy growth` on the built district
-data behind results `r8`, with the settings as decided. Points are points of district canopy.
+data behind results `r8` and `r10`, with the settings as decided. Points are points of district canopy.
 
 | | Bronx 2 (202) | Brooklyn 5 (305) | Queens 4 (404) |
 |---|---:|---:|---:|
 | Canopy today | 10.0% | 18.6% | 15.3% |
 | New trees planted | 17,120 | 36,465 | 11,766 |
-| **Rule in use** (27 ft crown, all alive) | **24.5%** (+14.5) | **30.1%** (+11.5) | **24.2%** (+8.8) |
+| **Fixed rule** (27 ft crown, all alive) | **24.5%** (+14.5) | **30.1%** (+11.5) | **24.2%** (+8.8) |
 | **2040 model as decided** | **13.0%** (+3.0) | **21.0%** (+2.3) | **17.1%** (+1.8) |
 | Sites holding a tree in 2040 | 16,469 (96%) | 33,917 (93%) | 10,924 (93%) |
 | Sites still holding the tree first planted | 10,826 (63%) | 22,533 (62%) | 7,250 (62%) |
@@ -219,7 +221,7 @@ and Queens 4. The main reason is crown size. A first-planted tree's crown in 204
 the area of a 27 ft crown, and a replacement tree is younger and smaller still. Replacement keeps
 nearly every site occupied, so survival matters less than it would without it.
 
-What each switch adds on its own, rule in use → 2040 model:
+What each switch adds on its own, fixed rule → 2040 model:
 
 | Switch | Bronx 2 | Brooklyn 5 | Queens 4 |
 |---|---:|---:|---:|
@@ -234,11 +236,11 @@ both rules, in a scratch copy of the store. Sidewalk in shade, 1 to 5 p.m.:
 | | Bronx 2 | Brooklyn 5 | Queens 4 |
 |---|---:|---:|---:|
 | Today | 33.4% | 34.9% | 35.0% |
-| Rule in use | 41.6% | 43.3% | 42.5% |
+| Fixed rule | 41.6% | 43.3% | 42.5% |
 | 2040 model as decided | 35.6% | 36.9% | 36.9% |
 
 Shade is still the geometric stand-in and heat the synthetic one, so read these as a check that
-the build runs and moves the right way, not as findings. Under the rule in use those builds wrote
+the build runs and moves the right way, not as findings. Under the fixed rule those builds wrote
 the same `sites.json`, shade and heat files, byte for byte, as the stored `r8` results.
 
 ## Check: the two growth curves against trees Parks planted
@@ -352,7 +354,7 @@ says.
 
 | Where | What |
 |---|---|
-| `config/app.json` `growth.model` | `fixed` (the rule in use) or `growth-2040-v1` |
+| `config/app.json` `growth.model` | `fixed` (the fixed rule) or `growth-2040-v1` |
 | `config/growth.json` | Every setting and number of the model |
 | `growth.py` | Curves, survival, class and site type per site, expected canopy |
 | `select.py` `new_canopy_cells` | Canopy by whichever rule is set; used for a setting and for what each switch adds |
@@ -388,36 +390,46 @@ Tests: `pipeline/tests/test_growth.py`.
 - No species choice, soil, pruning or climate change. Growth in yards, parks and parking lots is
   assumed from street trees in Queens.
 
-## Wording that has to change when it is switched on
+## Wording changed with the switch
 
-Nothing below was changed. With the model on, each line would be wrong or missing.
+Changed in the same commit as the switch:
 
-| Where | Now | Why it changes |
+| Where | Was | Now |
 |---|---|---|
-| `config/app.json` `assumptions.short` (on every output) | "Trees at typical mature size, assumed to survive." | Trees are at their 2040 size and counted by survival. The line should also say planting is spread over 2027 to 2034 and that dead trees are replaced |
-| `config/app.json` `heatDisplay.label` | "… trees at maturity …" | The same |
-| `app/src/panels/Results.tsx:157` (legend) | "New trees at mature size" | The same |
-| `app/src/panels/Chrome.tsx:81` (About) | "drawn with a 27-foot crown" | Crowns are 10 to 18 ft, by class and age |
-| `app/src/map/layers.ts:533` (hover on a tree) | "Medium: 8.2 m crown at maturity" | Should give the tree's class and 2040 crown from the `growth` block of `sites.json` |
-| `app/src/map/layers.ts:177` (drawing, not wording) | Crown and height from `treeSizes` | Should draw `growth.crownDm` and `heightDm`, or the map shows 27 ft crowns beside 2040 figures |
-| `app/src/panels/DetailPanel.tsx:24` | "17,120 new trees. Tree cover 10.0% today, 24.5% planted." | Needs "planted" beside "sites holding a tree in 2040" (`summary.growth.expectedStanding`; `expectedAlive` is the trees first planted that are still alive), and "in 2040" for the cover |
-| A new line, map or results | none | The plan asks for one line saying how many trees would need replacing |
-| `Results.tsx:43`, `DetailPanel.tsx:25`, `canopyGoal.label` | "30% by 2040" | No change: with the model on the date is finally right (plan issue 11) |
-| `site/index.html:469, 474, 480, 494, 501` (landing page) | "at mature size" | The same as the legend |
-| `config/datasets.json` `tree-sizes` (About the data) | "Typical mature tree dimensions … placeholder" | Register the Urban Tree Database, the tree points' new use, and the survival sources |
-| `docs/app/README.md` Planting sites, the district table and "The 30% finding" | 24.5%, 30.1%, 24.2%; "drawn with a 27 ft crown" | Restate with 2040 figures |
-| `config/app.json` `_about` texts for `treeSizes` and `siting` | "every tree drawn at treeSizes[size]" | Comments; true of the layout only |
+| `config/app.json` `assumptions.short` (on every output) | "Trees at typical mature size, assumed to survive." | "New trees at the size they reach by 2040, planted from 2027 to 2034, counted by their chance of living, and replaced if they die. Today's trees, climate and buildings stay as they are. Not a forecast." |
+| `config/app.json` `heatDisplay.label` | "… trees at maturity …" | "… new trees at their 2040 size …" |
+| Map legend (`Results.tsx`) | "New trees at mature size" | "New trees at their 2040 size" |
+| About (`Chrome.tsx`) | "drawn with a 27-foot crown" | Each new tree is drawn at its 2040 size, a crown 10 to 18 feet across; growth and survival come from published studies. "No budget and no years" is now "no budget and no planting schedule" |
+| Hover on a new tree (`headlines.ts` `newTreeLines`) | "Medium: 8.2 m crown at maturity" | Planting year, 2040 crown and size class, the chance the tree is alive in 2040, and that it is replaced if it dies |
+| Map drawing (`layers.ts` `newTrees`) | Crown and height from `treeSizes` | Each tree's `growth.crownDm` and `heightDm` from `sites.json`: the tree planted first, at its 2040 size |
+| Detail panel (`DetailPanel.tsx`, `headlines.ts` `growthLine`) | "Tree cover 10.0% today, 24.5% planted." | "Tree cover 10.0% today, 13.0% in 2040. Planting is spread over 2027 to 2034. About 16,469 of the sites hold a living tree in 2040, because a tree that dies is replaced the next year." |
+| About the data (`config/datasets.json`) | "Typical mature tree dimensions … placeholder" | The 27 ft crown is listed for spacing only; the Urban Tree Database and the survival studies are registered; the tree points list their new use |
 
-## Switching it on
+Left as it was:
 
-1. The three decisions are made (above); `config/growth.json` holds them.
-2. Set `growth.model` to `growth-2040-v1` in `config/app.json` and bump `resultsVersion`. The
+| Where | Why |
+|---|---|
+| "30% by 2040" (`Results.tsx`, `DetailPanel.tsx`, `canopyGoal.label`) | With the model on the date is right (plan issue 11) |
+| `site/index.html` (landing page), five lines saying "at mature size" | **Still to do.** The landing page is published separately from the tool and was not changed or republished |
+| The count of replacement plantings | **Still to do.** The plan asks for one line saying how many trees would need replacing; the summary does not carry that count |
+| The map draws the tree planted first at every site | A site whose first tree died holds a younger, smaller replacement. Canopy, shade and heat count that; the drawing does not |
+
+## How it was switched on
+
+Done on Dec 21, 2026:
+
+1. `growth.model` set to `growth-2040-v1` in `config/app.json`, and `resultsVersion` to `r10`. The
    model is not part of a setting's hash, so without a new version old and new results would
-   share addresses.
-3. Run `scripts/build_app_data.py` again: the district files carry what each switch adds
-   (`meta.stats.parts`), which follows the model.
-4. `uv run canopy precompute`. Build times are unchanged (about a second a setting locally).
-5. Make the wording changes above in the same release.
+   share addresses. `r9` is skipped: a build of another change, not merged, had used that name.
+2. `uv run python scripts/build_app_data.py --stats-only`: the district files carry what each
+   switch adds (`meta.stats.parts`), which follows the model. This mode rewrites that and
+   `config.json` from the district files already built, and needs no data package. Run with the
+   fixed rule, it reproduces the stored `r8` files byte for byte.
+3. `uv run canopy precompute`: all 48 settings. Build times are unchanged (about a second a
+   setting locally).
+4. The wording changes above, in the same commit.
+
+To go back to the fixed rule, set `growth.model` to `fixed` and bump `resultsVersion` again.
 
 `canopy place` and the placement checks keep reporting canopy for the 27 ft crown, by design:
 they compare layouts, not horizons.

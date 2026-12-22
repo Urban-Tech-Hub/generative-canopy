@@ -77,11 +77,13 @@ export function AboutData() {
         Parks records. The next two plant the open ground The Nature Conservancy maps as plantable (Practical Canopy,
         2026), by who controls it. Paved ground is parking lots and paved yards on any lot, public or private, that would
         have to be opened up first; the tool counts pavement at least 14 feet wide. Off the street, trees stand 30 feet
-        apart on public land and in yards, 35 feet on other lots and paved ground, and 10 feet from buildings, each
-        drawn with a 27-foot crown. Each switch plants every site of its kind, in any combination. The
+        apart on public land and in yards, 35 feet on other lots and paved ground, and 10 feet from buildings. Each
+        new tree is drawn at the size it would reach by 2040, a crown 10 to 18 feet across. How fast it grows and
+        how likely it is to live come from published studies of city trees, not from this site or its species.
+        Each switch plants every site of its kind, in any combination. The
         citywide 30% canopy goal is a yardstick, not a stopping point. The priorities are the same for everyone: they
         define the sidewalks the Priorities step reports on and count a little toward the order it suggests starting in.
-        The tool models no budget and no years, so that order is not a schedule. Trees are placed and counted only
+        The tool models no budget and no planting schedule, so that order is not a schedule. Trees are placed and counted only
         inside the district line; the 300 m around it is drawn pale because its buildings and trees shade the district’s
         sidewalks. Every setting is worked out ahead of time, so nothing is computed when a control moves.
       </p>

@@ -154,7 +154,7 @@ function TreeKeys({ mode, planted }: { mode: Mode; planted: boolean }) {
   return (
     <>
       <LegendRow swatch={dot(gray ? C.todayCanopyKey : C.canopyText)}>Today’s trees</LegendRow>
-      {planted && mode !== "who" && <LegendRow swatch={dot(C.canopy)}>New trees at mature size</LegendRow>}
+      {planted && mode !== "who" && <LegendRow swatch={dot(C.canopy)}>New trees at their 2040 size</LegendRow>}
     </>
   );
 }

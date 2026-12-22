@@ -8,7 +8,7 @@ import math
 import numpy as np
 import pytest
 from canopy_pipeline import growth as G
-from canopy_pipeline.config import land_class_ids
+from canopy_pipeline.config import land_class_ids, load_config
 from canopy_pipeline.district import load_district
 from canopy_pipeline.placement import place_district
 from canopy_pipeline.placement.common import canopy_added
@@ -69,7 +69,9 @@ def test_the_settings_file_is_consistent(cfg, g):
     assert all("basis" in s for s in g["siteTypes"]) and all("basis" in c for c in g["survival"]["cases"].values())
 
 
-def test_the_fixed_rule_is_the_default(cfg, g):
+def test_the_model_is_on_in_the_config_and_can_be_turned_off(cfg, g):
+    shipped_config = load_config()  # on since results r10; the cfg fixture turns it off
+    assert G.model_name(shipped_config) == g["model"] == G.active(shipped_config)["model"]
     assert G.model_name(cfg) == G.FIXED and G.active(cfg) is None
     on = G.with_model(cfg)
     assert G.active(on)["model"] == g["model"] == G.model_name(on)
