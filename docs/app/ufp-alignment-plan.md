@@ -81,7 +81,7 @@ outside what a planting simulation can model.
 *Update, Dec 21, 2026.* On Dec 15 the owner fixed the simulation at one year, 2040, with one heat
 build; that replaces the two horizons below. A first model of sections 1 and 2 at that one year is
 built, and on since results `r10`: [growth-model.md](growth-model.md). A first model of section 3 (today's trees)
-was built on Dec 22, 2026 and is switched off: [todays-trees-model.md](todays-trees-model.md). It uses the
+was built on Dec 22, 2026 and is on since results `r14`, with shade and heat following through a simulated map of today's crowns: [todays-trees-model.md](todays-trees-model.md). It uses the
 2017 to 2021 change measured from the data package, not TNC's published tables, and has no 2010 to 2017 alternative.
 The owner settled decisions 1, 2 and 8 of this plan for that model on Dec 21, 2026: growth at the
 observed 0.7 cm a year, planting spread over 2027 to 2034, and dead trees replaced the next year.

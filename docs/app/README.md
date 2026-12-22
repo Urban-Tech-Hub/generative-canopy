@@ -38,7 +38,7 @@ Related pages:
 - [known-issues.md](known-issues.md): the review of Dec 7, 2026, with what to fix before sharing the tool.
 - [ui-rescope.md](ui-rescope.md): the design locked on Dec 8, 2026, and the change to switches made later that day.
 - [growth-model.md](growth-model.md): growth and survival of new trees at 2040. On since results `r10` (Dec 21, 2026); with the owner's three decisions and a comparison with the fixed rule it replaced.
-- [todays-trees-model.md](todays-trees-model.md): what happens to today's trees by 2040, from the canopy change measured 2017 to 2021. Built on Dec 22, 2026 and switched off; with three decisions for the owner.
+- [todays-trees-model.md](todays-trees-model.md): what happens to today's trees by 2040, from the canopy change measured 2017 to 2021, and the simulated map of their crowns that shade and heat use. On since results `r14` (Dec 22, 2026).
 
 ## How it works
 
@@ -240,7 +240,7 @@ app/                       React app (Vite). src/lib: hashing, sun, data loading
                            src/state: store and URL; src/map: deck.gl layers; src/panels: UI
 pipeline/                  Python package canopy_pipeline (numpy only at runtime)
   src/canopy_pipeline/     scenario, select, placement/ (placement engines and their rules), shade/,
-                           heat/, run (the 4 steps), growth (new trees at 2040), baseline (today's trees at 2040, switched off), sites and landclass (the planting sites format
+                           heat/, run (the 4 steps), growth (new trees at 2040), baseline and baseline_map (today's trees at 2040: their canopy, and their crowns on the map), sites and landclass (the planting sites format
                            and the owner split), api, devserver, aws/handlers (Technion ingest
                            handler, not deployed), store (local folder or S3), cli
   tests/                   pytest; tests/data holds the hash test vectors shared with the app
@@ -366,6 +366,7 @@ built (run `results`).
 | Frontend code | `scripts/deploy_app.sh app` |
 | Template | `scripts/deploy_app.sh stack` |
 | District data (new places, a Technion drop, a new package) | Bump `resultsVersion`, then `scripts/deploy_app.sh build-data`, `results`, `data`, `app` |
+| `config/baseline.json` (today's trees in 2040) | Bump `resultsVersion`, then `uv run python scripts/build_app_data.py --todays-trees`, `results`, `data`, `app` |
 | Only `config/app.json` text (labels, descriptions) | `build-data`, then `data` (the config is served from `data/<v>/config.json`) |
 
 **Caching rules** (set by `deploy_app.sh`):
@@ -398,7 +399,7 @@ Expect well under $1 a month until real traffic or Infrared.city calls.
 
 ## Operating it
 
-**Versions.** `dataVersion` (`v1`) names the folder of district files. `resultsVersion` (`r12`) is
+**Versions.** `dataVersion` (`v1`) names the folder of district files. `resultsVersion` (`r14`) is
 part of every scenario hash; `schemaVersion` (5) is the shape of `config/app.json`. Bump `resultsVersion` whenever results would change for the same
 inputs: new places, a Technion drop, a new engine, a selection change. Old results then simply
 stop being asked for, because they are immutable and never overwritten. Bump `dataVersion` only

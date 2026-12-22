@@ -59,7 +59,8 @@ the model on:
   and 93% to 96% hold a tree of some age, by district;
 - canopy, sidewalk shade and felt heat are therefore **expected values** for 2040.
 
-The trees stand in the same places. Today's trees are left exactly as they are.
+The trees stand in the same places. This model leaves today's trees exactly as they are; since
+results `r14` a second model carries them to 2040 ([todays-trees-model.md](todays-trees-model.md)).
 
 ## The model
 
@@ -371,8 +372,8 @@ Tests: `pipeline/tests/test_growth.py`.
 
 ## What it does not do
 
-- **Today's trees.** They neither grow nor die in the results. A model for them was built on
-  Dec 22, 2026 and is switched off: [todays-trees-model.md](todays-trees-model.md). By the canopy
+- **Today's trees.** This model does not touch them. A second model carries them to 2040, on
+  since results `r14` (Dec 22, 2026): [todays-trees-model.md](todays-trees-model.md). By the canopy
   change measured from 2017 to 2021, it matters about as much as the planting.
 - **A range in stored results.** A build uses one case. The low and high cases and the choices
   set aside are in `canopy growth` only.

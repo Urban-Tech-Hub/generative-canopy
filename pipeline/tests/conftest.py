@@ -6,6 +6,8 @@ import dataclasses
 
 import numpy as np
 import pytest
+from canopy_pipeline import baseline as baseline_mod
+from canopy_pipeline import baseline_map
 from canopy_pipeline.config import load_config
 from canopy_pipeline.district import clear_cache
 from canopy_pipeline.grid import Grid
@@ -17,7 +19,9 @@ DID = "202"  # reuse a configured district id
 ALL_ON = {"street": 1, "public": 1, "private": 1, "paved": 1}
 
 
-def make_mini(store: LocalStore, cfg: dict) -> dict:
+def make_mini(store: LocalStore, cfg: dict, tree: tuple[float, float] = (70.0, 70.0)) -> dict:
+    """tree: where the district's one tree stands. The usual place is on a roof, where its
+    shade hardly counts; (100, 80) is open ground in the park."""
     grid = Grid(-120.0, -120.0, 2.0, 120, 120)
     _ny, _nx = grid.shape
     xs, ys = grid.centers()
@@ -34,9 +38,9 @@ def make_mini(store: LocalStore, cfg: dict) -> dict:
     ground = height <= 0.5
     park = ground & ~road & ~sidewalk & (X > 40) & (Y > 40)
     canopy = np.zeros(grid.shape, bool)
-    canopy[(X - 70) ** 2 + (Y - 70) ** 2 < 8**2] = True
+    canopy[(X - tree[0]) ** 2 + (Y - tree[1]) ** 2 < 8**2] = True
     in_aoi = np.ones(grid.shape, bool)
-    trees = {"x": np.array([70.0]), "y": np.array([70.0]), "h": np.array([12.0]), "r": np.array([8.0])}
+    trees = {"x": np.array([tree[0]]), "y": np.array([tree[1]]), "h": np.array([12.0]), "r": np.array([8.0])}
     suns = design_day_positions(cfg, 40.81, -73.89)
 
     base_full = baseline_shade(grid, height, trees, suns, cfg)
@@ -100,15 +104,34 @@ def make_mini(store: LocalStore, cfg: dict) -> dict:
     write_json(store, pp + "meta.json", meta)
     write_json(store, dp + "meta.json", meta)
     write_array(store, dp + "shade_base.u8", base_sw)
-    return {"grid": grid, "meta": meta, "sw_cells": sw_cells, "base_full": base_full}
+    return {"grid": grid, "meta": meta, "sw_cells": sw_cells, "base_full": base_full, "height": height,
+            "trees": trees, "suns": suns}
+
+
+def add_then(store: LocalStore, cfg: dict, info: dict) -> dict:
+    """Give the mini district its shade for today's trees in the horizon year, as the district
+    build does (scripts/build_app_data.py write_then), for a config with baseline.model on. Its
+    one tree stands in the park."""
+    b = baseline_mod.active(cfg)
+    classes = [c["id"] for c in cfg["landClasses"]]
+    cls = np.full(len(info["trees"]["x"]), classes.index("park"), np.uint8)
+    then, rows = baseline_map.crowns_then(info["grid"], info["trees"], cls, classes, b, DID)
+    full = baseline_shade(info["grid"], info["height"], then, info["suns"], cfg)
+    hours = cfg["hours"]
+    win = [hours.index(h) for h in hours if cfg["heatWindow"]["from"] <= h <= cfg["heatWindow"]["to"]]
+    write_npz(store, baseline_map.key(cfg, DID), base_sw=full.reshape(len(hours), -1)[:, info["sw_cells"]],
+              base_win=full[win], signature=np.str_(baseline_map.signature(cfg, b, DID)))
+    return {"trees": then, "rows": rows, "full": full}
 
 
 @pytest.fixture()
 def cfg():
-    """The config with the fixed rule (one 27 ft crown, every tree alive), which most tests reason
-    from. The growth model, on in config/app.json since r10, is turned on by the tests about it
-    (test_growth.py: growth.with_model)."""
-    return {**(c := load_config()), "growth": {**c.get("growth", {}), "model": "fixed"}}
+    """The config with the fixed rules (one 27 ft crown, every tree alive, today's trees as
+    they are), which most tests reason from. The growth model, on in config/app.json since r10,
+    and the model for today's trees, on since r14, are turned on by the tests about them
+    (growth.with_model, baseline.with_model)."""
+    c = load_config()
+    return {**c, "growth": {**c.get("growth", {}), "model": "fixed"}, "baseline": {**c.get("baseline", {}), "model": "fixed"}}
 
 
 def with_goal(cfg: dict, pct: float) -> dict:

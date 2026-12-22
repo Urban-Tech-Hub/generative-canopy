@@ -8,7 +8,7 @@ from canopy_pipeline.district import load_district
 from canopy_pipeline.run import run_all
 from canopy_pipeline.select import parts
 
-from .conftest import DID, scenario
+from .conftest import DID, add_then, scenario
 
 ROW = {"acres": 100.0, "canopy2017": 20.0, "canopy2021": 22.0, "gained": 6.0, "lost": 4.0}
 
@@ -22,8 +22,8 @@ def setting(b, **changes):
     return {**b, **{k: {**b[k], **v} for k, v in changes.items()}}
 
 
-def test_off_by_default_and_named_in_the_config(cfg):
-    assert B.model_name(load_config()) == B.FIXED and B.active(cfg) is None
+def test_named_in_the_config_and_can_be_switched_off(cfg):
+    assert B.model_name(load_config()) == "trend-2040-v1" and B.active(cfg) is None
     on = B.with_model(cfg)
     assert B.active(on)["model"] == B.load_baseline()["model"] == "trend-2040-v1"
     assert B.active(B.with_model(on, on=False)) is None
@@ -107,10 +107,12 @@ def test_new_trees_count_on_ground_still_open(b):
 
 def test_a_build_with_the_model_on(mini, cfg):
     """Today's canopy is carried forward, new trees add a little less, and a setting with no
-    trees shows today's trees in the horizon year. Trees, shade and heat do not change."""
-    store, _ = mini
+    trees shows today's trees in the horizon year. The trees planted do not change. (Shade and
+    heat: test_baseline_map.py.)"""
+    store, info = mini
     off = run_all(store, cfg, scenario(), mode="precompute")
     on_cfg = {**B.with_model(cfg), "resultsVersion": cfg["resultsVersion"] + "-baseline"}
+    add_then(store, on_cfg, info)
     on = run_all(store, on_cfg, scenario(), mode="precompute")
     assert "baseline" not in off and off["engines"]["baseline"] == B.FIXED
     block, b = on["baseline"], B.active(on_cfg)
@@ -128,8 +130,7 @@ def test_a_build_with_the_model_on(mini, cfg):
     for sid, p in on["parts"]["switches"].items():
         assert p["canopyPts"] == pytest.approx(kept * off["parts"]["switches"][sid]["canopyPts"])
     assert [c["id"] for c in block["byClass"]] == list(b["measured"]["districts"][DID])
-    assert on["trees"] == off["trees"] and on["shade"]["windowAfter"] == off["shade"]["windowAfter"]
-    assert on["heat"] == off["heat"]
+    assert on["trees"] == off["trees"]
     none = run_all(store, on_cfg, scenario(strategies={}), mode="precompute")
     assert none["trees"]["new"] == 0 and none["canopy"]["afterPct"] == pytest.approx(block["pct"])
     dd = load_district(store, on_cfg, DID)

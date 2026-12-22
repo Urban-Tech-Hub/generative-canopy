@@ -127,6 +127,8 @@ export interface AppConfig {
   synthetic: boolean;
   syntheticNotice: string;
   assumptions: { short: string; dataYears: string };
+  /** What happens to today's trees in the results: "fixed" (held as they are) or the model's name. */
+  baseline?: { model: string };
   delivery: { onDemand: boolean };
   defaultView: View;
   designDay: { date: string; timezone: string; utcOffsetHours: number; label: string };
@@ -202,6 +204,8 @@ export interface DistrictMeta {
     parts?: Pick<Parts, "goalPct" | "switches" | "all">;
   };
   canopyGoal: CanopyGoal;
+  /** With the files for today's trees in the model's year built (scripts/build_app_data.py): which model and year. */
+  then?: { model: string; year: number; signature: string };
   placeSources?: Record<string, string>; // per place layer: "synthetic: ...", "approximate: ..." or "fetched: ..."
   componentSources?: Record<string, string>;
   boundary: MultiPolygonDm;
@@ -238,11 +242,15 @@ export interface DistrictData {
   ground: { road: MultiPolygonDm[]; sidewalk: MultiPolygonDm[]; plaza: MultiPolygonDm[]; park: MultiPolygonDm[] };
   lots: { classes: string[]; c: number[]; p: MultiPolygonDm[]; pc?: number[] };
   trees: { x: number[]; y: number[]; h: number[]; r: number[]; in?: number[] };
+  /** With config baseline.model on: today's trees at their simulated height and crown radius in the model's year (decimeters, same order as trees). */
+  treesThen: { h: number[]; r: number[] } | null;
   places: { layers: string[]; components: string[]; features: PlaceFeature[] };
   context: CityContext | null;
   sidewalk: Uint32Array; // flat 2 m grid cells, row 0 = south
   sidewalkNear: Uint8Array; // bit k = within reach of priority component k
   shadeBase: Uint8Array; // [hour][sidewalk cell] 0..255
+  /** With config baseline.model on: the same with today's trees at their size in the model's year, which the new trees' shade is added to. */
+  shadeThen: Uint8Array | null;
   heatCells: Uint32Array; // flat 10 m grid cells
   heatBase: Uint8Array; // felt heat per heat cell, 0..255 over heatDisplay.standinRangeC
 }
@@ -272,6 +280,7 @@ export interface WhoGroupRow {
 export interface Parts {
   goalPct: number;
   todayPct: number;
+  todaysTreesPct?: number; // with config baseline.model on: today's trees in the model's year, no new tree
   switches: Record<string, { trees: number; canopyPts: number }>;
   all: { trees: number; canopyPct: number; reached: boolean };
 }
@@ -297,6 +306,9 @@ export interface Summary {
     windowToday: number;
     windowAfter: number;
     newlyShadedM2ByHour: number[];
+    /** With config baseline.model on: today's trees in the model's year, with no new tree. */
+    windowTodaysTrees?: number;
+    todaysTreesByHour?: number[];
     nearPriority: { id: string; label: string; sidewalkM2: number; today: number | null; after: number | null }[];
     /** Near any priority place, all priorities together: the headline of the Priorities step. */
     nearAnyPriority: { sidewalkM2: number; today: number | null; after: number | null };
@@ -319,7 +331,20 @@ export interface Summary {
   };
   whoPlants: WhoPlantsRow[];
   whoGroups: { groups: WhoGroupRow[]; publicShare: number };
-  engines: { select: string; growth?: string; shade: string; heat: string; heatNote?: string };
+  engines: { select: string; growth?: string; baseline?: string; shade: string; heat: string; heatNote?: string };
+  /** With config baseline.model on: today's trees carried to the model's year (docs/app/todays-trees-model.md). */
+  baseline?: {
+    model: string;
+    year: number;
+    method: string;
+    measured: { fromYear: number; toYear: number };
+    plantedShare: number;
+    todayPct: number;
+    pct: number; // today's trees in the model's year, with no new tree
+    changePts: number;
+    newTreesKept: number; // the share of a new tree's canopy that falls on ground still open then
+    byClass: { id: string; label: string; acres: number; todayPct: number; pct: number }[];
+  };
   /** With the growth model on: its settings and what they give for this setting's trees. */
   growth?: GrowthAssumptions & {
     treesPlanted: number;

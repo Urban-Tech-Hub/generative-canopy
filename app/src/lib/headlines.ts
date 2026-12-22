@@ -34,6 +34,36 @@ export function noTreesNote(s: Pick<Summary, "trees" | "strategies">): string | 
   return "There are no plantable sites of this kind here, so no trees are added.";
 }
 
+/**
+ * Whether the results are simply today's: no new trees, and today's trees held as they are. With
+ * the model for today's trees on (summary.baseline) a setting with no new trees still differs
+ * from today, so its figures are given as a change like any other.
+ */
+export function sameAsToday(s: Pick<Summary, "trees" | "baseline">): boolean {
+  return s.trees.new <= 0 && !s.baseline;
+}
+
+/**
+ * With the model for today's trees on: what they come to on their own, and where that comes
+ * from, as sentences that follow the tree-cover figures. Empty with the model off.
+ */
+export function todaysTreesLine(s: Pick<Summary, "baseline">): string {
+  const b = s.baseline;
+  if (!b) return "";
+  const moved = Math.abs(b.changePts) < 0.05 ? "stay at" : b.changePts > 0 ? "grow to" : "fall to";
+  return (
+    ` With no new trees, today’s trees ${moved} ${pct1(b.pct)} by ${b.year}: their canopy is carried forward by the gain and loss ` +
+    `measured between the ${b.measured.fromYear} and ${b.measured.toYear} lidar flights on each kind of land.`
+  );
+}
+
+/** With the model for today's trees on: sidewalk shade with today's trees alone, for the line under the shade figure. Null with it off. */
+export function todaysTreesShade(s: Pick<Summary, "baseline" | "shade">): string | null {
+  const v = s.shade.windowTodaysTrees;
+  if (!s.baseline || v === undefined) return null;
+  return `With today’s trees alone: ${pct0(v * 100)} by ${s.baseline.year}.`;
+}
+
 /** Points of canopy, the way the title card says them: whole points, tenths below one. */
 export function points(pts: number): string {
   if (pts < 0.95) return `${Math.max(0.1, pts).toFixed(1)} points`;

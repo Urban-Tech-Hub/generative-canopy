@@ -1,10 +1,12 @@
 # Today's trees in 2040
 
-As of Dec 22, 2026. A first version. It is built and tested, and it is **off**: config
-`baseline.model` is `fixed`, so stored results `r12` and the app are unchanged.
+As of Dec 22, 2026. A first version, **on since results `r14`** (config `baseline.model` is
+`trend-2040-v1`). Tree cover, shade and heat all count today's trees as the model has them in
+2040. The owner chose the method and to switch it on (Dec 22, 2026); one setting is still open
+(see [Decisions](#decisions-for-the-owner)).
 
-Code: `pipeline/src/canopy_pipeline/baseline.py`. Settings and measured inputs:
-`config/baseline.json`. It follows [ufp-alignment-plan.md](ufp-alignment-plan.md) ("Today's
+Code: `pipeline/src/canopy_pipeline/baseline.py` (areas) and `baseline_map.py` (the map that
+shade and heat use). Settings and measured inputs: `config/baseline.json`. It follows [ufp-alignment-plan.md](ufp-alignment-plan.md) ("Today's
 trees", and Phase 4), at the one year the tool simulates, 2040.
 
 - [Why](#why)
@@ -12,16 +14,18 @@ trees", and Phase 4), at the one year the tool simulates, 2040.
 - [What was measured](#what-was-measured)
 - [Results](#results)
 - [How it joins the new trees](#how-it-joins-the-new-trees)
+- [Shade and heat: today's trees on the map](#shade-and-heat-todays-trees-on-the-map)
 - [What it leaves out](#what-it-leaves-out)
 - [Decisions for the owner](#decisions-for-the-owner)
 - [Running it](#running-it)
-- [Switching it on](#switching-it-on)
+- [After a change to the settings](#after-a-change-to-the-settings)
 
 ## Why
 
-The growth model ([growth-model.md](growth-model.md)) grows the trees the tool plants. Today's
-trees are held exactly as the 2021 survey found them: none grows and none dies. So a figure such
-as "13.0% in 2040" for Bronx 2 is today's 10.0% unchanged, plus new trees at their 2040 size.
+The growth model ([growth-model.md](growth-model.md)) grows the trees the tool plants. Up to
+results `r12`, today's trees were held exactly as the 2021 survey found them: none grew and none
+died. So a figure such as "13.0% in 2040" for Bronx 2 was today's 10.0% unchanged, plus new
+trees at their 2040 size.
 
 That leaves out most of the change. Between the 2017 and 2021 lidar flights, with no help from
 this tool, canopy rose from 8.5% to 10.0% in Bronx 2, from 17.1% to 18.6% in Brooklyn 5 and
@@ -135,15 +139,16 @@ What stands out:
 
 ## Results
 
-Canopy in 2040 with all four switches on. The first row is the tool as it is. "New trees add"
-is the growth model as decided (results `r12`). From `uv run canopy baseline --markdown`.
+Canopy in 2040 with all four switches on. The first row is the tool up to results `r12`; the
+second is what it shows now. "New trees add" is the growth model as decided. From
+`uv run canopy baseline --markdown`.
 
 **Bronx 2**
 
 | Today's trees | Their canopy in 2040 | Change | New trees add, all four switches | Canopy in 2040 |
 |---|---:|---:|---:|---:|
-| Held as they are (in use) | 10.0% | +0.0 | +3.0 | 13.0% |
-| Model as set | 13.3% | +3.3 | +2.9 | 16.1% |
+| Held as they are (up to `r12`) | 10.0% | +0.0 | +3.0 | 13.0% |
+| Model as set (in use) | 13.3% | +3.3 | +2.9 | 16.1% |
 | One change: all the measured gain counted | 14.5% | +4.5 | +2.8 | 17.3% |
 | One change: net change continues as a straight line | 15.2% | +5.2 | +2.8 | 18.0% |
 | One change: new trees' canopy added in full | 13.3% | +3.3 | +3.0 | 16.2% |
@@ -153,8 +158,8 @@ is the growth model as decided (results `r12`). From `uv run canopy baseline --m
 
 | Today's trees | Their canopy in 2040 | Change | New trees add, all four switches | Canopy in 2040 |
 |---|---:|---:|---:|---:|
-| Held as they are (in use) | 18.6% | +0.0 | +2.3 | 21.0% |
-| Model as set | 22.1% | +3.5 | +2.2 | 24.3% |
+| Held as they are (up to `r12`) | 18.6% | +0.0 | +2.3 | 21.0% |
+| Model as set (in use) | 22.1% | +3.5 | +2.2 | 24.3% |
 | One change: all the measured gain counted | 23.9% | +5.3 | +2.2 | 26.1% |
 | One change: net change continues as a straight line | 23.7% | +5.1 | +2.2 | 25.9% |
 | One change: new trees' canopy added in full | 22.1% | +3.5 | +2.3 | 24.4% |
@@ -164,8 +169,8 @@ is the growth model as decided (results `r12`). From `uv run canopy baseline --m
 
 | Today's trees | Their canopy in 2040 | Change | New trees add, all four switches | Canopy in 2040 |
 |---|---:|---:|---:|---:|
-| Held as they are (in use) | 15.3% | +0.0 | +1.8 | 17.1% |
-| Model as set | 16.6% | +1.3 | +1.7 | 18.4% |
+| Held as they are (up to `r12`) | 15.3% | +0.0 | +1.8 | 17.1% |
+| Model as set (in use) | 16.6% | +1.3 | +1.7 | 18.4% |
 | One change: all the measured gain counted | 18.1% | +2.7 | +1.7 | 19.8% |
 | One change: net change continues as a straight line | 17.1% | +1.8 | +1.7 | 18.9% |
 | One change: new trees' canopy added in full | 16.6% | +1.3 | +1.8 | 18.4% |
@@ -173,7 +178,7 @@ is the growth model as decided (results `r12`). From `uv run canopy baseline --m
 
 Read across the three districts:
 
-| All four switches | Today | Today's trees in 2040 | New trees add | Canopy in 2040 | Now shown |
+| All four switches | Today | Today's trees in 2040 | New trees add | Canopy in 2040 | Shown up to `r12` |
 |---|---:|---:|---:|---:|---:|
 | Bronx 2 | 10.0% | 13.3% (+3.3) | +2.9 | 16.1% | 13.0% |
 | Brooklyn 5 | 18.6% | 22.1% (+3.5) | +2.2 | 24.3% | 21.0% |
@@ -200,19 +205,79 @@ With the model on, the canopy of a setting in 2040 is
   Queens 4. This treats the spread of today's canopy as even across open ground, which it is not:
   it happens at crown edges, and new sites are spaced away from today's trees. `newTrees.overlap`
   `none` adds the new canopy in full; the difference is 0.1 point.
-- A setting with **no switches on** shows today's trees in 2040, not today's canopy.
+- A setting with **no new trees** shows today's trees in 2040, not today's canopy.
 
 In stored results: `summary.json` gains a `baseline` block (model, year, method, today's canopy,
 today's trees in 2040, the change, the share of new canopy kept, and the same by kind of land);
 `canopy.afterPct`, `canopy.allPct`, `goal` and each switch's points in `parts` include it;
 `parts.todaysTreesPct` is the figure with no new tree. `engines.baseline` names the model.
 
+## Shade and heat: today's trees on the map
+
+The model above gives areas: so many acres of canopy on each kind of land in 2040. Shade and
+felt heat need a map of crowns. `baseline_map.py` makes one in the simplest way that agrees with
+those areas. It is a simulation, not a forecast of any one tree:
+
+- Every tree standing today keeps its place.
+- The crowns on one kind of land are all made wider, or narrower, by the same ratio. The ratio
+  is found by trial so that the crowns, as the shade engine draws them, together cover the area
+  the model gives for that kind of land. Crowns overlap, so the ratio is more than the square
+  root of the change in area.
+- A tree whose crown widens grows taller by the same ratio, up to 25 m (`map.heightCapM`). A
+  tree already taller keeps its height, and so does a tree whose crown narrows.
+- Crown radius stays between 0.8 and 16 m, the limits the district build puts on today's crowns.
+- Trees in the 300 m buffer outside the district line get the district's ratios.
+
+For example, street trees: canopy × 1.54 in Bronx 2 needs crowns 1.29 times as wide; × 1.39 in
+Brooklyn 5, 1.22 times; × 1.21 in Queens 4, 1.12 times. On house lots in Brooklyn 5 and Queens 4,
+where canopy falls to 0.90 of today's, crowns are drawn 0.94 times as wide.
+
+The district build draws these crowns' shadows exactly as it draws today's, and stores the
+result beside today's shade (`pipeline-data/<v>/<cd>/then.npz`; for the browser
+`shade_then.u8` and `trees_then.json`). The file carries a signature of the settings it was made
+with, and the pipeline refuses one made with other settings. Then, for every setting:
+
+- **Shade** starts from the shade of today's trees in 2040, and the new trees are added to it.
+  The stored changed cells (`shade_pos.u32`, `shade_after.u8`) are against that shade, not
+  today's. `summary.json` gives `shade.windowTodaysTrees` and `shade.todaysTreesByHour`: sidewalk
+  shade with today's trees alone in 2040.
+- **Heat** is computed from the whole change in shade since today: what today's trees do by
+  2040 and what the new trees add. The surface mix under the heat engine (how much of each cell
+  is green) is not changed.
+- A setting with **no new trees** still differs from today in shade and heat.
+
+Sidewalk in shade, 1 to 5 p.m., and the district's average felt heat:
+
+| | Shade today | Today's trees alone, 2040 | All four switches, 2040 | Up to `r12` | Heat, all four | Up to `r12` |
+|---|---:|---:|---:|---:|---:|---:|
+| Bronx 2 | 33.4% | 39.1% | 41.1% | 35.6% | 1.7 °F cooler | 1.0 °F |
+| Brooklyn 5 | 34.9% | 39.7% | 41.5% | 36.9% | 1.5 °F cooler | 0.7 °F |
+| Queens 4 | 35.0% | 37.6% | 39.5% | 36.9% | 0.9 °F cooler | 0.5 °F |
+
+Shade and heat are still the stand-in engines (geometric shade, synthetic heat), so these are
+figures to judge the tool by, not findings.
+
+In the app: with new trees on the map, today's trees are drawn at their simulated 2040 size
+(hover gives both sizes); "Hold to see today" shows them as they are. The tree cover bar has
+three parts (today, today's trees by 2040, with the new trees). Shade says what today's trees
+alone come to. The opening panel, with no switch on, says what today's trees come to by 2040.
+
 ## What it leaves out
 
-- **Shade and heat.** The model gives areas, not a map. Shade and felt heat still see today's
-  trees exactly as they stand, so with the model on the canopy figure counts their growth and
-  the shade and heat figures do not. Growing today's crowns on the map is a separate, larger job
-  (see "Decisions").
+- **Where the new canopy really is.** On the map all of the change is drawn as wider or
+  narrower crowns on the trees that stand today. Canopy gained where no tree stands today
+  (seedlings, trees the City plants) has no place of its own, and canopy lost is not drawn as
+  trees removed. District totals agree with the model; a single block may not.
+- **The count of canopy and the map are two measures.** Tree cover comes from the areas (the
+  canopy map), shade from crowns drawn as discs. They are made to change by the same factor on
+  each kind of land, not to be the same picture.
+- **Where trees are placed.** Planting sites and their scores still use today's shade and
+  today's canopy. A site is not dropped because a neighbour's crown grows over it; the tree
+  cover figure allows for that overlap as a share (see above), the map does not.
+- **A Technion drop.** The shade of today's trees in 2040 is drawn by the build's own geometric
+  engine. If today's shade is replaced by the lab's model, the 2040 shade needs the lab's model
+  run on the 2040 crowns; the build skips its consistency check for such a district and the
+  files should not be used until then.
 - **Noise in the measured gain and loss.** Lidar noise, crown edges that moved and pruning all
   show up as both gain and loss, by about the same area. Net change is reliable; a loss rate
   here is not a tree-removal rate. In the `trend` method the extra churn pulls the projection
@@ -231,15 +296,16 @@ today's trees in 2040, the change, the share of new canopy kept, and the same by
 
 ## Decisions for the owner
 
-Each is one named setting, and none is made yet. The settings as they stand are proposals.
+Put to the owner on a review page on Dec 22, 2026.
 
-1. **How the measured change is carried to 2040**: `trend` (as set, levels off, cautious),
-   `line` (straight line, higher), or keep holding today's canopy.
-2. **Whether new planting is left out of the gain**: 12% left out (as set), or all the measured
-   gain counted. Counting it all adds 1.2 to 1.8 points.
-3. **Whether to switch it on before shade and heat can follow.** On now: the canopy figure for
-   2040 counts today's trees and says shade and heat do not. Later: wait until today's crowns
-   can also be grown on the map.
+1. **How the measured change is carried to 2040.** Decided Dec 22, 2026: `trend`, the same
+   share lost and the same area gained every year.
+2. **Whether new planting is left out of the gain.** Open. It is set to leave 12% out. The owner
+   asked for a fuller explanation before deciding. Counting all the measured gain adds 1.2 to
+   1.8 points of canopy.
+3. **Whether to switch it on before shade and heat can follow.** Decided Dec 22, 2026: switch
+   it on, and compute every outcome from the full canopy of 2040, by simulation for now. That is
+   the map described above.
 
 ## Running it
 
@@ -248,15 +314,20 @@ uv run canopy baseline [--district 202] [--markdown]     # the tables on this pa
 uv run python scripts/baseline_inputs.py --package package   # re-measure from the data package
 ```
 
-Tests: `pipeline/tests/test_baseline.py`.
+Tests: `pipeline/tests/test_baseline.py` (areas) and `test_baseline_map.py` (crowns, shade and
+heat).
 
-## Switching it on
+## After a change to the settings
 
-1. Set `baseline.model` to `trend-2040-v1` in `config/app.json` and bump `resultsVersion`: the
-   model is not part of a setting's hash.
-2. `uv run python scripts/build_app_data.py --stats-only`, then `uv run canopy precompute`.
-3. Change the app in the same commit. At least: the detail panel sentence and the tree cover
-   bar (today, today's trees in 2040, new trees); the state with no switches on, which now shows
-   a 2040 figure; the line under every result ("Today's trees ... stay as they are" is no longer
-   true for canopy, and still true for shade and heat); About and About the data (the canopy
-   change map has a new use).
+The model is not part of a setting's hash, and the shade of today's trees in 2040 is a district
+file. After any change to `config/baseline.json`:
+
+1. Bump `resultsVersion` in `config/app.json`.
+2. `uv run python scripts/build_app_data.py --todays-trees [--package DIR]`: redraws today's
+   crowns and their shade for the districts already built (a few seconds each), after checking
+   that the package reproduces the district's shade today. It needs the data package. A full
+   build writes the same files.
+3. `uv run canopy precompute`, then deploy the data and the app together.
+
+To switch the model off, set `baseline.model` to `fixed` and bump `resultsVersion`; the app
+follows the stored results and the config.

@@ -1,11 +1,11 @@
 {
-  "_about": "What happens to today's trees by one year (pipeline/src/canopy_pipeline/baseline.py, docs/app/todays-trees-model.md). The model is off unless config/app.json baseline.model names it; with it on, the canopy the tool reports for the horizon year is today's canopy carried forward by the change measured between two lidar flights, plus the new trees. Shade and heat do not use it: they still see today's trees as they stand. The block measured is written by scripts/baseline_inputs.py; edit the others by hand. Changing anything here changes results, so it needs a new resultsVersion in config/app.json.",
+  "_about": "What happens to today's trees by one year (pipeline/src/canopy_pipeline/baseline.py, docs/app/todays-trees-model.md). The model is off unless config/app.json baseline.model names it; with it on, the canopy the tool reports for the horizon year is today's canopy carried forward by the change measured between two lidar flights, plus the new trees. Shade and heat follow it through a simulated map of today's crowns in that year (the map block). The block measured is written by scripts/baseline_inputs.py; edit the others by hand. Changing anything here changes results, so it needs a new resultsVersion in config/app.json.",
   "model": "trend-2040-v1",
   "horizonYear": 2040,
   "_horizonYear": "The same year as config/growth.json horizonYear. The tool simulates one year (decided Dec 15, 2026).",
   "projection": {
     "method": "trend",
-    "_method": "Proposed, not yet decided by the owner. trend: each year a kind of land loses the same share of its canopy and gains the same area as it did per year between the two flights (the method of docs/app/ufp-alignment-plan.md, 'Today's trees'); canopy levels off where the two balance. line: the net change per year between the two flights continues unchanged. hold: today's canopy stays as it is, which is what the tool does with the model off.",
+    "_method": "Decided by the owner, Dec 22, 2026: trend. trend: each year a kind of land loses the same share of its canopy and gains the same area as it did per year between the two flights (the method of docs/app/ufp-alignment-plan.md, 'Today's trees'); canopy levels off where the two balance. line: the net change per year between the two flights continues unchanged. hold: today's canopy stays as it is, which is what the tool does with the model off.",
     "_methods": [
       "trend",
       "line",
@@ -14,7 +14,15 @@
   },
   "gain": {
     "plantedShare": 0.12,
-    "_plantedShare": "Proposed, not yet decided by the owner. The share of the measured gain that came from trees planted between the flights, taken off the yearly gain because the tool counts new planting itself. docs/app/ufp-alignment-plan.md gives 10 to 13% citywide; the figure was not re-derived here. 0 counts all the measured gain."
+    "_plantedShare": "Set, not yet decided: the owner asked for a fuller explanation (Dec 22, 2026). The share of the measured gain that came from trees planted between the flights, taken off the yearly gain because the tool counts new planting itself. docs/app/ufp-alignment-plan.md gives 10 to 13% citywide; the figure was not re-derived here. 0 counts all the measured gain."
+  },
+  "map": {
+    "_about": "How today's trees are drawn in the horizon year so that shade and heat can follow (pipeline/src/canopy_pipeline/baseline_map.py). A simulation: every tree standing today keeps its place, and the crowns on one kind of land are all made wider or narrower by the same ratio, so that together they cover the area the model gives for that kind of land.",
+    "crowns": "scaled",
+    "crownRadiusM": [0.8, 16],
+    "_crownRadiusM": "The narrowest and widest crown radius drawn, the same limits the district build puts on today's crowns.",
+    "heightCapM": 25,
+    "_heightCapM": "A tree whose crown widens grows taller by the same ratio, up to this height (about the height of the tallest 1 in 50 trees in the three districts today). A tree already taller keeps its height, and so does a tree whose crown narrows."
   },
   "newTrees": {
     "overlap": "open_ground",

@@ -4,7 +4,7 @@ two lidar flights (docs/app/todays-trees-model.md, config/baseline.json).
 The growth model (growth.py) is about the trees the tool plants. This one is about the canopy
 that is already there. For each kind of land in a district it takes the canopy gained and
 lost between 2017 and 2021 and carries today's canopy forward to the horizon year. It gives
-areas, not a map: shade and heat still see today's trees as they stand.
+areas, not a map: baseline_map.py turns them into the crowns that shade and heat use.
 
 The model is off unless config baseline.model names it. With it on, the canopy the tool
 reports for a setting is
