@@ -1,0 +1,387 @@
+{
+  "_about": "Growth and survival of new trees, fixed at one year (pipeline/src/canopy_pipeline/growth.py, docs/app/growth-model.md). The model is off unless config/app.json growth.model names it; with it on, canopy and shade are computed with every new tree at its crown in horizonYear, weighted by the chance it is alive. Every number here carries its source. The blocks equations and classMix are written by scripts/growth_inputs.py; edit the others by hand. Changing anything here changes results, so it needs a new resultsVersion in config/app.json.",
+  "model": "growth-2040-v1",
+  "horizonYear": 2040,
+  "_horizonYear": "The one year the tool simulates (decided Dec 15, 2026): the date of the Urban Forest Plan's 30% goal. There is no second horizon.",
+  "planting": {
+    "_about": "Decided by the owner on Dec 21, 2026: planting spread over 2027 to 2034. When the trees go in the ground. The tool models no schedule, so this is one stated assumption: an equal share of the trees is planted in each year from firstYear to lastYear, and each tree's planting year is fixed by its position. 2027 to 2034 is the span of NYC Parks' nine-year program, so trees are 6 to 13 years old in 2040. The choices set aside: every tree in 2030 (firstYear and lastYear 2030), or a spread over 2027 to 2030.",
+    "firstYear": 2027,
+    "lastYear": 2034
+  },
+  "replacement": {
+    "_about": "Decided by the owner on Dec 21, 2026: next_year. What happens when a new tree dies. none: it is not replaced, so a site's tree counts by its chance of being alive. next_year: a tree that dies is replaced the following year with a new young tree, so a site holds a tree of some age, or is empty for the one year between. NYC Parks' planting contracts carry a guarantee, so the truth lies between the two. The mode applies to every site type, yards and parking lots included, where nobody is obliged to replant.",
+    "mode": "next_year",
+    "_options": ["none", "next_year"]
+  },
+  "growth": {
+    "_about": "Decided by the owner on Dec 21, 2026: observed, the more conservative rate from the literature. How fast a new tree grows. fitted: trunk diameter by age from the USDA Urban Tree Database equations for the Northeast, whose reference city is Queens. observed: trunk diameter grows observedDbhCmPerYear every year, the mean measured on NYC street trees. Both feed the same USDA equations from trunk diameter to crown diameter and height. A site type may name its own curve (siteTypes[].curve). A check against trees NYC Parks planted in the three districts (scripts/growth_check.py, docs/app/growth-model.md) measured 1.0 cm a year, nearer the fitted curves; observed was chosen as the cautious case.",
+    "curve": "observed",
+    "_options": ["fitted", "observed"],
+    "plantingDbhCm": 5.0,
+    "_plantingDbhCm": "Trunk diameter of a tree on the day it is planted. An assumption from docs/app/ufp-alignment-plan.md: NYC Parks plants at 2.5 to 3.5 inch caliper (NYC Parks, Street Tree Planting Standards, 2026), larger than the equations' year-0 tree, so each fitted curve starts at the age where it reaches this diameter (1 to 3 years in).",
+    "observedDbhCmPerYear": 0.7,
+    "_observedDbhCmPerYear": "Mean trunk growth of 126,362 NYC street trees between the 2005 and 2015 censuses: Mailloux et al. (2024), PLoS ONE 19(7): e0304447, as quoted in docs/app/ufp-alignment-plan.md. Not re-read for this file."
+  },
+  "survival": {
+    "_about": "Chance a new tree is alive t years after planting: (1 - early x factor)^min(t, earlyYears) x (1 - later x factor)^max(t - earlyYears, 0). The two-phase form of Hilbert et al. (2019), Arboriculture & Urban Forestry 45(5), and of the Million Trees LA projection (McPherson et al. 2011). factor is the site type's mortalityFactor. The three cases and their bases are from docs/app/ufp-alignment-plan.md; the papers were not re-read for this file. The build uses case; the other two give the range.",
+    "case": "central",
+    "earlyYears": 5,
+    "cases": {
+      "low": {
+        "early": 0.03,
+        "later": 0.01,
+        "basis": "City of Toronto 2025 Tree Planting Survival Study; best cases in Roman et al. (2015); near the lower quartile in Hilbert et al. (2019)"
+      },
+      "central": {
+        "early": 0.05,
+        "later": 0.02,
+        "basis": "Fits NYC's record: 74% of street trees planted 1999 to 2003 alive after 8 to 9 years (Lu et al. 2010, Cities and the Environment 3(1): 5)"
+      },
+      "high": {"early": 0.09, "later": 0.04, "basis": "Upper quartile in Hilbert et al. (2019)"}
+    }
+  },
+  "siteTypes": [
+    {
+      "id": "street",
+      "label": "Street tree, what it fronts not known",
+      "mortalityFactor": 1.0,
+      "basis": "The survival cases are fitted to all NYC street trees, so a street tree with no frontage gets no adjustment"
+    },
+    {
+      "id": "street_house",
+      "label": "Street tree fronting 1 to 2 family houses",
+      "mortalityFactor": 0.64,
+      "basis": "Lu et al. (2010), survival by land use, as derived in docs/app/ufp-alignment-plan.md"
+    },
+    {
+      "id": "street_multifamily",
+      "label": "Street tree fronting apartment buildings",
+      "mortalityFactor": 1.09,
+      "basis": "Lu et al. (2010), survival by land use, as derived in docs/app/ufp-alignment-plan.md"
+    },
+    {
+      "id": "street_industrial",
+      "label": "Street tree on an industrial street",
+      "mortalityFactor": 1.39,
+      "basis": "Lu et al. (2010), industrial, utility and parking, as derived in docs/app/ufp-alignment-plan.md"
+    },
+    {
+      "id": "street_commercial",
+      "label": "Street tree on a commercial street",
+      "mortalityFactor": 1.56,
+      "basis": "Lu et al. (2010), commercial, institutional and mixed, as derived in docs/app/ufp-alignment-plan.md"
+    },
+    {
+      "id": "public_grounds",
+      "label": "Parks, public housing campuses, schoolyards and other public sites",
+      "mortalityFactor": 1.0,
+      "basis": "No study found. Assumed equal to the street-tree record"
+    },
+    {
+      "id": "vacant_public",
+      "label": "Vacant public land",
+      "mortalityFactor": 1.7,
+      "basis": "Lu et al. (2010), open space and vacant, as derived in docs/app/ufp-alignment-plan.md"
+    },
+    {
+      "id": "yard",
+      "label": "Yard of a house or apartment building",
+      "plantedShare": 0.85,
+      "earlyRate": 0.066,
+      "basis": "Sacramento giveaway trees: 15% were never planted and 6.6% a year died in the first five years (Roman, Battles and McBride 2014, Landscape and Urban Planning 129: 22-31, as quoted in docs/app/ufp-alignment-plan.md). Evidence from another city. After year five the case's later rate applies. earlyRate is for the central case and scales with the case"
+    },
+    {
+      "id": "commercial_lot",
+      "label": "Commercial or institutional lot",
+      "mortalityFactor": 1.56,
+      "basis": "Lu et al. (2010), commercial, institutional and mixed, a street-tree figure applied to lots, as derived in docs/app/ufp-alignment-plan.md"
+    },
+    {
+      "id": "industrial_lot",
+      "label": "Industrial lot",
+      "mortalityFactor": 1.39,
+      "basis": "Lu et al. (2010), industrial, utility and parking, a street-tree figure applied to lots, as derived in docs/app/ufp-alignment-plan.md"
+    },
+    {
+      "id": "paved",
+      "label": "Paved ground opened up for planting",
+      "mortalityFactor": 1.39,
+      "basis": "A proxy: Lu et al. (2010), industrial, utility and parking. No study of survival on depaved ground or in parking lots was found (docs/app/ufp-alignment-plan.md)"
+    }
+  ],
+  "siteTypeOf": {
+    "_about": "A STAND-IN until the planting sites file says what each site fronts and what bed it has. Each site's type is read from what the tool knows today: its land class (config/app.json landClasses) and whether it stands on paved ground, which overrides the land class. Street trees all get the type street, because the file does not yet say what a street site fronts; street_house, street_multifamily, street_industrial, street_commercial and vacant_public are ready for when it does.",
+    "paved": "paved",
+    "byLandClass": {
+      "street": "street",
+      "park": "public_grounds",
+      "public_housing": "public_grounds",
+      "public_school": "public_grounds",
+      "other_public": "public_grounds",
+      "state_federal": "public_grounds",
+      "home": "yard",
+      "apartment": "yard",
+      "institution": "commercial_lot",
+      "commercial": "commercial_lot",
+      "industrial_other": "industrial_lot"
+    }
+  },
+  "sizeClasses": [
+    {"id": "large_fast", "label": "Large, fast", "species": ["ZESE", "QUPA"], "_species": "Japanese zelkova, pin oak"},
+    {"id": "large_moderate", "label": "Large, moderate", "species": ["PLAC", "TICO"], "_species": "London plane, littleleaf linden"},
+    {"id": "medium", "label": "Medium", "species": ["ACRU", "QURU"], "_species": "Red maple, northern red oak"},
+    {
+      "id": "narrow_small",
+      "label": "Narrow or small",
+      "species": ["GIBI", "PRSE2", "MA2"],
+      "_species": "Ginkgo, Kwanzan cherry, crabapple. The plan's table used ginkgo alone, which is about 2 ft narrower at 10 years. The oldest cherry measured was 28 years and the oldest crabapple 49; the horizon is far inside both"
+    }
+  ],
+  "_sizeClasses": "Four size classes in place of species, the method of the Million Trees LA projection (McPherson et al. 2011, Landscape and Urban Planning 99: 40-50). A class's crown diameter and height at an age are the plain averages over its species, each from the equations below. The classes and their species are from docs/app/ufp-alignment-plan.md. Honeylocust is left out of the curves (its fitted early growth, from 24 trees, is implausibly fast); Callery pear and Norway maple because NYC Parks no longer plants them.",
+  "speciesClass": {
+    "_about": "Which size class a species planted by NYC Parks counts in, used only to work out classMix. match is the start of the species name in the tree points (genusspecies); the longest match wins, so a species rule beats its genus. Three kinds of basis, strongest first: the species is one the class's curve is built from; the species has its own Queens curve in the equations below and goes to the class whose crown is nearest at 10 years after planting; or it has no Queens curve and is placed by its mature size, which is an assumption for a forester to check. A species no rule matches is left out of the mix.",
+    "rules": [
+      {"match": "Zelkova", "class": "large_fast", "basis": "a species the class's curve is built from"},
+      {"match": "Quercus palustris", "class": "large_fast", "basis": "a species the class's curve is built from"},
+      {"match": "Gleditsia", "class": "large_fast", "basis": "Queens curve: nearest class by crown at 10 years (31 ft, wider than any class)"},
+      {"match": "Fraxinus", "class": "large_fast", "basis": "Queens curve: nearest class by crown at 10 years (green ash, 20.5 ft)"},
+      {"match": "Acer saccharinum", "class": "large_fast", "basis": "Queens curve: nearest class by crown at 10 years (21.5 ft)"},
+      {"match": "Platanus", "class": "large_moderate", "basis": "a species the class's curve is built from"},
+      {"match": "Tilia cordata", "class": "large_moderate", "basis": "a species the class's curve is built from"},
+      {"match": "Tilia tomentosa", "class": "large_moderate", "basis": "Queens curve: nearest class by crown at 10 years (17.8 ft)"},
+      {"match": "Tilia", "class": "large_moderate", "basis": "the genus of a reference species"},
+      {"match": "Acer rubrum", "class": "medium", "basis": "a species the class's curve is built from"},
+      {"match": "Acer x freemanii", "class": "medium", "basis": "a red maple hybrid"},
+      {"match": "Quercus rubra", "class": "medium", "basis": "a species the class's curve is built from"},
+      {"match": "Quercus phellos", "class": "medium", "basis": "Queens curve: nearest class by crown at 10 years (16.9 ft)"},
+      {"match": "Quercus", "class": "medium", "basis": "other oaks: like red oak and willow oak, the two of the three Queens oak curves that agree"},
+      {"match": "Ulmus americana", "class": "medium", "basis": "Queens curve: nearest class by crown at 10 years (17.4 ft)"},
+      {"match": "Ulmus", "class": "medium", "basis": "other elms: like American elm"},
+      {"match": "Acer", "class": "medium", "basis": "other maples: like red maple"},
+      {"match": "Ginkgo", "class": "narrow_small", "basis": "a species the class's curve is built from"},
+      {"match": "Prunus", "class": "narrow_small", "basis": "a species the class's curve is built from"},
+      {"match": "Malus", "class": "narrow_small", "basis": "a species the class's curve is built from"},
+      {"match": "Liquidambar", "class": "narrow_small", "basis": "Queens curve: nearest class by crown at 10 years (12.9 ft)"},
+      {"match": "Acer saccharum", "class": "narrow_small", "basis": "Queens curve: nearest class by crown at 10 years (14.3 ft)"},
+      {"match": "Aesculus", "class": "narrow_small", "basis": "Queens curve: nearest class by crown at 10 years (horsechestnut, 11.5 ft)"},
+      {"match": "Pinus", "class": "narrow_small", "basis": "Queens curve: nearest class by crown at 10 years (white pine, 13.6 ft)"},
+      {"match": "Celtis", "class": "large_moderate", "basis": "assumed from mature size: no Queens curve; a large tree, put in the middle large class"},
+      {"match": "Gymnocladus", "class": "large_moderate", "basis": "assumed from mature size: no Queens curve; a large tree, put in the middle large class"},
+      {
+        "match": "Styphnolobium",
+        "class": "large_moderate",
+        "basis": "assumed from mature size: no Queens curve; a large tree, put in the middle large class"
+      },
+      {"match": "Sophora", "class": "large_moderate", "basis": "assumed from mature size: no Queens curve; a large tree, put in the middle large class"},
+      {"match": "Eucommia", "class": "large_moderate", "basis": "assumed from mature size: no Queens curve; a large tree, put in the middle large class"},
+      {
+        "match": "Liriodendron",
+        "class": "large_moderate",
+        "basis": "assumed from mature size: no Queens curve; a large tree, put in the middle large class"
+      },
+      {"match": "Metasequoia", "class": "large_moderate", "basis": "assumed from mature size: no Queens curve; a large tree, put in the middle large class"},
+      {"match": "Taxodium", "class": "large_moderate", "basis": "assumed from mature size: no Queens curve; a large tree, put in the middle large class"},
+      {"match": "Betula", "class": "large_moderate", "basis": "assumed from mature size: no Queens curve; a large tree, put in the middle large class"},
+      {"match": "Nyssa", "class": "large_moderate", "basis": "assumed from mature size: no Queens curve; a large tree, put in the middle large class"},
+      {"match": "Carya", "class": "large_moderate", "basis": "assumed from mature size: no Queens curve; a large tree, put in the middle large class"},
+      {"match": "Catalpa", "class": "large_moderate", "basis": "assumed from mature size: no Queens curve; a large tree, put in the middle large class"},
+      {"match": "Corylus", "class": "large_moderate", "basis": "assumed from mature size: no Queens curve; a large tree, put in the middle large class"},
+      {"match": "Fagus", "class": "large_moderate", "basis": "assumed from mature size: no Queens curve; a large tree, put in the middle large class"},
+      {"match": "Juglans", "class": "large_moderate", "basis": "assumed from mature size: no Queens curve; a large tree, put in the middle large class"},
+      {"match": "Carpinus", "class": "medium", "basis": "assumed from mature size: no Queens curve; a medium tree"},
+      {"match": "Koelreuteria", "class": "medium", "basis": "assumed from mature size: no Queens curve; a medium tree"},
+      {"match": "Parrotia", "class": "medium", "basis": "assumed from mature size: no Queens curve; a medium tree"},
+      {"match": "Ostrya", "class": "medium", "basis": "assumed from mature size: no Queens curve; a medium tree"},
+      {"match": "Cladrastis", "class": "medium", "basis": "assumed from mature size: no Queens curve; a medium tree"},
+      {"match": "Pyrus", "class": "medium", "basis": "assumed from mature size: no Queens curve; a medium tree"},
+      {"match": "Cercidiphyllum", "class": "medium", "basis": "assumed from mature size: no Queens curve; a medium tree"},
+      {"match": "Sorbus", "class": "medium", "basis": "assumed from mature size: no Queens curve; a medium tree"},
+      {"match": "Phellodendron", "class": "medium", "basis": "assumed from mature size: no Queens curve; a medium tree"},
+      {"match": "Morus", "class": "medium", "basis": "assumed from mature size: no Queens curve; a medium tree"},
+      {"match": "Robinia", "class": "medium", "basis": "assumed from mature size: no Queens curve; a medium tree"},
+      {"match": "Ailanthus", "class": "medium", "basis": "assumed from mature size: no Queens curve; a medium tree"},
+      {"match": "Cercis", "class": "narrow_small", "basis": "assumed from mature size: no Queens curve; a small or narrow tree"},
+      {"match": "Syringa", "class": "narrow_small", "basis": "assumed from mature size: no Queens curve; a small or narrow tree"},
+      {"match": "Amelanchier", "class": "narrow_small", "basis": "assumed from mature size: no Queens curve; a small or narrow tree"},
+      {"match": "Maackia", "class": "narrow_small", "basis": "assumed from mature size: no Queens curve; a small or narrow tree"},
+      {"match": "Cornus", "class": "narrow_small", "basis": "assumed from mature size: no Queens curve; a small or narrow tree"},
+      {"match": "Crataegus", "class": "narrow_small", "basis": "assumed from mature size: no Queens curve; a small or narrow tree"},
+      {"match": "Magnolia", "class": "narrow_small", "basis": "assumed from mature size: no Queens curve; a small or narrow tree"},
+      {"match": "Chionanthus", "class": "narrow_small", "basis": "assumed from mature size: no Queens curve; a small or narrow tree"},
+      {"match": "Halesia", "class": "narrow_small", "basis": "assumed from mature size: no Queens curve; a small or narrow tree"},
+      {"match": "Cotinus", "class": "narrow_small", "basis": "assumed from mature size: no Queens curve; a small or narrow tree"},
+      {"match": "Lagerstroemia", "class": "narrow_small", "basis": "assumed from mature size: no Queens curve; a small or narrow tree"},
+      {"match": "Styrax", "class": "narrow_small", "basis": "assumed from mature size: no Queens curve; a small or narrow tree"},
+      {"match": "Hamamelis", "class": "narrow_small", "basis": "assumed from mature size: no Queens curve; a small or narrow tree"},
+      {"match": "Ilex", "class": "narrow_small", "basis": "assumed from mature size: no Queens curve; a small or narrow tree"},
+      {"match": "Juniperus", "class": "narrow_small", "basis": "assumed from mature size: no Queens curve; a small or narrow tree"},
+      {"match": "Thuja", "class": "narrow_small", "basis": "assumed from mature size: no Queens curve; a small or narrow tree"},
+      {"match": "Picea", "class": "narrow_small", "basis": "assumed from mature size: no Queens curve; a small or narrow tree"}
+    ]
+  },
+  "classMix": {
+    "_about": "A STAND-IN until the planting sites file carries a size class per site. The share of new trees in each size class (sizeClasses order), by district: what NYC Parks planted there since the year in since, counted by scripts/growth_inputs.py from the packaged tree points (NYC Parks Forestry, NYC Open Data hn5i-inap, layer forestry_tree_points) with the species table in speciesClass. Every site, on any kind of land, draws its class from its district's shares; which site gets which class is fixed by the site's position. default is the three districts together and is used for a district with no entry. Yards and lots use the street-tree mix for want of better evidence, and overhead wires are not in the data.",
+    "since": 2016,
+    "counted": "2026-12-21",
+    "classes": ["large_fast", "large_moderate", "medium", "narrow_small"],
+    "default": {"shares": [0.141, 0.247, 0.336, 0.276], "trees": [1015, 1780, 2421, 1993]},
+    "byDistrict": {
+      "202": {"shares": [0.176, 0.267, 0.349, 0.208], "trees": [344, 521, 682, 406], "notClassed": 4},
+      "305": {"shares": [0.138, 0.237, 0.298, 0.326], "trees": [499, 856, 1076, 1176], "notClassed": 19},
+      "404": {"shares": [0.104, 0.244, 0.402, 0.249], "trees": [172, 403, 663, 411], "notClassed": 16}
+    }
+  },
+  "equations": {
+    "_about": "Growth equations of the Northeast region (reference city Queens, trees measured in 2005), copied by scripts/growth_inputs.py from USDA Forest Service Urban Tree Database, doi:10.2737/RDS-2016-0005, Data/TS6_Growth_coefficients.csv (January 2020 release, errata applied). Per species: dbhFromAge gives trunk diameter at breast height in cm from years after planting; crownFromDbh and heightFromDbh give crown diameter and tree height in m from that diameter; ageFromDbh is the inverse of the first. form is the archive's EqName (table TS4) and coef its a, b, c, d, e in order; for loglogw* and expow* forms the third value is the mean squared error the form adds back. apps is the archive's Apps min and Apps max, the predicted value at the two ends of the range the equation may be used on: so ageFromDbh.apps is the range of ages, and dbhFromAge.apps the range of diameters. n and adjR2 are the fit's sample and adjusted R squared. Credit: McPherson, van Doorn and Peper (2016), Urban Tree Database and Allometric Equations, USDA Forest Service PSW-GTR-253.",
+    "region": "NoEast",
+    "species": {
+      "ACPL": {
+        "name": "Acer platanoides",
+        "ageFromDbh": {"form": "cub", "coef": [2.75443, 0.28615, 0.01875, -0.00013], "apps": [0.0, 119.0], "n": 48, "adjR2": 0.908},
+        "crownFromDbh": {"form": "quad", "coef": [1.05784, 0.25365, -0.00083], "apps": [2.46, 19.19], "n": 42, "adjR2": 0.921},
+        "dbhFromAge": {"form": "lin", "coef": [5.61705, 0.91636], "apps": [5.62, 114.66], "n": 48, "adjR2": 0.91},
+        "heightFromDbh": {"form": "lin", "coef": [3.16827, 0.19507], "apps": [4.26, 25.54], "n": 42, "adjR2": 0.882}
+      },
+      "ACRU": {
+        "name": "Acer rubrum",
+        "ageFromDbh": {"form": "cub", "coef": [0.93244, 0.02113, 0.05658, -0.00055], "apps": [0.0, 119.0], "n": 62, "adjR2": 0.924},
+        "crownFromDbh": {"form": "quad", "coef": [0.20703, 0.32103, -0.00152], "apps": [1.04, 17.15], "n": 46, "adjR2": 0.932},
+        "dbhFromAge": {"form": "cub", "coef": [2.64166, 1.27076, -0.01758, 0.00012], "apps": [2.64, 105.2], "n": 62, "adjR2": 0.946},
+        "heightFromDbh": {"form": "quad", "coef": [3.21698, 0.24941, -0.00065], "apps": [3.87, 22.24], "n": 46, "adjR2": 0.884}
+      },
+      "ACSA1": {
+        "name": "Acer saccharinum",
+        "ageFromDbh": {"form": "cub", "coef": [1.655, 0.22698, 0.05987, -0.0008], "apps": [1.0, 150.0], "n": 55, "adjR2": 0.799},
+        "crownFromDbh": {"form": "cub", "coef": [0.73372, 0.3504, -0.00296, 1e-05], "apps": [1.51, 13.41], "n": 54, "adjR2": 0.935},
+        "dbhFromAge": {"form": "loglogw1", "coef": [1.1583, 1.77675, 0.25666], "apps": [2.25, 58.49], "n": 55, "adjR2": 0.634},
+        "heightFromDbh": {"form": "loglogw2", "coef": [0.42084, 1.68914, 0.00482], "apps": [2.01, 16.72], "n": 54, "adjR2": 0.935}
+      },
+      "ACSA2": {
+        "name": "Acer saccharum",
+        "ageFromDbh": {"form": "loglogw1", "coef": [-0.54715, 3.22652, 0.0706], "apps": [0.0, 121.0], "n": 16, "adjR2": 0.91},
+        "crownFromDbh": {"form": "quad", "coef": [0.79563, 0.28114, -0.0013], "apps": [1.4, 15.95], "n": 31, "adjR2": 0.937},
+        "dbhFromAge": {"form": "lin", "coef": [2.17085, 0.85396], "apps": [2.17, 105.5], "n": 16, "adjR2": 0.908},
+        "heightFromDbh": {"form": "lin", "coef": [3.14132, 0.23463], "apps": [3.65, 27.9], "n": 31, "adjR2": 0.894}
+      },
+      "AEHI": {
+        "name": "Aesculus hippocastanum",
+        "ageFromDbh": {"form": "quad", "coef": [-1.3217, 1.38284, -0.00555], "apps": [0.0, 80.0], "n": 25, "adjR2": 0.967},
+        "crownFromDbh": {"form": "cub", "coef": [0.16411, 0.36854, -0.00599, 4e-05], "apps": [1.33, 16.29], "n": 33, "adjR2": 0.919},
+        "dbhFromAge": {"form": "quad", "coef": [3.34694, 0.45797, 0.00782], "apps": [3.35, 90.02], "n": 25, "adjR2": 0.969},
+        "heightFromDbh": {"form": "quad", "coef": [1.36605, 0.31715, -0.00145], "apps": [2.41, 18.15], "n": 33, "adjR2": 0.894}
+      },
+      "FRPE": {
+        "name": "Fraxinus pennsylvanica",
+        "ageFromDbh": {"form": "quad", "coef": [0.15398, 0.50207, 0.01235], "apps": [0.0, 107.0], "n": 41, "adjR2": 0.934},
+        "crownFromDbh": {"form": "cub", "coef": [-0.55792, 0.48266, -0.00527, 2e-05], "apps": [0.58, 23.38], "n": 44, "adjR2": 0.923},
+        "dbhFromAge": {"form": "cub", "coef": [2.41764, 1.4626, -0.02052, 0.00016], "apps": [2.42, 123.45], "n": 41, "adjR2": 0.947},
+        "heightFromDbh": {"form": "loglogw1", "coef": [-0.00104, 2.0008, 0.04176], "apps": [1.56, 23.48], "n": 44, "adjR2": 0.866}
+      },
+      "GIBI": {
+        "name": "Ginkgo biloba",
+        "ageFromDbh": {"form": "quad", "coef": [2.00627, 0.94391, 8e-05], "apps": [0.0, 104.0], "n": 82, "adjR2": 0.844},
+        "crownFromDbh": {"form": "quad", "coef": [0.56506, 0.23562, -0.00074], "apps": [1.01, 15.0], "n": 32, "adjR2": 0.906},
+        "dbhFromAge": {"form": "quad", "coef": [1.91918, 1.0947, -0.00307], "apps": [1.92, 82.59], "n": 82, "adjR2": 0.85},
+        "heightFromDbh": {"form": "quad", "coef": [1.50395, 0.44055, -0.00251], "apps": [2.34, 20.74], "n": 33, "adjR2": 0.96}
+      },
+      "GLTR": {
+        "name": "Gleditsia triacanthos",
+        "ageFromDbh": {"form": "lin", "coef": [-2.08484, 0.69231], "apps": [1.0, 150.0], "n": 24, "adjR2": 0.867},
+        "crownFromDbh": {"form": "loglogw1", "coef": [-0.48922, 2.32541, 0.01534], "apps": [1.46, 18.19], "n": 33, "adjR2": 0.969},
+        "dbhFromAge": {"form": "loglogw1", "coef": [1.68387, 1.59967, 0.06782], "apps": [3.23, 71.86], "n": 24, "adjR2": 0.848},
+        "heightFromDbh": {"form": "quad", "coef": [2.72568, 0.40207, -0.00231], "apps": [4.0, 19.7], "n": 34, "adjR2": 0.805}
+      },
+      "LIST": {
+        "name": "Liquidambar styraciflua",
+        "ageFromDbh": {"form": "lin", "coef": [-2.20877, 1.32556], "apps": [0.0, 150.0], "n": 94, "adjR2": 0.847},
+        "crownFromDbh": {"form": "quad", "coef": [0.20226, 0.2869, -0.0009], "apps": [1.17, 17.39], "n": 41, "adjR2": 0.961},
+        "dbhFromAge": {"form": "quad", "coef": [3.42364, 0.88982, -0.00252], "apps": [3.42, 80.14], "n": 94, "adjR2": 0.855},
+        "heightFromDbh": {"form": "cub", "coef": [1.22713, 0.4387, -0.00425, 2e-05], "apps": [2.68, 20.52], "n": 41, "adjR2": 0.924}
+      },
+      "MA2": {
+        "name": "Malus spp.",
+        "ageFromDbh": {"form": "lin", "coef": [-0.77187, 1.14474], "apps": [0.0, 58.0], "n": 24, "adjR2": 0.857},
+        "crownFromDbh": {"form": "quad", "coef": [0.44624, 0.33986, -0.00342], "apps": [1.39, 8.84], "n": 31, "adjR2": 0.792},
+        "dbhFromAge": {"form": "lin", "coef": [2.84705, 0.74535], "apps": [2.85, 46.08], "n": 24, "adjR2": 0.871},
+        "heightFromDbh": {"form": "expow1", "coef": [1.0323, 0.02559, 0.0767], "apps": [3.14, 9.48], "n": 31, "adjR2": 0.576}
+      },
+      "PIST": {
+        "name": "Pinus strobus",
+        "ageFromDbh": {"form": "quad", "coef": [0.51428, 0.55776, 0.0201], "apps": [1.0, 131.0], "n": 43, "adjR2": 0.978},
+        "crownFromDbh": {"form": "quad", "coef": [0.26428, 0.28611, -0.00132], "apps": [1.11, 15.57], "n": 32, "adjR2": 0.908},
+        "dbhFromAge": {"form": "cub", "coef": [1.87523, 1.11975, -0.01146, 6e-05], "apps": [2.98, 96.1], "n": 43, "adjR2": 0.972},
+        "heightFromDbh": {"form": "loglogw1", "coef": [-0.28182, 2.25935, 0.04993], "apps": [1.63, 23.72], "n": 32, "adjR2": 0.884}
+      },
+      "PLAC": {
+        "name": "Platanus x acerifolia",
+        "ageFromDbh": {"form": "cub", "coef": [0.58171, 0.30204, 0.03224, -0.00037], "apps": [0.0, 92.0], "n": 49, "adjR2": 0.901},
+        "crownFromDbh": {"form": "loglogw1", "coef": [-0.75195, 2.41418, 0.01977], "apps": [0.78, 14.63], "n": 53, "adjR2": 0.942},
+        "dbhFromAge": {"form": "quad", "coef": [2.40322, 1.2942, -0.00705], "apps": [2.4, 61.76], "n": 49, "adjR2": 0.889},
+        "heightFromDbh": {"form": "quad", "coef": [3.29515, 0.30021, -0.00109], "apps": [4.01, 17.69], "n": 53, "adjR2": 0.892}
+      },
+      "PRSE2": {
+        "name": "Prunus serrulata",
+        "ageFromDbh": {"form": "lin", "coef": [-1.6058, 0.62144], "apps": [0.0, 58.0], "n": 18, "adjR2": 0.96},
+        "crownFromDbh": {"form": "cub", "coef": [1.57321, 0.29639, -0.00543, 4e-05], "apps": [2.57, 17.14], "n": 34, "adjR2": 0.803},
+        "dbhFromAge": {"form": "lin", "coef": [3.606, 1.53283], "apps": [3.61, 92.51], "n": 18, "adjR2": 0.962},
+        "heightFromDbh": {"form": "loglogw2", "coef": [0.20839, 1.34422, 0.00885], "apps": [2.19, 9.82], "n": 34, "adjR2": 0.659}
+      },
+      "PYCA": {
+        "name": "Pyrus calleryana",
+        "ageFromDbh": {"form": "lin", "coef": [-1.06138, 0.61303], "apps": [0.0, 40.0], "n": 15, "adjR2": 0.898},
+        "crownFromDbh": {"form": "lin", "coef": [0.41182, 0.28531], "apps": [1.59, 16.08], "n": 33, "adjR2": 0.96},
+        "dbhFromAge": {"form": "lin", "coef": [4.13514, 1.2698], "apps": [4.14, 54.93], "n": 15, "adjR2": 0.838},
+        "heightFromDbh": {"form": "loglogw1", "coef": [0.39228, 1.55901, 0.02317], "apps": [3.22, 13.03], "n": 33, "adjR2": 0.865}
+      },
+      "QUPA": {
+        "name": "Quercus palustris",
+        "ageFromDbh": {"form": "lin", "coef": [1.76652, 0.68508], "apps": [0.0, 96.0], "n": 64, "adjR2": 0.813},
+        "crownFromDbh": {"form": "cub", "coef": [0.58861, 0.37575, -0.00351, 2e-05], "apps": [1.63, 28.44], "n": 54, "adjR2": 0.96},
+        "dbhFromAge": {"form": "lin", "coef": [2.85629, 1.29969], "apps": [2.86, 127.63], "n": 64, "adjR2": 0.85},
+        "heightFromDbh": {"form": "lin", "coef": [2.97948, 0.24435], "apps": [3.68, 34.17], "n": 54, "adjR2": 0.932}
+      },
+      "QUPH": {
+        "name": "Quercus phellos",
+        "ageFromDbh": {"form": "cub", "coef": [-0.46592, 0.39042, 0.01441, -0.0001], "apps": [0.0, 102.0], "n": 34, "adjR2": 0.991},
+        "crownFromDbh": {"form": "quad", "coef": [0.87983, 0.27243, -0.00077], "apps": [2.0, 22.61], "n": 33, "adjR2": 0.942},
+        "dbhFromAge": {"form": "lin", "coef": [4.16427, 1.14593], "apps": [4.16, 121.05], "n": 34, "adjR2": 0.972},
+        "heightFromDbh": {"form": "loglogw1", "coef": [0.20016, 1.85242, 0.01859], "apps": [3.09, 22.45], "n": 33, "adjR2": 0.935}
+      },
+      "QURU": {
+        "name": "Quercus rubra",
+        "ageFromDbh": {"form": "lin", "coef": [0.01607, 1.01679], "apps": [0.0, 150.0], "n": 76, "adjR2": 0.918},
+        "crownFromDbh": {"form": "quad", "coef": [1.13733, 0.27575, -0.00076], "apps": [1.93, 24.89], "n": 51, "adjR2": 0.958},
+        "dbhFromAge": {"form": "lin", "coef": [2.89687, 0.91156], "apps": [2.9, 139.63], "n": 76, "adjR2": 0.908},
+        "heightFromDbh": {"form": "quad", "coef": [2.98261, 0.30808, -0.00105], "apps": [3.87, 25.59], "n": 51, "adjR2": 0.918}
+      },
+      "TICO": {
+        "name": "Tilia cordata",
+        "ageFromDbh": {"form": "cub", "coef": [-0.31291, 0.44918, 0.0172, -0.00011], "apps": [0.0, 143.0], "n": 113, "adjR2": 0.926},
+        "crownFromDbh": {"form": "cub", "coef": [-1.14976, 0.44387, -0.00442, 2e-05], "apps": [0.61, 18.82], "n": 48, "adjR2": 0.961},
+        "dbhFromAge": {"form": "cub", "coef": [2.70741, 1.43292, -0.01191, 6e-05], "apps": [2.71, 131.1], "n": 113, "adjR2": 0.94},
+        "heightFromDbh": {"form": "quad", "coef": [2.91533, 0.27146, -0.00098], "apps": [3.64, 21.74], "n": 48, "adjR2": 0.877}
+      },
+      "TITO": {
+        "name": "Tilia tomentosa",
+        "ageFromDbh": {"form": "expow1", "coef": [1.29182, 0.06238, 0.46843], "apps": [1.0, 150.0], "n": 26, "adjR2": 0.522},
+        "crownFromDbh": {"form": "loglogw2", "coef": [-1.14455, 2.59113, 0.00931], "apps": [0.75, 10.7], "n": 30, "adjR2": 0.928},
+        "dbhFromAge": {"form": "loglogw1", "coef": [1.36034, 1.49373, 0.29856], "apps": [3.02, 45.3], "n": 26, "adjR2": 0.53},
+        "heightFromDbh": {"form": "loglogw1", "coef": [0.2228, 1.69429, 0.01134], "apps": [2.2, 12.22], "n": 30, "adjR2": 0.942}
+      },
+      "ULAM": {
+        "name": "Ulmus americana",
+        "ageFromDbh": {"form": "lin", "coef": [-1.24865, 0.70723], "apps": [0.0, 97.0], "n": 44, "adjR2": 0.916},
+        "crownFromDbh": {"form": "cub", "coef": [2.38566, 0.12102, 0.0024, -2e-05], "apps": [3.09, 24.36], "n": 40, "adjR2": 0.927},
+        "dbhFromAge": {"form": "lin", "coef": [5.28982, 1.31631], "apps": [5.29, 132.97], "n": 44, "adjR2": 0.9},
+        "heightFromDbh": {"form": "quad", "coef": [2.72347, 0.31773, -0.00119], "apps": [4.37, 23.9], "n": 40, "adjR2": 0.938}
+      },
+      "ZESE": {
+        "name": "Zelkova serrata",
+        "ageFromDbh": {"form": "cub", "coef": [-1.109, 1.1192, -0.0227, 0.00025], "apps": [0.0, 60.0], "n": 41, "adjR2": 0.855},
+        "crownFromDbh": {"form": "loglogw1", "coef": [-0.6785, 2.39897, 0.00585], "apps": [0.72, 17.91], "n": 34, "adjR2": 0.979},
+        "dbhFromAge": {"form": "lin", "coef": [2.17317, 1.32424], "apps": [2.17, 81.63], "n": 41, "adjR2": 0.843},
+        "heightFromDbh": {"form": "loglogw1", "coef": [0.01056, 1.93455, 0.0362], "apps": [1.38, 18.01], "n": 34, "adjR2": 0.827}
+      }
+    }
+  }
+}

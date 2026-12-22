@@ -55,7 +55,10 @@ building against the internals.
 - **Technion's street and sidewalk segments** as a shared unit for priority places, canopy per
   segment and reporting ([technion-integration.md](technion-integration.md), "The shared unit").
   The tool works on 2 m cells and has no segment layer.
-- **Tree size classes and growth** ([ufp-alignment-plan.md](ufp-alignment-plan.md), a draft). Today
-  a size is three numbers in config `treeSizes`, and every planned site uses `m`.
+- **Tree size classes and growth.** A first model is on since results `r10`
+  ([growth-model.md](growth-model.md), Dec 21, 2026). Sites are still spaced by the three numbers
+  in config `treeSizes`, with every planned site at `m`. The model takes a size class and a site type
+  per site once the planting sites file carries them (its section "Stand-ins until the sites file
+  says more"); the columns are not specified yet.
 - **Dense candidates** for the placement engine ([placement-api.md](placement-api.md),
   "Limits of version 1").

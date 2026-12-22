@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from ..store import Store, read_npz
-from .geometry import tree_log_transmittance
+from .geometry import expected_log_transmittance, tree_log_transmittance
 
 if TYPE_CHECKING:
     from ..district import DistrictData
@@ -43,7 +43,17 @@ class ShadeEngine:
         return dd.base_sw, dd.base_win
 
     def new_tree_shade(self, dd: DistrictData, hour_i: int, sites: dict) -> tuple[np.ndarray, np.ndarray]:
-        """(cells, shade 0..1) cast by the new trees at one hour, cells unique."""
+        """(cells, shade 0..1) cast by the new trees at one hour, cells unique.
+
+        sites holds x and y per tree and either r and h (crown radius and height: every tree
+        stands) or stands (canopy_pipeline.growth: the trees that may stand on each site in the
+        horizon year, with their chances; the shade is then an expected value)."""
+        if "stands" in sites:
+            cells, logt = expected_log_transmittance(
+                dd.grid, sites["x"], sites["y"], sites["stands"], dd.suns[hour_i],
+                self.cfg["crownShadeFactor"], self.cfg["crownBaseFraction"],
+            )
+            return cells, 1 - np.exp(logt)
         cells, logt = tree_log_transmittance(
             dd.grid, sites["x"], sites["y"], sites["r"], sites["h"], dd.suns[hour_i],
             self.cfg["crownShadeFactor"], self.cfg["crownBaseFraction"],

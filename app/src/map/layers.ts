@@ -1,5 +1,5 @@
 // deck.gl layers for one district, in the style of the landing-page renderings (after Tree
-// Folio NYC): pale extruded buildings, tree crowns as shaded spheres at mature size, sidewalks colored by
+// Folio NYC): pale extruded buildings, tree crowns as shaded spheres, sidewalks colored by
 // sun and shade, a 10 m felt-heat grid, and land colored by who would plant it.
 //
 // Everything is drawn in meter offsets from the district origin (COORDINATE_SYSTEM.METER_OFFSETS),
@@ -9,6 +9,7 @@ import { COORDINATE_SYSTEM, type Layer, type PickingInfo } from "@deck.gl/core";
 import { BitmapLayer, IconLayer, LineLayer, PathLayer, ScatterplotLayer, SolidPolygonLayer } from "@deck.gl/layers";
 import { C, hex, type RGBA } from "../lib/colors";
 import { gridBounds, linePath, outlinePaths, polygons, type PolyRecord } from "../lib/geom";
+import { newTreeLines } from "../lib/headlines";
 import { fringePairs, pixelOffsets } from "../lib/raster";
 import { placeIcons } from "./icons";
 import { ShadedPolygonLayer } from "./ShadedPolygonLayer";
@@ -172,10 +173,12 @@ export function newTrees(cfg: AppConfig, r: ResultArrays): NewTrees {
   const whoColor = new Uint8Array(n * 4);
   const group = groupOfLandClass(cfg);
   const clsColor = s.classes.map((cls) => hex(cfg.whoGroups[group.get(cls) ?? -1]?.color ?? "#8a8f8a", 235));
+  const g = s.growth;
   for (let i = 0; i < n; i++) {
     const x = s.x[i] / 10, y = s.y[i] / 10;
-    const rr = s.crownDiameterM[s.size[i]] / 2;
-    const h = s.heightM[s.size[i]];
+    // with the growth model on, each tree at its own crown and height in the model's year
+    const rr = g ? g.crownDm[i] / 20 : s.crownDiameterM[s.size[i]] / 2;
+    const h = g ? g.heightDm[i] / 10 : s.heightM[s.size[i]];
     pos3d.set([x, y, h - rr], i * 3);
     pos2d.set([x, y, 0], i * 3);
     radius[i] = rr;
@@ -416,7 +419,7 @@ export function buildLayers(ctx: LayerContext): Layer[] {
     }),
   );
 
-  // Today's canopy, then the new trees at mature size, in green. With new trees on the map today's
+  // Today's canopy, then the new trees, in green. With new trees on the map today's
   // canopy goes gray in every view, so the new trees are what stands out; Who would plant colors
   // the new trees by who controls the land.
   // In the Shade and Heat views, which are about the ground, every crown keeps its 3D shape but is
@@ -530,7 +533,7 @@ export function tooltip(cfg: AppConfig, d: DistrictData | null, r: ResultArrays 
       const who = cfg.whoPlants.find((w) => w.id === cls?.whoPlants);
       const size = cfg.treeSizes[s.size[index]];
       return {
-        text: `New tree\n${size?.label ?? s.sizes[s.size[index]]}: ${size?.crownDiameterM} m crown at maturity\n${cls?.label ?? ""}\nWho would plant: ${who?.whoWouldPlant ?? ""}${s.paved?.[index] ? "\nOn paved ground that would be opened up" : ""}`,
+        text: `${newTreeLines(s, index) ?? `New tree\n${size?.label ?? s.sizes[s.size[index]]}: ${size?.crownDiameterM} m crown`}\n${cls?.label ?? ""}\nWho would plant: ${who?.whoWouldPlant ?? ""}${s.paved?.[index] ? "\nOn paved ground that would be opened up" : ""}`,
       };
     }
     if ((id === "trees-today" || id === "trees-outside") && d) {

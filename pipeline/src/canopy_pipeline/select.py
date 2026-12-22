@@ -25,6 +25,11 @@ tree's band is sent to the browser.
 
 Only sites inside the district line are eligible, so no tree is placed or counted in the 300 m
 buffer. Deterministic: one setting, one layout.
+
+How much canopy the trees add depends on config growth.model. Under "fixed" every tree is drawn
+at its config treeSizes crown and all survive (new_canopy_cells is placement's canopy_added).
+With the growth model on, each tree has its crown in the horizon year and counts by its chance
+of being alive (canopy_pipeline.growth). The layout is the same either way.
 """
 
 from __future__ import annotations
@@ -33,26 +38,38 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from . import growth as growth_mod
 from .config import district, land_class_ids, size_ids, switch_tiers, tier_ids
 from .district import DistrictData
 from .placement import place_district
 from .placement.common import canopy_added, in_district, score_parts, scores
 
 __all__ = [
-    "Selection", "canopy_added", "in_district", "parts", "planted_sites", "score_parts", "scores",
-    "select_sites", "site_table", "start_bands",
+    "Selection", "canopy_added", "in_district", "new_canopy_cells", "parts", "planted_sites", "score_parts",
+    "scores", "select_sites", "site_table", "start_bands",
 ]
 
 
 @dataclass
 class Selection:
     idx: np.ndarray  # candidate indices planted by this setting: tier order, best score first
-    added_cells: int  # new canopy cells inside the district
+    added_cells: float  # new canopy cells inside the district (a whole number under the fixed
+    # rule; an expected value, so not whole, with the growth model on)
     canopy_after_pct: float
     goal_pct: float  # the yardstick: the citywide canopy goal
     goal_reached: bool  # whether this setting brings the district to it
     parts: dict = field(default_factory=dict)  # what each switch adds, see parts()
     engine: str = ""  # the placement engine that laid the trees out
+
+
+def new_canopy_cells(dd: DistrictData, cfg: dict, idx: np.ndarray) -> float:
+    """New canopy inside the district from these trees, in 2 m cells, by the rule config
+    growth.model names: the fixed crown with every tree alive, or the crowns of the horizon
+    year weighted by survival."""
+    g = growth_mod.active(cfg)
+    if g is None:
+        return canopy_added(dd, cfg, idx)
+    return growth_mod.expected_canopy_cells(dd, cfg, g, idx)
 
 
 def planted_sites(dd: DistrictData, cfg: dict, engine: str | None = None) -> tuple[np.ndarray, np.ndarray]:
@@ -73,8 +90,8 @@ def parts(dd: DistrictData, cfg: dict, engine: str | None = None) -> dict:
     out = {}
     for sid, t in switch_tiers(cfg).items():
         own = idx[tier == t]
-        out[sid] = {"trees": len(own), "canopyPts": 100.0 * canopy_added(dd, cfg, own) / dd.cd_cells}
-    all_pct = today + 100.0 * canopy_added(dd, cfg, idx) / dd.cd_cells
+        out[sid] = {"trees": len(own), "canopyPts": 100.0 * new_canopy_cells(dd, cfg, own) / dd.cd_cells}
+    all_pct = today + 100.0 * new_canopy_cells(dd, cfg, idx) / dd.cd_cells
     return {
         "goalPct": goal,
         "todayPct": today,
@@ -90,7 +107,7 @@ def select_sites(dd: DistrictData, cfg: dict, switches: dict[str, int], engine: 
     on = [t for sid, t in switch_tiers(cfg).items() if int(switches.get(sid, 0))]
     assert len(set(switch_tiers(cfg).values())) == len(tier_ids(cfg)), "one switch per land tier"
     mine = idx[np.isin(tier, on)]
-    added = canopy_added(dd, cfg, mine)
+    added = new_canopy_cells(dd, cfg, mine)
     # today's canopy exactly as the summary reports it, so the after-figure never reads below it
     # and equals it when no tree is added
     after = dd.canopy_today_pct + 100.0 * added / dd.cd_cells
@@ -114,6 +131,7 @@ def site_table(dd: DistrictData, cfg: dict, sel: Selection) -> dict:
     c = dd.cand
     i = sel.idx
     sizes = cfg["treeSizes"]
+    g = growth_mod.active(cfg)
     return {
         "n": len(i),
         # decimeters in the district frame (see meta.json origin)
@@ -128,4 +146,8 @@ def site_table(dd: DistrictData, cfg: dict, sel: Selection) -> dict:
         "sizes": size_ids(cfg),
         "crownDiameterM": [s["crownDiameterM"] for s in sizes],
         "heightM": [s["heightM"] for s in sizes],
+        # with the growth model on: each tree's size class, crown and height in the horizon year
+        # and chance of being alive. size above still indexes config treeSizes, which the
+        # layout was made with.
+        **({"growth": growth_mod.site_columns(dd, cfg, g, i)} if g is not None else {}),
     }

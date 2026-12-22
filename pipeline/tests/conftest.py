@@ -105,7 +105,10 @@ def make_mini(store: LocalStore, cfg: dict) -> dict:
 
 @pytest.fixture()
 def cfg():
-    return load_config()
+    """The config with the fixed rule (one 27 ft crown, every tree alive), which most tests reason
+    from. The growth model, on in config/app.json since r10, is turned on by the tests about it
+    (test_growth.py: growth.with_model)."""
+    return {**(c := load_config()), "growth": {**c.get("growth", {}), "model": "fixed"}}
 
 
 def with_goal(cfg: dict, pct: float) -> dict:

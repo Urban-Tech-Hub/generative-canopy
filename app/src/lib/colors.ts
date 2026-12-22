@@ -12,7 +12,7 @@ export const C = {
   bg: "#f6f8f6",
   paper: "#fbfcfb",
   text: "#14120f",
-  canopy: "#6bc43a", // new canopy at mature size
+  canopy: "#6bc43a", // new canopy
   canopyText: "#2a6f10", // today's canopy
   sun: "#e8b54a", // sidewalk in sun
   sunText: "#7a5209",

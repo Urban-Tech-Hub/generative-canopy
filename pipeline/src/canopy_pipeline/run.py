@@ -23,6 +23,7 @@ from datetime import UTC, datetime
 
 import numpy as np
 
+from . import growth as growth_mod
 from . import heat as heat_mod
 from . import shade as shade_mod
 from .config import candidate_tiers, slider_components, tier_ids
@@ -98,7 +99,7 @@ def step_select(store: Store, cfg: dict, h: str, engine: str | None = None, **_)
     write_json(store, rkey(h, "sites.json"), site_table(dd, cfg, sel), cache_control=IMMUTABLE)
     write_npz(
         store, wkey(h, "select.npz"),
-        idx=sel.idx, added=np.int64(sel.added_cells), after=np.float64(sel.canopy_after_pct),
+        idx=sel.idx, added=np.float64(sel.added_cells), after=np.float64(sel.canopy_after_pct),
         goal=np.float64(sel.goal_pct), goal_reached=np.bool_(sel.goal_reached), parts=np.str_(json.dumps(sel.parts)),
         engine=np.str_(sel.engine),
     )
@@ -107,7 +108,7 @@ def step_select(store: Store, cfg: dict, h: str, engine: str | None = None, **_)
 
 def _selection(store: Store, h: str) -> Selection:
     z = read_npz(store, wkey(h, "select.npz"))
-    return Selection(z["idx"], int(z["added"]), float(z["after"]), float(z["goal"]), bool(z["goal_reached"]),
+    return Selection(z["idx"], float(z["added"]), float(z["after"]), float(z["goal"]), bool(z["goal_reached"]),
                      json.loads(str(z["parts"])), str(z["engine"]) if "engine" in z else DEFAULT_ENGINE)
 
 
@@ -203,10 +204,18 @@ def step_shade(store: Store, cfg: dict, h: str, engine: str = "geometric", **_) 
                   engine=np.str_("baseline"))
         return {"engine": "baseline", "changedSidewalkCells": 0, "seconds": round(time.perf_counter() - t, 3)}
     c = dd.cand
-    sizes = cfg["treeSizes"]
-    r = np.array([s["crownDiameterM"] / 2 for s in sizes])[c["size"][sel.idx]]
-    hh = np.array([s["heightM"] for s in sizes])[c["size"][sel.idx]]
-    sites = {"x": c["x"][sel.idx], "y": c["y"][sel.idx], "r": r, "h": hh, "cand": sel.idx}
+    g = growth_mod.active(cfg)
+    if g is None:
+        sizes = cfg["treeSizes"]
+        r = np.array([s["crownDiameterM"] / 2 for s in sizes])[c["size"][sel.idx]]
+        hh = np.array([s["heightM"] for s in sizes])[c["size"][sel.idx]]
+        sites = {"x": c["x"][sel.idx], "y": c["y"][sel.idx], "r": r, "h": hh, "cand": sel.idx}
+    else:
+        # the growth model: each tree at its crown and height in the horizon year, its shadow
+        # counted by the chance the tree stands. No "cand": shadow footprints computed ahead for
+        # one fixed crown (a Technion stamp library) do not apply to these crowns.
+        sites = {"x": c["x"][sel.idx], "y": c["y"][sel.idx],
+                 "stands": [(st.pos, st.states) for st in growth_mod.stands(dd, cfg, g, sel.idx)]}
     res = shade_mod.get_engine(engine, store, cfg).scenario(dd, sites)
     write_array(store, rkey(h, "shade_pos.u32"), res.sw_pos.astype(np.uint32), cache_control=IMMUTABLE)
     write_array(store, rkey(h, "shade_after.u8"), res.sw_after.astype(np.uint8), cache_control=IMMUTABLE)
@@ -288,6 +297,7 @@ def step_summarize(store: Store, cfg: dict, h: str, timings: dict | None = None,
     by_tier = np.bincount(candidate_tiers(cfg, cand)[sel.idx], minlength=len(cfg["landTiers"]))
     parts = sel.parts
     on = [s for s in cfg["strategies"] if sc["strategies"][s["id"]]]
+    growth = growth_mod.active(cfg)
     summary = {
         "hash": h,
         "scenario": sc,
@@ -334,8 +344,12 @@ def step_summarize(store: Store, cfg: dict, h: str, timings: dict | None = None,
         },
         "whoPlants": (rows := who_plants(dd, cfg, sel.idx)),
         "whoGroups": who_groups(cfg, rows),
+        # the growth model's assumptions and what it makes of these trees; absent under the
+        # fixed rule (one crown, every tree alive)
+        **({"growth": growth_mod.summary_block(dd, cfg, growth, sel.idx)} if growth is not None else {}),
         "engines": {
             "select": sel.engine,  # the placement engine
+            "growth": growth_mod.model_name(cfg),
             "shade": str(shade_w["engine"]),
             "heat": str(heat_w["engine"]),
             "heatNote": str(heat_w["note"]),

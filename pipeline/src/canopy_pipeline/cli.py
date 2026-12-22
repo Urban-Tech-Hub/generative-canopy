@@ -9,6 +9,9 @@
     run          build one setting and print its summary
     place        run placement engines on a district and compare what they deliver; stores
                  nothing (docs/app/placement-api.md)
+    growth       the growth and survival model: crowns by size class, survival by site type, and
+                 canopy with every switch on under the fixed rule and under the model; stores
+                 nothing (docs/app/growth-model.md)
     ingest       ingest a Technion shade drop folder already in the store
     technion-kit write what the Technion lab needs to compute shade for a district
 """
@@ -50,6 +53,9 @@ def main(argv: list[str] | None = None) -> None:
     pl.add_argument("--engine", nargs="*", help="engines to run (default: every registered engine)")
     pl.add_argument("--geojson", default=None, metavar="DIR",
                     help="also write each layout to DIR/<district>_<engine>.geojson (longitude, latitude)")
+    gr = sub.add_parser("growth")
+    gr.add_argument("--district", nargs="*")
+    gr.add_argument("--markdown", action="store_true", help="print the tables as Markdown, for the docs")
     i = sub.add_parser("ingest")
     i.add_argument("drop", help="store prefix, e.g. inbox/technion/2027-01-15/")
     k = sub.add_parser("technion-kit")
@@ -118,6 +124,10 @@ def main(argv: list[str] | None = None) -> None:
         from .placement.report import compare
 
         raise SystemExit(compare(store, cfg, a.district, a.engine, a.geojson))
+    elif a.cmd == "growth":
+        from .growth_report import report
+
+        report(store, cfg, a.district, markdown=a.markdown)
     elif a.cmd == "ingest":
         from .shade.technion import ingest_drop
 

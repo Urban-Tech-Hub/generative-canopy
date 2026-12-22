@@ -17,5 +17,6 @@ COPY pipeline/src/canopy_pipeline ${LAMBDA_TASK_ROOT}/canopy_pipeline
 # The pipeline reads its config from next to the package (canopy_pipeline/config.py). The ingest
 # uses dataVersion and the district settings from it; redeploy the stack after changing them.
 COPY config/app.json ${LAMBDA_TASK_ROOT}/canopy_pipeline/app.json
+COPY config/growth.json ${LAMBDA_TASK_ROOT}/canopy_pipeline/growth.json
 
 CMD ["canopy_pipeline.aws.handlers.technion_ingest_handler"]

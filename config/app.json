@@ -3,12 +3,12 @@
   "defaultView": "planted",
   "schemaVersion": 5,
   "dataVersion": "v1",
-  "resultsVersion": "r8",
+  "resultsVersion": "r10",
   "synthetic": true,
   "syntheticNotice": "Synthetic results. Buildings, sidewalks, today's trees and land use are real (NYC open data and TNC/UVM 2021 canopy). Tree sites are real ground: NYC Parks' empty street-tree spaces and TNC's plantable ground (Practical Canopy 2026), spaced 30 to 35 feet apart, not planting proposals. Priority places, shade and felt heat are placeholders, not model output. Felt-heat figures in degrees use a made-up scale until Infrared.city results are in.",
   "assumptions": {
     "_about": "Stated on every output (Product Brief, How the tool works).",
-    "short": "Trees at typical mature size, assumed to survive. Today's climate and buildings. Not a forecast.",
+    "short": "New trees at the size they reach by 2040, planted from 2027 to 2034, counted by their chance of living, and replaced if they die. Today's trees, climate and buildings stay as they are. Not a forecast.",
     "dataYears": "Canopy and land cover 2021; buildings and lots as packaged (see About the data)."
   },
   "delivery": {
@@ -312,8 +312,13 @@
   ],
   "crownShadeFactor": 0.8,
   "crownBaseFraction": 0.35,
+  "growth": {
+    "_about": "How big a new tree is and whether it is alive in the results. On since results r10 (Dec 21, 2026). fixed: the rule used up to r8, every new tree at its treeSizes crown (27 ft) and all surviving. growth-2040-v1: the growth and survival model of config/growth.json (docs/app/growth-model.md): each new tree at its crown in 2040, counted by its chance of being alive; canopy, shade and heat are then expected values for the one year 2040. The trees stand in the same places under both. Switching it changes results, so it needs a new resultsVersion and the app's wording has to match (docs/app/growth-model.md).",
+    "model": "growth-2040-v1",
+    "_options": ["fixed (one crown per tree from treeSizes, every tree alive)", "growth-2040-v1 (config/growth.json: crowns in 2040, weighted by survival)"]
+  },
   "siting": {
-    "_about": "Where new trees can stand. sites: the planting-land layout (scripts/planting_land.py, read from dir): NYC Parks' empty street spaces plus the sites of one spacing scenario (B: 30 ft on public land and in yards, 35 ft on other lots and paved ground, 10 ft from buildings), every tree drawn at treeSizes[size]. Without sites, stand-in sites are generated (spacingM, maxPerLot, pavedMinWidthM). spacingM is still checked between planned sites and only drops a lot site that crowds a street space; no per-lot cap applies to planned sites.",
+    "_about": "Where new trees can stand. sites: the planting-land layout (scripts/planting_land.py, read from dir): NYC Parks' empty street spaces plus the sites of one spacing scenario (B: 30 ft on public land and in yards, 35 ft on other lots and paved ground, 10 ft from buildings), every site spaced for the treeSizes[size] crown (27 ft). With growth.model on, the crown that is drawn and counted comes from config/growth.json instead. Without sites, stand-in sites are generated (spacingM, maxPerLot, pavedMinWidthM). spacingM is still checked between planned sites and only drops a lot site that crowds a street space; no per-lot cap applies to planned sites.",
     "sites": { "dir": "work/planting_land/out", "layout": "B", "size": "m" },
     "pavedMinWidthM": 3.7,
     "spacingM": { "street": 3, "park": 6, "default": 6 },
@@ -375,7 +380,7 @@
   "heatDisplay": {
     "_about": "How felt heat is shown (Product Brief, Heat layer and interface). standinRangeC maps the stand-in engine's 0..1 values to degrees so the interface can be judged; it is made up and goes away with real Infrared.city results. aboutTheSameC is the measured error below which a change reads 'about the same' (placeholder until the held-out test).",
     "index": "UTCI",
-    "label": "Standard UTCI · trees at maturity · today's climate · no wind effect from new trees",
+    "label": "Standard UTCI · new trees at their 2040 size · today's climate · no wind effect from new trees",
     "standinRangeC": [24, 46],
     "bands": [
       { "id": "none", "label": "No heat stress", "fromC": null, "toC": 26 },

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { inAbout } from "./format";
-import { canopyAfter, goalLine, noTreesNote, points, privateLine, whoWords } from "./headlines";
-import type { Summary } from "./types";
+import { canopyAfter, goalLine, growthLine, newTreeLines, noTreesNote, points, privateLine, whoWords } from "./headlines";
+import type { SiteGrowth, Summary } from "./types";
 
 describe("who would plant wording", () => {
   it("says none and all plainly", () => {
@@ -100,5 +100,52 @@ describe("canopy after planting", () => {
     expect(canopyAfter({ canopy: c(29.76), goal: g(false) })).toBe("29.8%");
     expect(canopyAfter({ canopy: c(30.0004), goal: g(true) })).toBe("30%");
     expect(canopyAfter({ canopy: c(15.17), goal: g(false) })).toBe("15%");
+  });
+});
+
+describe("the growth model in words", () => {
+  const settings = {
+    model: "growth-2040-v1",
+    year: 2040,
+    curve: "observed",
+    survivalCase: "central",
+    planting: { firstYear: 2027, lastYear: 2034 },
+    replacement: "next_year" as const,
+  };
+  const trees = { new: 17120, byTier: {}, bySize: {} };
+  const growth = { ...settings, treesPlanted: 17120, expectedAlive: 10825.9, expectedStanding: 16468.6, meanCrownDiameterM: 4.1 };
+
+  it("says nothing with the model off or with no trees", () => {
+    expect(growthLine({ trees })).toBe("");
+    expect(growthLine({ trees: { ...trees, new: 0 }, growth })).toBe("");
+    expect(newTreeLines({}, 0)).toBeNull();
+  });
+
+  it("says when trees are planted and how many sites hold one, by the replacement rule", () => {
+    expect(growthLine({ trees, growth })).toBe(
+      " Planting is spread over 2027 to 2034. About 16,469 of the sites hold a living tree in 2040, because a tree that dies is replaced the next year.",
+    );
+    expect(growthLine({ trees, growth: { ...growth, replacement: "none", planting: { firstYear: 2030, lastYear: 2030 } } })).toBe(
+      " Every tree is planted in 2030. About 10,826 of the trees are expected to be alive in 2040. A tree that dies is not replaced.",
+    );
+  });
+
+  it("describes one tree by its planting year, 2040 crown and chance of living", () => {
+    const g: SiteGrowth = {
+      ...settings,
+      classes: ["large_fast", "medium"],
+      classLabels: ["Large, fast", "Medium"],
+      siteTypes: ["street"],
+      cls: [1, 0],
+      siteType: [0, 0],
+      plantYear: [2031, 2027],
+      crownDm: [39, 54],
+      heightDm: [61, 67],
+      alivePct: [70, 66],
+    };
+    expect(newTreeLines({ growth: g }, 0)).toBe(
+      "New tree, planted 2031\nCrown about 3.9 m across in 2040 (size class: medium)\n70% chance it is alive in 2040. Replaced the next year if it dies.",
+    );
+    expect(newTreeLines({ growth: { ...g, replacement: "none" } }, 1)).toContain("Not replaced if it dies.");
   });
 });
