@@ -371,8 +371,9 @@ Tests: `pipeline/tests/test_growth.py`.
 
 ## What it does not do
 
-- **Today's trees.** They neither grow nor die. That is the plan's Phase 4, and it matters more
-  than new planting for the 2040 figure.
+- **Today's trees.** They neither grow nor die in the results. A model for them was built on
+  Dec 22, 2026 and is switched off: [todays-trees-model.md](todays-trees-model.md). By the canopy
+  change measured from 2017 to 2021, it matters about as much as the planting.
 - **A range in stored results.** A build uses one case. The low and high cases and the choices
   set aside are in `canopy growth` only.
 - **The plan's check 1.** Reproducing the 27 ft mean from today's trees is not done. Its check 2

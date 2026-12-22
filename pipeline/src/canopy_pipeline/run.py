@@ -23,6 +23,7 @@ from datetime import UTC, datetime
 
 import numpy as np
 
+from . import baseline as baseline_mod
 from . import growth as growth_mod
 from . import heat as heat_mod
 from . import shade as shade_mod
@@ -298,6 +299,7 @@ def step_summarize(store: Store, cfg: dict, h: str, timings: dict | None = None,
     parts = sel.parts
     on = [s for s in cfg["strategies"] if sc["strategies"][s["id"]]]
     growth = growth_mod.active(cfg)
+    baseline = baseline_mod.active(cfg)
     summary = {
         "hash": h,
         "scenario": sc,
@@ -347,9 +349,13 @@ def step_summarize(store: Store, cfg: dict, h: str, timings: dict | None = None,
         # the growth model's assumptions and what it makes of these trees; absent under the
         # fixed rule (one crown, every tree alive)
         **({"growth": growth_mod.summary_block(dd, cfg, growth, sel.idx)} if growth is not None else {}),
+        # today's trees in the horizon year; absent while today's canopy is held as it is
+        **({"baseline": baseline_mod.summary_block(cfg, baseline, dd.id, dd.canopy_today_pct)}
+           if baseline is not None else {}),
         "engines": {
             "select": sel.engine,  # the placement engine
             "growth": growth_mod.model_name(cfg),
+            "baseline": baseline_mod.model_name(cfg),
             "shade": str(shade_w["engine"]),
             "heat": str(heat_w["engine"]),
             "heatNote": str(heat_w["note"]),

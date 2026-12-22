@@ -317,6 +317,11 @@
     "model": "growth-2040-v1",
     "_options": ["fixed (one crown per tree from treeSizes, every tree alive)", "growth-2040-v1 (config/growth.json: crowns in 2040, weighted by survival)"]
   },
+  "baseline": {
+    "_about": "What happens to today's trees in the results. fixed: today's canopy is held as it is, which is what the tool has always done. trend-2040-v1: today's canopy is carried forward to 2040 by the gain and loss measured between the 2017 and 2021 lidar flights, per kind of land (config/baseline.json, docs/app/todays-trees-model.md), and new trees add canopy only over ground still open then. Built on Dec 22, 2026 and off until the owner decides its settings. It is not part of a setting's hash, so switching it needs a new resultsVersion and the app's wording has to match.",
+    "model": "fixed",
+    "_options": ["fixed (today's canopy held as it is)", "trend-2040-v1 (config/baseline.json: today's canopy carried forward to 2040)"]
+  },
   "siting": {
     "_about": "Where new trees can stand. sites: the planting-land layout (scripts/planting_land.py, read from dir): NYC Parks' empty street spaces plus the sites of one spacing scenario (B: 30 ft on public land and in yards, 35 ft on other lots and paved ground, 10 ft from buildings), every site spaced for the treeSizes[size] crown (27 ft). With growth.model on, the crown that is drawn and counted comes from config/growth.json instead. Without sites, stand-in sites are generated (spacingM, maxPerLot, pavedMinWidthM). spacingM is still checked between planned sites and only drops a lot site that crowds a street space; no per-lot cap applies to planned sites.",
     "sites": { "dir": "work/planting_land/out", "layout": "B", "size": "m" },

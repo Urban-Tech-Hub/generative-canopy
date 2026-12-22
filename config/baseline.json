@@ -1,0 +1,263 @@
+{
+  "_about": "What happens to today's trees by one year (pipeline/src/canopy_pipeline/baseline.py, docs/app/todays-trees-model.md). The model is off unless config/app.json baseline.model names it; with it on, the canopy the tool reports for the horizon year is today's canopy carried forward by the change measured between two lidar flights, plus the new trees. Shade and heat do not use it: they still see today's trees as they stand. The block measured is written by scripts/baseline_inputs.py; edit the others by hand. Changing anything here changes results, so it needs a new resultsVersion in config/app.json.",
+  "model": "trend-2040-v1",
+  "horizonYear": 2040,
+  "_horizonYear": "The same year as config/growth.json horizonYear. The tool simulates one year (decided Dec 15, 2026).",
+  "projection": {
+    "method": "trend",
+    "_method": "Proposed, not yet decided by the owner. trend: each year a kind of land loses the same share of its canopy and gains the same area as it did per year between the two flights (the method of docs/app/ufp-alignment-plan.md, 'Today's trees'); canopy levels off where the two balance. line: the net change per year between the two flights continues unchanged. hold: today's canopy stays as it is, which is what the tool does with the model off.",
+    "_methods": [
+      "trend",
+      "line",
+      "hold"
+    ]
+  },
+  "gain": {
+    "plantedShare": 0.12,
+    "_plantedShare": "Proposed, not yet decided by the owner. The share of the measured gain that came from trees planted between the flights, taken off the yearly gain because the tool counts new planting itself. docs/app/ufp-alignment-plan.md gives 10 to 13% citywide; the figure was not re-derived here. 0 counts all the measured gain."
+  },
+  "newTrees": {
+    "overlap": "open_ground",
+    "_overlap": "open_ground: a new tree only adds canopy over ground that is still open in the horizon year, so the new trees' canopy is scaled by the share of today's open ground that today's trees have not grown over. none: the new trees' canopy is added in full."
+  },
+  "measured": {
+    "fromYear": 2017,
+    "toYear": 2021,
+    "_years": "Both flights were in May (2017 and 2021), so the interval is 4 years and the projection runs 19 years from 2021 to 2040.",
+    "_caution": "Gained and lost areas include lidar noise, crown edges that moved and pruning, so they overstate real gain and loss by about the same area each. Net change is reliable; a loss rate here is not a tree-removal rate. In the trend method this pulls the projection towards today's canopy, so it errs on the low side.",
+    "districts": {
+      "202": {
+        "street": {
+          "acres": 355.53,
+          "canopy2017": 39.81,
+          "canopy2021": 51.12,
+          "gained": 17.14,
+          "lost": 5.83
+        },
+        "park": {
+          "acres": 60.46,
+          "canopy2017": 26.17,
+          "canopy2021": 29.81,
+          "gained": 5.19,
+          "lost": 1.55
+        },
+        "public_housing": {
+          "acres": 8.81,
+          "canopy2017": 1.72,
+          "canopy2021": 2.04,
+          "gained": 0.56,
+          "lost": 0.24
+        },
+        "public_school": {
+          "acres": 26.81,
+          "canopy2017": 1.71,
+          "canopy2021": 2.17,
+          "gained": 0.67,
+          "lost": 0.21
+        },
+        "other_public": {
+          "acres": 366.61,
+          "canopy2017": 18.47,
+          "canopy2021": 18.21,
+          "gained": 7.42,
+          "lost": 7.68
+        },
+        "state_federal": {
+          "acres": 22.04,
+          "canopy2017": 0.41,
+          "canopy2021": 0.55,
+          "gained": 0.24,
+          "lost": 0.1
+        },
+        "home": {
+          "acres": 41.89,
+          "canopy2017": 4.75,
+          "canopy2021": 5.44,
+          "gained": 2.01,
+          "lost": 1.31
+        },
+        "apartment": {
+          "acres": 86.48,
+          "canopy2017": 8.63,
+          "canopy2021": 9.36,
+          "gained": 2.97,
+          "lost": 2.24
+        },
+        "institution": {
+          "acres": 19.81,
+          "canopy2017": 4.52,
+          "canopy2021": 4.96,
+          "gained": 1.04,
+          "lost": 0.6
+        },
+        "commercial": {
+          "acres": 107.29,
+          "canopy2017": 6.47,
+          "canopy2021": 6.83,
+          "gained": 2.45,
+          "lost": 2.09
+        },
+        "industrial_other": {
+          "acres": 323.21,
+          "canopy2017": 7.75,
+          "canopy2021": 10.73,
+          "gained": 4.83,
+          "lost": 1.86
+        }
+      },
+      "305": {
+        "street": {
+          "acres": 1020.48,
+          "canopy2017": 198.75,
+          "canopy2021": 234.96,
+          "gained": 60.47,
+          "lost": 24.26
+        },
+        "park": {
+          "acres": 184.63,
+          "canopy2017": 66.16,
+          "canopy2021": 74.44,
+          "gained": 14.2,
+          "lost": 5.92
+        },
+        "public_housing": {
+          "acres": 137.69,
+          "canopy2017": 67.24,
+          "canopy2021": 70.21,
+          "gained": 7.57,
+          "lost": 4.6
+        },
+        "public_school": {
+          "acres": 79.2,
+          "canopy2017": 8.47,
+          "canopy2021": 9.5,
+          "gained": 2.12,
+          "lost": 1.09
+        },
+        "other_public": {
+          "acres": 119.58,
+          "canopy2017": 16.14,
+          "canopy2021": 19.09,
+          "gained": 5.82,
+          "lost": 2.87
+        },
+        "state_federal": {
+          "acres": 60.88,
+          "canopy2017": 1.42,
+          "canopy2021": 1.93,
+          "gained": 0.73,
+          "lost": 0.22
+        },
+        "home": {
+          "acres": 678.87,
+          "canopy2017": 99.66,
+          "canopy2021": 99.09,
+          "gained": 26.6,
+          "lost": 27.18
+        },
+        "apartment": {
+          "acres": 390.37,
+          "canopy2017": 60.93,
+          "canopy2021": 62.48,
+          "gained": 13.97,
+          "lost": 12.42
+        },
+        "institution": {
+          "acres": 213.32,
+          "canopy2017": 42.39,
+          "canopy2021": 43.19,
+          "gained": 7.66,
+          "lost": 6.87
+        },
+        "commercial": {
+          "acres": 381.82,
+          "canopy2017": 27.09,
+          "canopy2021": 29.84,
+          "gained": 8.19,
+          "lost": 5.44
+        },
+        "industrial_other": {
+          "acres": 302.69,
+          "canopy2017": 20.58,
+          "canopy2021": 20.72,
+          "gained": 5.21,
+          "lost": 5.06
+        }
+      },
+      "404": {
+        "street": {
+          "acres": 477.09,
+          "canopy2017": 100.84,
+          "canopy2021": 110.61,
+          "gained": 21.79,
+          "lost": 12.03
+        },
+        "park": {
+          "acres": 27.91,
+          "canopy2017": 12.05,
+          "canopy2021": 13.49,
+          "gained": 2.19,
+          "lost": 0.75
+        },
+        "public_school": {
+          "acres": 35.13,
+          "canopy2017": 2.41,
+          "canopy2021": 2.95,
+          "gained": 0.96,
+          "lost": 0.42
+        },
+        "other_public": {
+          "acres": 11.38,
+          "canopy2017": 1.25,
+          "canopy2021": 1.36,
+          "gained": 0.26,
+          "lost": 0.15
+        },
+        "state_federal": {
+          "acres": 30.9,
+          "canopy2017": 5.85,
+          "canopy2021": 5.94,
+          "gained": 1.84,
+          "lost": 1.75
+        },
+        "home": {
+          "acres": 274.47,
+          "canopy2017": 33.68,
+          "canopy2021": 33.56,
+          "gained": 9.73,
+          "lost": 9.85
+        },
+        "apartment": {
+          "acres": 397.58,
+          "canopy2017": 40.05,
+          "canopy2021": 40.83,
+          "gained": 12.62,
+          "lost": 11.84
+        },
+        "institution": {
+          "acres": 32.76,
+          "canopy2017": 3.42,
+          "canopy2021": 3.69,
+          "gained": 0.89,
+          "lost": 0.61
+        },
+        "commercial": {
+          "acres": 164.93,
+          "canopy2017": 9.05,
+          "canopy2021": 8.82,
+          "gained": 2.78,
+          "lost": 3.01
+        },
+        "industrial_other": {
+          "acres": 57.03,
+          "canopy2017": 10.2,
+          "canopy2021": 9.77,
+          "gained": 1.36,
+          "lost": 1.79
+        }
+      }
+    },
+    "source": "TNC / UVM tree canopy change 2017-2021, 6 in (Zenodo 10.5281/zenodo.14053441), as packaged in canopy_change_2017_2021_6in_<cd>.tif; counted by scripts/baseline_inputs.py",
+    "cellFt": 2.0
+  }
+}

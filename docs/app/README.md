@@ -38,6 +38,7 @@ Related pages:
 - [known-issues.md](known-issues.md): the review of Dec 7, 2026, with what to fix before sharing the tool.
 - [ui-rescope.md](ui-rescope.md): the design locked on Dec 8, 2026, and the change to switches made later that day.
 - [growth-model.md](growth-model.md): growth and survival of new trees at 2040. On since results `r10` (Dec 21, 2026); with the owner's three decisions and a comparison with the fixed rule it replaced.
+- [todays-trees-model.md](todays-trees-model.md): what happens to today's trees by 2040, from the canopy change measured 2017 to 2021. Built on Dec 22, 2026 and switched off; with three decisions for the owner.
 
 ## How it works
 
@@ -239,7 +240,7 @@ app/                       React app (Vite). src/lib: hashing, sun, data loading
                            src/state: store and URL; src/map: deck.gl layers; src/panels: UI
 pipeline/                  Python package canopy_pipeline (numpy only at runtime)
   src/canopy_pipeline/     scenario, select, placement/ (placement engines and their rules), shade/,
-                           heat/, run (the 4 steps), growth (new trees at 2040), sites and landclass (the planting sites format
+                           heat/, run (the 4 steps), growth (new trees at 2040), baseline (today's trees at 2040, switched off), sites and landclass (the planting sites format
                            and the owner split), api, devserver, aws/handlers (Technion ingest
                            handler, not deployed), store (local folder or S3), cli
   tests/                   pytest; tests/data holds the hash test vectors shared with the app
@@ -255,6 +256,7 @@ scripts/fetch_priority_places.py   real priority places from NYC Open Data / dat
 scripts/render_datasets.py config/datasets.json → docs/app/datasets.md
 scripts/growth_inputs.py   USDA growth equations and the district class mix → config/growth.json
 scripts/growth_check.py    the two growth curves against trees NYC Parks planted (writes nothing)
+scripts/baseline_inputs.py canopy gained and lost 2017 to 2021 by kind of land → config/baseline.json
 scripts/dev_setup.sh       data for a contributor's working copy: starter kit, or sources and a rebuild
 scripts/deploy_app.sh      laptop deploy: inputs, build-data, results, stack, data, app
 build/app-data/            local store, same layout as the S3 data bucket (gitignored)
@@ -306,6 +308,7 @@ Other commands:
 uv run canopy run '{"district":"202","strategies":{"street":1,"public":1}}'    # one setting
 uv run canopy place --district 202                                            # placement engines side by side; stores nothing
 uv run canopy growth --district 202                                           # the 2040 growth model beside the fixed rule; stores nothing
+uv run canopy baseline --district 202                                         # today's trees in 2040 beside today's canopy held; stores nothing
 uv run canopy ingest inbox/technion/<drop-id>/                                # a Technion drop
 uv run canopy technion-kit                                                    # files for the lab
 ```
