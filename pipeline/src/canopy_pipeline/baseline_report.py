@@ -20,7 +20,8 @@ if TYPE_CHECKING:
 
 # One change at a time to config/baseline.json blocks.
 ALTERNATIVES = [
-    ("all the measured gain counted", {"gain": {"plantedShare": 0.0}}),
+    ("all the measured gain counted", {"gain": {"planted": "share", "plantedShare": 0.0}}),
+    ("12% of the gain left out everywhere (results r14)", {"gain": {"planted": "share", "plantedShare": 0.12}}),
     ("net change continues as a straight line", {"projection": {"method": "line"}}),
     ("new trees' canopy added in full", {"newTrees": {"overlap": "none"}}),
 ]
@@ -65,8 +66,9 @@ def district_rows(store: Store, cfg: dict, district_id: str) -> tuple[list[str],
                      f"{pt['all']['canopyPct']:.1f}%"])  # fmt: skip
         figures[label] = {"todaysTreesPct": base, "canopyPct": pt["all"]["canopyPct"]}
 
-    row("Held as they are (in use)", B.with_model(cfg, on=False))
-    row("Model as set", B.with_model(cfg))
+    on = B.model_name(cfg) != B.FIXED
+    row("Held as they are" + ("" if on else " (in use)"), B.with_model(cfg, on=False))
+    row("Model as set" + (" (in use)" if on else ""), B.with_model(cfg))
     for label, change in ALTERNATIVES:
         row(f"One change: {label}", B.with_model(cfg, **change))
     # a what-if on the model as set, not a setting: half the measured loss on private land
@@ -83,7 +85,9 @@ def report(store: Store, cfg: dict, districts: list[str] | None = None, markdown
     m = b["measured"]
     print(f"Model {b['model']}: today's canopy carried from {m['toYear']} to {b['horizonYear']} by the change measured "
           f"{m['fromYear']} to {m['toYear']}; method {b['projection']['method']}; "
-          f"{100 * b['gain']['plantedShare']:.0f}% of the measured gain left out as new planting. "
+          f"gain from trees new since {m['fromYear']} left out "
+          + ("as measured on each kind of land. " if b["gain"].get("planted") == "measured"
+             else f"as {100 * b['gain']['plantedShare']:.0f}% everywhere. ") +
           f"In config/app.json the model is {B.model_name(cfg)!r}.\n")  # fmt: skip
     for d in cfg["districts"]:
         if districts and d["id"] not in districts:

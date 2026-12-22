@@ -420,15 +420,24 @@ def tree_land_classes(R: Raster, trees: dict, parks, lots, lot_cls_id: np.ndarra
 
 
 def write_then(cfg: dict, store: LocalStore, cd: str, grid: Grid, height: np.ndarray, trees: dict,
-               tree_cls: np.ndarray, class_ids: list[str], suns: list[dict], sw_cells: np.ndarray):
+               tree_cls: np.ndarray, class_ids: list[str], suns: list[dict], sw_cells: np.ndarray,
+               in_district: np.ndarray):
     """Today's trees at their simulated size in the horizon year (canopy_pipeline.baseline_map)
     and the shade they and the buildings cast, stored beside today's. Written whatever
-    config baseline.model says, so the model can be switched on without a rebuild."""
+    config baseline.model says, so the model can be switched on without a rebuild.
+    in_district: which trees stand inside the district line (the rest are in the buffer)."""
     b = baseline_mod.load_baseline()
     then, rows = baseline_map.crowns_then(grid, trees, tree_cls, class_ids, b, cd)
     for r in rows:
+        how = (f"trunks +{r['trunkCmPerYear']:.2f} cm a year" if r["trunkCmPerYear"] is not None else "")
+        how += (", " if how and r["crownRatio"] != 1 else "") + (f"crowns x{r['crownRatio']:.2f} wide" if r["crownRatio"] != 1 else "")
         log(cd, f"{b['horizonYear']} crowns {r['id']:<16} {r['trees']:>6} trees, canopy x{r['canopyFactor']:.2f}, "
-                f"crowns x{r['crownRatio']:.2f} wide (drawn x{r['drawnFactor']:.2f})")
+                f"{how or 'as today'} (drawn x{r['drawnFactor']:.2f})")
+    published = baseline_map.published_factors(grid, trees, tree_cls, class_ids, b, cd, inside=in_district)
+    for r in published["rows"]:
+        log(cd, f"{b['horizonYear']} by published rates, {100 * r['deathsPerYear']:.0f}% of trees dying a year: "
+                f"canopy x{r['factor']:.2f} ({r['treesLost']:,} of {published['trees']:,} trees lost, "
+                f"{r['treesReplaced']:,} replaced)")
     hours = cfg["hours"]
     win = [x for x in hours if cfg["heatWindow"]["from"] <= x <= cfg["heatWindow"]["to"]]
 
@@ -444,7 +453,8 @@ def write_then(cfg: dict, store: LocalStore, cd: str, grid: Grid, height: np.nda
               signature=np.str_(sig))
     write_array(store, dp + "shade_then.u8", base_sw)
     write_json(store, dp + "trees_then.json", {k: np.round(then[k] * 10).astype(int).tolist() for k in ("h", "r")})
-    return {"model": b["model"], "year": int(b["horizonYear"]), "signature": sig, "byClass": rows}
+    return {"model": b["model"], "year": int(b["horizonYear"]), "signature": sig, "byClass": rows,
+            "published": published}
 
 
 def build_todays_trees(cfg: dict, dmeta: dict, store: LocalStore):
@@ -487,7 +497,9 @@ def build_todays_trees(cfg: dict, dmeta: dict, store: LocalStore):
         log(cd, f"today's shade drawn again: {100 * off:.3f}% of sidewalk cell-hours differ from the stored one")
         if off > 0.001:
             raise SystemExit(f"{cd}: the package does not reproduce the district's shade today; rebuild the district")
-    meta["then"] = write_then(cfg, store, cd, grid, height, trees, tree_cls, class_ids, meta["sun"], sw_cells)
+    in_district = R.sample(g["cd"].astype(bool), trees["x"], trees["y"]).astype(bool)
+    meta["then"] = write_then(cfg, store, cd, grid, height, trees, tree_cls, class_ids, meta["sun"], sw_cells,
+                              in_district)
     for prefix in ("pipeline-data", "data"):
         write_json(store, f"{prefix}/{v}/{cd}/meta.json", meta)
     clear_cache()
@@ -689,7 +701,8 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
     write_json(store, pp + "owners.json", owners)
     # today's trees in the horizon year: their crowns and shade, beside today's
     tree_cls = tree_land_classes(R, trees, parks, lots, lot_cls_id, class_ids)
-    meta["then"] = write_then(cfg, store, cd, grid, height, trees, tree_cls, class_ids, suns, sw_cells)
+    meta["then"] = write_then(cfg, store, cd, grid, height, trees, tree_cls, class_ids, suns, sw_cells,
+                              R.sample(in_cd, trees["x"], trees["y"]).astype(bool))
     write_json(store, pp + "meta.json", meta)
 
     clear_cache()

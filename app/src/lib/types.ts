@@ -338,7 +338,13 @@ export interface Summary {
     year: number;
     method: string;
     measured: { fromYear: number; toYear: number };
-    plantedShare: number;
+    /** How trees new since the first flight are left out of the gain: "measured" per kind of land, or "share" (one share everywhere). */
+    planted?: string;
+    plantedShare: number; // the share of the district's measured gain left out
+    /** How today's crowns are drawn in the model's year: "grown" along the published curves, or "scaled" by one ratio. */
+    crowns?: string;
+    /** What published growth and death rates would give instead: a comparison, not a result. */
+    published?: { trunkCmPerYear: number; cases: { deathsPerYear: number; pct: number }[] };
     todayPct: number;
     pct: number; // today's trees in the model's year, with no new tree
     changePts: number;

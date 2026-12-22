@@ -1,10 +1,12 @@
 """Today's trees on the map in the horizon year (canopy_pipeline.baseline_map): the crowns
-made wider or narrower to cover the area the model gives, and the shade and heat that follow."""
+grown along the published curves, or narrowed, to cover the area the model gives, and the shade
+and heat that follow."""
 
 import numpy as np
 import pytest
 from canopy_pipeline import baseline as B
 from canopy_pipeline import baseline_map as M
+from canopy_pipeline import growth
 from canopy_pipeline.district import clear_cache, load_district
 from canopy_pipeline.grid import Grid
 from canopy_pipeline.run import rkey, run_all, sidewalk_in_district
@@ -58,13 +60,91 @@ def test_each_kind_of_land_gets_its_own_change(cfg, on_cfg):
         assert by[cid]["drawnFactor"] == pytest.approx(factors[cid], rel=0.03)
     g, s = cls == classes.index(grows), cls == classes.index(shrinks)
     assert (then["r"][g] > trees["r"][g]).all() and (then["r"][s] < trees["r"][s]).all()
-    # taller with a wider crown, up to the cap; a narrower crown keeps its height
+    # where the land gains canopy every trunk adds the same growth: no crown is scaled, and
+    # the trees grow taller, up to the cap; a narrower crown keeps its height
     cap = b["map"]["heightCapM"]
-    low = g & (trees["h"] * by[grows]["crownRatio"] <= cap)
-    assert then["h"][low] == pytest.approx(trees["h"][low] * by[grows]["crownRatio"])
+    assert by[grows]["trunkCmPerYear"] > 0 and by[grows]["crownRatio"] == 1.0
+    assert by[shrinks]["trunkCmPerYear"] is None and by[shrinks]["crownRatio"] < 1
+    assert (then["h"][g] >= trees["h"][g]).all() and (then["h"][g] > trees["h"][g]).any()
     assert (then["h"][g] <= np.maximum(trees["h"][g], cap) + 1e-9).all()
     assert (then["h"][s] == trees["h"][s]).all() and then["h"][-1] == 30.0
     assert (then["x"] == trees["x"]).all() and (trees["r"] <= 5).all()  # today's trees are left alone
+    # with one ratio for all (results r14), a wider crown is taller by the same ratio
+    scaled = B.active(B.with_model(on_cfg, map={"crowns": "scaled"}))
+    then2, rows2 = M.crowns_then(GRID, trees, cls, classes, scaled, DID)
+    ratio = {r["id"]: r for r in rows2}[grows]["crownRatio"]
+    low = g & (trees["h"] * ratio <= cap)
+    assert ratio > 1 and then2["h"][low] == pytest.approx(trees["h"][low] * ratio)
+    assert then2["r"][g] == pytest.approx(np.clip(trees["r"][g] * ratio, 0.8, 16))
+    with pytest.raises(B.BaselineError):
+        M.crowns_then(GRID, trees, cls, classes, {**b, "map": {**b["map"], "crowns": "guess"}}, DID)
+
+
+def test_a_young_tree_gains_more_than_an_old_one():
+    """Grown along the published curves, the same trunk growth widens a small crown by a
+    larger share than a wide one, and a tree at the end of its curve gains nothing."""
+    g = growth.load_growth()
+    curves = M.class_curves(g)
+    ids = growth.class_ids(g)
+    assert len(curves) == len(ids)
+    for d, crown, height in curves:
+        assert (np.diff(d) > 0).all() and (np.diff(crown) >= 0).all() and (np.diff(height) >= 0).all()
+    k = ids.index("medium")
+    top = curves[k][1][-1] / 2
+    r = np.array([1.5, 3.0, 6.0, top])
+    r2, h2 = M.grow_by_trunk(r, np.full(4, 8.0), np.full(4, k), curves, 0.7 * 19)
+    gain = r2 / r
+    assert gain[0] > gain[1] > gain[2] > gain[3] == 1.0
+    assert (h2[:3] > 8.0).all() and h2[3] == 8.0
+    same, _ = M.grow_by_trunk(r, np.full(4, 8.0), np.full(4, k), curves, 0.0)
+    assert (same == r).all()
+    # every tree takes a class whose curve reaches its crown, and keeps it between builds
+    rng = np.random.default_rng(4)
+    x, y = rng.uniform(0, 400, 500), rng.uniform(0, 400, 500)
+    radii = rng.uniform(0.8, 12, 500)
+    cls = M.tree_classes(g, "202", x, y, radii, curves)
+    tops = np.array([c[1][-1] for c in curves])
+    fits = 2 * radii <= tops.max()
+    assert (2 * radii[fits] <= tops[cls[fits]]).all() and (cls[~fits] == np.argmax(tops)).all()
+    assert len(set(cls.tolist())) == len(ids)
+    assert (M.tree_classes(g, "202", x, y, radii) == cls).all()
+    # the trunk growth that covers the area asked for
+    grid_r = rng.uniform(1.5, 4, 500)
+    now = M.covered_cells(GRID, x, y, grid_r)
+    gcls = M.tree_classes(g, "202", x, y, grid_r, curves)
+    cm = M.trunk_growth(GRID, x, y, grid_r, gcls, curves, 1.4, 0.8, 16)
+    grown = np.clip(M.grow_by_trunk(grid_r, np.zeros(500), gcls, curves, cm)[0], 0.8, 16)
+    assert 0 < cm < M.TRUNK_MAX_CM and M.covered_cells(GRID, x, y, grown) == pytest.approx(1.4 * now, rel=0.02)
+    assert M.trunk_growth(GRID, x, y, grid_r, gcls, curves, 1.0, 0.8, 16) == 0.0
+    assert M.trunk_growth(GRID, x, y, grid_r, gcls, curves, 50.0, 0.8, 16) == M.TRUNK_MAX_CM
+
+
+def test_what_published_rates_would_give(cfg, on_cfg):
+    """The comparison beside the model's figure: more trees dying leaves less canopy, trees
+    are only replaced on the land named, and no deaths leaves every tree to grow."""
+    b = B.active(on_cfg)
+    classes = [c["id"] for c in cfg["landClasses"]]
+    rng = np.random.default_rng(3)
+    n = 600
+    trees = {"x": rng.uniform(20, 380, n), "y": rng.uniform(20, 380, n), "r": rng.uniform(1.5, 5, n)}
+    cls = np.where(np.arange(n) % 2 == 0, classes.index("street"), classes.index("home")).astype(np.uint8)
+    out = M.published_factors(GRID, trees, cls, classes, b, DID)
+    rows = out["rows"]
+    assert out["trunkCmPerYear"] == 0.7 and out["trees"] == n
+    assert [r["deathsPerYear"] for r in rows] == b["published"]["deathsPerYear"]
+    assert rows[0]["factor"] > rows[1]["factor"] > rows[2]["factor"]
+    for r in rows:
+        dead = 1 - (1 - r["deathsPerYear"]) ** 19
+        assert r["treesLost"] == pytest.approx(n * dead, rel=0.2)
+        assert 0 < r["treesReplaced"] < r["treesLost"] * 0.62  # about half the trees stand on the street
+    none = {**b, "published": {**b["published"], "deathsPerYear": [0.0], "replacedOn": []}}
+    grow_only = M.published_factors(GRID, trees, cls, classes, none, DID)["rows"][0]
+    assert grow_only["treesLost"] == 0 and grow_only["factor"] > rows[0]["factor"]
+    nowhere = {**b, "published": {**b["published"], "replacedOn": []}}
+    assert M.published_factors(GRID, trees, cls, classes, nowhere, DID)["rows"][1]["factor"] < rows[1]["factor"]
+    half = M.published_factors(GRID, trees, cls, classes, b, DID, inside=np.arange(n) < n // 2)
+    assert half["trees"] == n // 2
+    assert M.published_factors(GRID, trees, cls, classes, b, DID)["rows"] == rows  # the same every time
 
 
 def test_the_stored_shade_must_match_the_settings(mini, cfg, on_cfg):
@@ -76,8 +156,10 @@ def test_the_stored_shade_must_match_the_settings(mini, cfg, on_cfg):
     add_then(store, on_cfg, info)
     sw, win = M.then_base(store, on_cfg, dd)
     assert sw.shape == dd.base_sw.shape and win.shape == dd.base_win.shape
-    other = B.with_model(on_cfg, gain={"plantedShare": 0.0})
-    assert M.signature(other, B.active(other), DID) != M.signature(on_cfg, B.active(on_cfg), DID)
+    mine = M.signature(on_cfg, B.active(on_cfg), DID)
+    for change in ({"gain": {"planted": "share"}}, {"map": {"crowns": "scaled"}}):
+        other = B.with_model(on_cfg, **change)
+        assert M.signature(other, B.active(other), DID) != mine
     with pytest.raises(B.BaselineError, match="other settings"):
         M.then_base(store, other, dd)
 

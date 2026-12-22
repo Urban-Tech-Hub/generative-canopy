@@ -53,7 +53,26 @@ export function todaysTreesLine(s: Pick<Summary, "baseline">): string {
   const moved = Math.abs(b.changePts) < 0.05 ? "stay at" : b.changePts > 0 ? "grow to" : "fall to";
   return (
     ` With no new trees, today’s trees ${moved} ${pct1(b.pct)} by ${b.year}: their canopy is carried forward by the gain and loss ` +
-    `measured between the ${b.measured.fromYear} and ${b.measured.toYear} lidar flights on each kind of land.`
+    `measured between the ${b.measured.fromYear} and ${b.measured.toYear} lidar flights on each kind of land` +
+    (b.planted === "measured" ? `, leaving out trees that first appeared between the flights.` : `.`) +
+    publishedRange(b)
+  );
+}
+
+/**
+ * The comparison beside the figure for today's trees: what growth and death rates published
+ * for city trees would give instead. Empty for results stored before the comparison was.
+ */
+function publishedRange(b: NonNullable<Summary["baseline"]>): string {
+  const cases = b.published?.cases ?? [];
+  if (cases.length < 2) return "";
+  const most = cases.reduce((a, c) => (c.deathsPerYear > a.deathsPerYear ? c : a));
+  const least = cases.reduce((a, c) => (c.deathsPerYear < a.deathsPerYear ? c : a));
+  const inHundred = (v: number) => String(Math.round(v * 100));
+  return (
+    ` Growth and death rates published for street trees in other cities would put them between ${pct1(most.pct)} and ` +
+    `${pct1(least.pct)} instead (with ${inHundred(most.deathsPerYear)} trees in 100 dying each year, or ${inHundred(least.deathsPerYear)} in 100). ` +
+    `The tool goes by the change measured in New York; Methods and assumptions, under About the data, sets out both.`
   );
 }
 

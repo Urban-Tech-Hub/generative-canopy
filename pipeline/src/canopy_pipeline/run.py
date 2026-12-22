@@ -371,7 +371,7 @@ def step_summarize(store: Store, cfg: dict, h: str, timings: dict | None = None,
         # fixed rule (one crown, every tree alive)
         **({"growth": growth_mod.summary_block(dd, cfg, growth, sel.idx)} if growth is not None else {}),
         # today's trees in the horizon year; absent while today's canopy is held as it is
-        **({"baseline": baseline_mod.summary_block(cfg, baseline, dd.id, dd.canopy_today_pct)}
+        **({"baseline": baseline_mod.summary_block(cfg, baseline, dd.id, dd.canopy_today_pct, dd.meta.get("then"))}
            if baseline is not None else {}),
         "engines": {
             "select": sel.engine,  # the placement engine

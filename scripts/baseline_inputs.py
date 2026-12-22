@@ -10,7 +10,14 @@ line, the cells of the TNC / UVM canopy change raster (canopy_change_2017_2021_6
     canopy2017   canopy in 2017 (no change + lost)
     canopy2021   canopy in 2021 (no change + gained)
     gained       canopy in 2021 that was not canopy in 2017
+    gainedNew    the part of gained that is on a patch of 2021 canopy holding no canopy of
+                 2017: a tree that was not there in 2017 (or was too small to be seen)
     lost         canopy in 2017 that was not canopy in 2021
+
+gainedNew is how The Nature Conservancy separates new trees from the growth of existing ones
+(State of the Urban Forest in New York City, 2021; Growing Greener, 2026): gain that touches
+earlier canopy counts as growth. A tree planted beside an older crown is therefore counted as
+growth. Patches are joined across cell corners, on the cells as read (--step).
 
 The kind of land is the tax lot's land class (canopy_pipeline.landclass.lot_classes, the same
 split the rest of the tool uses), a Parks property where there is no lot, and street everywhere
@@ -33,6 +40,7 @@ import rasterio.features
 from affine import Affine
 from canopy_pipeline.config import load_config
 from canopy_pipeline.landclass import lot_classes
+from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = ROOT / "config" / "baseline.json"
@@ -66,10 +74,16 @@ def measure(package: Path, cd: str, class_ids: list[str], step: int) -> dict[str
         [(g, class_ids.index(c)) for g, c in zip(lots.geometry, lot_classes(lots), strict=True) if g is not None],
         out=land, transform=tf,
     )  # fmt: skip
+    # gain on patches of 2021 canopy with no 2017 canopy in them: trees new since 2017
+    patch, n = ndimage.label((change == SAME) | (change == GAINED), np.ones((3, 3), bool))
+    had_2017 = np.bincount(patch.ravel(), weights=(change == SAME).ravel(), minlength=n + 1) > 0
+    new_tree = (change == GAINED) & ~had_2017[patch]
+    del patch
     acre = abs(tf.a * tf.e) / SQFT_PER_ACRE
     out = {}
     for k, cid in enumerate(class_ids):
-        cells = change[inside & (land == k)]
+        here = inside & (land == k)
+        cells = change[here]
         if not len(cells):
             continue
         same, gained, lost = (int((cells == v).sum()) for v in (SAME, GAINED, LOST))
@@ -78,6 +92,7 @@ def measure(package: Path, cd: str, class_ids: list[str], step: int) -> dict[str
             "canopy2017": round((same + lost) * acre, 2),
             "canopy2021": round((same + gained) * acre, 2),
             "gained": round(gained * acre, 2),
+            "gainedNew": round(int(new_tree[here].sum()) * acre, 2),
             "lost": round(lost * acre, 2),
         }
     return out
@@ -101,7 +116,9 @@ def main():
         districts[cd] = measure(Path(a.package), cd, class_ids, a.step)
         c17, c21 = (sum(r[k] for r in districts[cd].values()) for k in ("canopy2017", "canopy2021"))
         land = sum(r["acres"] for r in districts[cd].values())
-        print(f"{cd}: canopy {100 * c17 / land:.1f}% in 2017, {100 * c21 / land:.1f}% in 2021, {land:,.0f} acres")
+        g, gn = (sum(r[k] for r in districts[cd].values()) for k in ("gained", "gainedNew"))
+        print(f"{cd}: canopy {100 * c17 / land:.1f}% in 2017, {100 * c21 / land:.1f}% in 2021, {land:,.0f} acres; "
+              f"{100 * gn / g:.0f}% of the gain is on new patches")
     measured["source"] = SOURCE
     measured["cellFt"] = 0.5 * a.step
     BASELINE.write_text(json.dumps(b, indent=2, ensure_ascii=False) + "\n")

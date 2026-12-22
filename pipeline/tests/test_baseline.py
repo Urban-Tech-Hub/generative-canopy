@@ -10,7 +10,7 @@ from canopy_pipeline.select import parts
 
 from .conftest import DID, add_then, scenario
 
-ROW = {"acres": 100.0, "canopy2017": 20.0, "canopy2021": 22.0, "gained": 6.0, "lost": 4.0}
+ROW = {"acres": 100.0, "canopy2017": 20.0, "canopy2021": 22.0, "gained": 6.0, "gainedNew": 0.72, "lost": 4.0}
 
 
 @pytest.fixture
@@ -66,7 +66,7 @@ def test_the_yearly_rates_reproduce_the_second_flight(cfg, b):
 
 
 def test_carrying_canopy_forward(b):
-    all_gain = setting(b, gain={"plantedShare": 0.0})
+    all_gain = setting(b, gain={"planted": "share", "plantedShare": 0.0})
     rate, gain = B.yearly(ROW, 4)
     # no years ahead, or the hold method: today's canopy
     assert B.carry(ROW, b, years=0) == B.carry(ROW, b, method="hold") == 22.0
@@ -78,7 +78,7 @@ def test_carrying_canopy_forward(b):
     # the straight line: the net change per year, unchanged
     assert B.carry(ROW, all_gain, years=19, method="line") == pytest.approx(22.0 + 19 * (6.0 - 4.0) / 4)
     assert B.carry(ROW, all_gain, method="line") > B.carry(ROW, all_gain, method="trend")
-    # leaving out the share of gain that was new planting lowers both
+    # leaving out the gain from trees new since the first flight (12% of this row's) lowers both
     for method in ("trend", "line"):
         assert B.carry(ROW, b, method=method) < B.carry(ROW, all_gain, method=method)
     assert B.carry(ROW, b, years=19, method="line") == pytest.approx(22.0 + 19 * (0.88 * 6.0 - 4.0) / 4)
@@ -90,6 +90,38 @@ def test_carrying_canopy_forward(b):
         B.carry(ROW, b, method="guess")
     with pytest.raises(B.BaselineError):
         B.years_ahead({**b, "horizonYear": 2020})
+
+
+def test_trees_new_since_the_first_flight_are_left_out_as_measured(cfg, b):
+    """Each kind of land leaves out its own measured share of gain: the gain on patches of
+    canopy that hold none of the first flight's."""
+    assert b["gain"]["planted"] == "measured"
+    assert B.planted_share(ROW, b) == pytest.approx(0.12)
+    assert B.planted_share({**ROW, "gainedNew": 3.0}, b) == pytest.approx(0.5)
+    assert B.planted_share({**ROW, "gained": 0.0, "gainedNew": 0.0}, b) == 0.0
+    flat = setting(b, gain={"planted": "share", "plantedShare": 0.3})
+    assert B.planted_share(ROW, flat) == 0.3
+    assert B.carry({**ROW, "gainedNew": 3.0}, b) < B.carry(ROW, b) < B.carry({**ROW, "gainedNew": 0.0}, b)
+    with pytest.raises(B.BaselineError, match="baseline_inputs"):
+        B.planted_share({k: v for k, v in ROW.items() if k != "gainedNew"}, b)
+    with pytest.raises(B.BaselineError):
+        B.planted_share(ROW, setting(b, gain={"planted": "guess"}))
+    for d in cfg["districts"]:
+        rows = b["measured"]["districts"][d["id"]]
+        for r in rows.values():
+            assert 0 <= r["gainedNew"] <= r["gained"]
+        gained = sum(r["gained"] for r in rows.values())
+        share = sum(r["gainedNew"] for r in rows.values()) / gained
+        assert share == pytest.approx({"202": 0.14, "305": 0.09, "404": 0.12}[d["id"]], abs=0.006)
+        assert B._district_planted_share(b, d["id"]) == pytest.approx(share)
+
+
+def test_the_published_rates_comparison_is_on_the_tools_own_canopy(b):
+    assert B.published_block(b, 10.0, None) is None and B.published_block(b, 10.0, {"byClass": []}) is None
+    then = {"published": {"trunkCmPerYear": 0.7, "trees": 9, "rows": [
+        {"deathsPerYear": 0.03, "factor": 0.9}, {"deathsPerYear": 0.01, "factor": 1.25}]}}
+    out = B.published_block(b, 10.0, then)
+    assert out == {"trunkCmPerYear": 0.7, "cases": [{"deathsPerYear": 0.01, "pct": 12.5}, {"deathsPerYear": 0.03, "pct": 9.0}]}
 
 
 def test_new_trees_count_on_ground_still_open(b):

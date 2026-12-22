@@ -105,6 +105,25 @@ def yearly(row: dict, years: int) -> tuple[float, float]:
     return rate, gained * rate / share
 
 
+def planted_share(row: dict, b: dict) -> float:
+    """The share of a kind of land's measured gain that is left out as trees new since the
+    first flight, so that only the trees standing today are grown.
+
+    gain.planted "measured": the land's own share, gainedNew / gained (gain on patches of
+    canopy that hold no canopy of the first flight, counted by scripts/baseline_inputs.py).
+    "share": gain.plantedShare for every kind of land."""
+    mode = b["gain"].get("planted", "share")
+    if mode == "share":
+        return float(b["gain"]["plantedShare"])
+    if mode != "measured":
+        raise BaselineError(f"unknown gain.planted {mode!r}; have 'measured' and 'share'")
+    if "gainedNew" not in row:
+        raise BaselineError("gain.planted is 'measured' but the measured rows have no gainedNew; "
+                            "run scripts/baseline_inputs.py")
+    gained = float(row["gained"])
+    return min(max(float(row["gainedNew"]) / gained, 0.0), 1.0) if gained > 0 else 0.0
+
+
 def carry(row: dict, b: dict, years: int | None = None, method: str | None = None, loss_factor: float = 1.0) -> float:
     """Acres of canopy on one kind of land `years` after the last flight (default: in the
     horizon year), from the canopy at that flight.
@@ -113,7 +132,7 @@ def carry(row: dict, b: dict, years: int | None = None, method: str | None = Non
     line    the net change per year between the flights continues unchanged
     hold    no change
 
-    gain.plantedShare of the measured gain is left out, as new planting. loss_factor scales
+    The gain from trees new since the first flight is left out (planted_share). loss_factor scales
     the yearly loss (0.5: half the measured loss), for what-if tables. The result stays
     between 0 and the land's area."""
     method = method or b["projection"]["method"]
@@ -122,7 +141,7 @@ def carry(row: dict, b: dict, years: int | None = None, method: str | None = Non
     n = years_ahead(b) if years is None else years
     t = interval_years(b)
     now = float(row["canopy2021"])
-    keep = 1 - float(b["gain"]["plantedShare"])
+    keep = 1 - planted_share(row, b)
     if method == "hold" or n == 0:
         out = now
     elif method == "line":
@@ -187,8 +206,31 @@ def canopy_pct(b: dict, district_id: str, today_pct: float, new_pts: float) -> f
 
 
 # --- what goes in the stored results ----------------------------------------------------------
-def summary_block(cfg: dict, b: dict, district_id: str, today_pct: float) -> dict:
-    """The baseline block of summary.json: the same for every setting of a district."""
+def _district_planted_share(b: dict, district_id: str) -> float:
+    rows = _rows(b, district_id).values()
+    gained = sum(float(r["gained"]) for r in rows)
+    return sum(float(r["gained"]) * planted_share(r, b) for r in rows) / gained if gained > 0 else 0.0
+
+
+def published_block(b: dict, today_pct: float, then_meta: dict | None) -> dict | None:
+    """What published growth and death rates would make of today's trees, for the comparison
+    beside the model's figure: the district build's multiples (baseline_map.published_factors,
+    kept in the district's meta.json) on the tool's own figure for today's canopy. None for a
+    district built before the comparison was."""
+    pub = (then_meta or {}).get("published")
+    if not pub or not pub.get("rows"):
+        return None
+    rows = sorted(pub["rows"], key=lambda r: r["deathsPerYear"])
+    return {
+        "trunkCmPerYear": float(pub["trunkCmPerYear"]),
+        "cases": [{"deathsPerYear": float(r["deathsPerYear"]), "pct": min(100.0, today_pct * float(r["factor"]))}
+                  for r in rows],
+    }
+
+
+def summary_block(cfg: dict, b: dict, district_id: str, today_pct: float, then_meta: dict | None = None) -> dict:
+    """The baseline block of summary.json: the same for every setting of a district.
+    then_meta: the district's meta.json block "then", for the published-rates comparison."""
     p = project(b, district_id)
     then = horizon_pct(b, district_id, today_pct)
     labels = {c["id"]: c["label"] for c in cfg["landClasses"]}
@@ -197,11 +239,15 @@ def summary_block(cfg: dict, b: dict, district_id: str, today_pct: float) -> dic
         "year": int(b["horizonYear"]),
         "method": b["projection"]["method"],
         "measured": {"fromYear": int(b["measured"]["fromYear"]), "toYear": int(b["measured"]["toYear"])},
-        "plantedShare": float(b["gain"]["plantedShare"]),
+        "planted": b["gain"].get("planted", "share"),
+        # the share of the district's measured gain left out as trees new since the first flight
+        "plantedShare": _district_planted_share(b, district_id),
         "todayPct": today_pct,
         "pct": then,  # today's trees in the horizon year, with no new tree
         "changePts": then - today_pct,
         "newTreesKept": open_ground_kept(b, today_pct, then),
+        "crowns": b["map"]["crowns"],
+        **({"published": pub} if (pub := published_block(b, today_pct, then_meta)) else {}),
         "byClass": [
             {
                 "id": cid,

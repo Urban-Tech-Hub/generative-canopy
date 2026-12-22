@@ -1,10 +1,11 @@
 # Today's trees in 2040
 
-As of Dec 22, 2026. A first version, **on since results `r14`** (config `baseline.model` is
-`trend-2040-v1`). Tree cover, shade and heat all count today's trees as the model has them in
-2040. The owner chose the settings and to switch it on (Dec 22, 2026). A review of the method against
-the literature the same day proposes three corrections (see
-[Decisions](#decisions-for-the-owner)); they are not decided or built.
+As of Dec 22, 2026. **On since results `r14`** (config `baseline.model` is `trend-2040-v1`),
+corrected in three ways in `r15` after a review of the method against the literature the same
+day. Tree cover, shade and heat all count today's trees as the model has them in 2040. The
+owner chose the settings, to switch it on, and the three corrections (see
+[Decisions](#decisions-for-the-owner)). The account for readers outside the team, with every
+source, is the methodology page (`app/public/methodology.html`).
 
 Code: `pipeline/src/canopy_pipeline/baseline.py` (areas) and `baseline_map.py` (the map that
 shade and heat use). Settings and measured inputs: `config/baseline.json`. It follows [ufp-alignment-plan.md](ufp-alignment-plan.md) ("Today's
@@ -17,6 +18,7 @@ trees", and Phase 4), at the one year the tool simulates, 2040.
 - [How it joins the new trees](#how-it-joins-the-new-trees)
 - [Shade and heat: today's trees on the map](#shade-and-heat-todays-trees-on-the-map)
 - [What it leaves out](#what-it-leaves-out)
+- [Beside the figure: what published rates would give](#beside-the-figure-what-published-rates-would-give)
 - [Decisions for the owner](#decisions-for-the-owner)
 - [Running it](#running-it)
 - [After a change to the settings](#after-a-change-to-the-settings)
@@ -51,10 +53,12 @@ rule canopy does not grow without limit: it levels off where yearly loss equals 
 
 Two things are taken off or held back:
 
-- **New planting is left out of the gain.** Some of the canopy gained between the flights came
-  from trees planted in those years. The tool counts new planting itself, so 12% of the measured
-  gain is left out (`gain.plantedShare`). The plan gives 10 to 13% citywide; the figure was not
-  re-derived here.
+- **Trees new since 2017 are left out of the gain.** Only the trees standing today are grown;
+  every new tree comes from a switch. Canopy gained on a patch of 2021 canopy that holds no
+  canopy of 2017 is a tree that was not there in 2017, and each kind of land leaves out its own
+  measured share of such gain (`gain.planted` `measured`; the acres are `gainedNew` in the
+  measured block). See the table under [What was measured](#what-was-measured). Results `r14`
+  left out 12% everywhere (`gain.planted` `share`, `gain.plantedShare`).
 - **Canopy stays between nothing and the land's area.**
 
 The method is one of three (`projection.method`):
@@ -77,6 +81,27 @@ than 0.1%.
 
 Canopy in 2021 by this count is the tool's own figure for today: 10.0%, 18.6% and 15.3%.
 
+**Gain from trees new since 2017.** The script also joins the 2021 canopy into patches (cells
+touching at a side or a corner) and counts the gain on patches that hold no 2017 canopy. This is
+the rule The Nature Conservancy uses to separate new trees from the growth of existing ones
+(about 10% of gain citywide for 2017 to 2021). A tree planted beside an older crown is counted
+as growth, so the share is a floor. Share of each land's gain, which the model leaves out:
+
+| Kind of land | Bronx 2 | Brooklyn 5 | Queens 4 |
+|---|---:|---:|---:|
+| Street (right of way) | 10% | 8% | 8% |
+| NYC Parks property | 5% | 7% | 3% |
+| NYCHA campus | 4% | 3% |  |
+| Public schoolyard | 10% | 13% | 17% |
+| Other City-owned site | 24% | 12% | 12% |
+| State or federal site | 12% | 11% | 8% |
+| 1–2 unit house | 13% | 11% | 15% |
+| Multifamily building | 7% | 8% | 17% |
+| Hospital, university or faith institution | 8% | 8% | 8% |
+| Commercial lot or parking | 17% | 10% | 17% |
+| Industrial and other | 31% | 13% | 8% |
+| All land | 14% | 9% | 12% |
+
 "Lost a year" and "gained a year" are the fitted yearly rule. The last column is that land's
 canopy in 2040 with the settings as they are.
 
@@ -84,51 +109,51 @@ canopy in 2040 with the settings as they are.
 
 | Kind of land | Acres | Canopy 2017 | Canopy 2021 | Lost a year | Gained a year, acres | Today's trees in 2040 |
 |---|---:|---:|---:|---:|---:|---:|
-| Street (right of way) | 356 | 11.2% | 14.4% | 3.9% | 4.54 | 22.1% |
-| NYC Parks property | 60 | 43.3% | 49.3% | 1.5% | 1.33 | 69.0% |
-| NYCHA campus | 9 | 19.5% | 23.2% | 3.7% | 0.15 | 31.8% |
-| Public schoolyard | 27 | 6.4% | 8.1% | 3.2% | 0.18 | 12.6% |
-| Other City-owned site | 367 | 5.0% | 5.0% | 12.6% | 2.24 | 4.3% |
+| Street (right of way) | 356 | 11.2% | 14.4% | 3.9% | 4.54 | 22.5% |
+| NYC Parks property | 60 | 43.3% | 49.3% | 1.5% | 1.33 | 71.5% |
+| NYCHA campus | 9 | 19.5% | 23.2% | 3.7% | 0.15 | 33.8% |
+| Public schoolyard | 27 | 6.4% | 8.1% | 3.2% | 0.18 | 12.8% |
+| Other City-owned site | 367 | 5.0% | 5.0% | 12.6% | 2.24 | 3.8% |
 | State or federal site | 22 | 1.9% | 2.5% | 6.8% | 0.07 | 3.5% |
-| 1–2 unit house | 42 | 11.3% | 13.0% | 7.8% | 0.56 | 14.8% |
-| Multifamily building | 86 | 10.0% | 10.8% | 7.2% | 0.83 | 11.4% |
-| Hospital, university or faith institution | 20 | 22.8% | 25.0% | 3.5% | 0.27 | 29.8% |
-| Commercial lot or parking | 107 | 6.0% | 6.4% | 9.3% | 0.70 | 6.2% |
-| Industrial and other | 323 | 2.4% | 3.3% | 6.6% | 1.33 | 4.9% |
-| All land | 1,419 | 8.5% | 10.0% |  |  | 13.2% |
+| 1–2 unit house | 42 | 11.3% | 13.0% | 7.8% | 0.56 | 14.7% |
+| Multifamily building | 86 | 10.0% | 10.8% | 7.2% | 0.83 | 11.9% |
+| Hospital, university or faith institution | 20 | 22.8% | 25.0% | 3.5% | 0.27 | 30.7% |
+| Commercial lot or parking | 107 | 6.0% | 6.4% | 9.3% | 0.70 | 6.0% |
+| Industrial and other | 323 | 2.4% | 3.3% | 6.6% | 1.33 | 4.0% |
+| All land | 1,419 | 8.5% | 10.0% |  |  | 13.1% |
 
 **Brooklyn 5**
 
 | Kind of land | Acres | Canopy 2017 | Canopy 2021 | Lost a year | Gained a year, acres | Today's trees in 2040 |
 |---|---:|---:|---:|---:|---:|---:|
-| Street (right of way) | 1,020 | 19.5% | 23.0% | 3.2% | 15.86 | 32.1% |
-| NYC Parks property | 185 | 35.8% | 40.3% | 2.3% | 3.68 | 53.0% |
-| NYCHA campus | 138 | 48.8% | 51.0% | 1.8% | 1.94 | 56.6% |
-| Public schoolyard | 79 | 10.7% | 12.0% | 3.4% | 0.56 | 15.0% |
+| Street (right of way) | 1,020 | 19.5% | 23.0% | 3.2% | 15.86 | 33.0% |
+| NYC Parks property | 185 | 35.8% | 40.3% | 2.3% | 3.68 | 54.5% |
+| NYCHA campus | 138 | 48.8% | 51.0% | 1.8% | 1.94 | 58.8% |
+| Public schoolyard | 79 | 10.7% | 12.0% | 3.4% | 0.56 | 14.9% |
 | Other City-owned site | 120 | 13.5% | 16.0% | 4.8% | 1.56 | 20.9% |
 | State or federal site | 61 | 2.3% | 3.2% | 4.1% | 0.19 | 5.2% |
-| 1–2 unit house | 679 | 14.7% | 14.6% | 7.7% | 7.46 | 13.1% |
-| Multifamily building | 390 | 15.6% | 16.0% | 5.5% | 3.80 | 15.6% |
-| Hospital, university or faith institution | 213 | 19.9% | 20.2% | 4.3% | 2.04 | 19.8% |
-| Commercial lot or parking | 382 | 7.1% | 7.8% | 5.4% | 2.22 | 8.9% |
+| 1–2 unit house | 679 | 14.7% | 14.6% | 7.7% | 7.46 | 13.2% |
+| Multifamily building | 390 | 15.6% | 16.0% | 5.5% | 3.80 | 16.1% |
+| Hospital, university or faith institution | 213 | 19.9% | 20.2% | 4.3% | 2.04 | 20.3% |
+| Commercial lot or parking | 382 | 7.1% | 7.8% | 5.4% | 2.22 | 9.0% |
 | Industrial and other | 303 | 6.8% | 6.8% | 6.8% | 1.44 | 6.3% |
-| All land | 3,570 | 17.1% | 18.6% |  |  | 22.1% |
+| All land | 3,570 | 17.1% | 18.6% |  |  | 22.6% |
 
 **Queens 4**
 
 | Kind of land | Acres | Canopy 2017 | Canopy 2021 | Lost a year | Gained a year, acres | Today's trees in 2040 |
 |---|---:|---:|---:|---:|---:|---:|
-| Street (right of way) | 477 | 21.1% | 23.2% | 3.1% | 5.71 | 27.9% |
-| NYC Parks property | 28 | 43.2% | 48.3% | 1.6% | 0.56 | 64.8% |
-| Public schoolyard | 35 | 6.9% | 8.4% | 4.7% | 0.26 | 11.6% |
-| Other City-owned site | 11 | 11.0% | 12.0% | 3.1% | 0.07 | 14.1% |
-| State or federal site | 31 | 18.9% | 19.2% | 8.5% | 0.52 | 17.8% |
-| 1–2 unit house | 274 | 12.3% | 12.2% | 8.3% | 2.76 | 11.0% |
-| Multifamily building | 398 | 10.1% | 10.3% | 8.4% | 3.58 | 9.6% |
-| Hospital, university or faith institution | 33 | 10.4% | 11.3% | 4.8% | 0.24 | 12.6% |
-| Commercial lot or parking | 165 | 5.5% | 5.3% | 9.6% | 0.80 | 4.6% |
-| Industrial and other | 57 | 17.9% | 17.1% | 4.7% | 0.36 | 14.0% |
-| All land | 1,509 | 14.5% | 15.3% |  |  | 16.6% |
+| Street (right of way) | 477 | 21.1% | 23.2% | 3.1% | 5.71 | 28.7% |
+| NYC Parks property | 28 | 43.2% | 48.3% | 1.6% | 0.56 | 67.9% |
+| Public schoolyard | 35 | 6.9% | 8.4% | 4.7% | 0.26 | 11.2% |
+| Other City-owned site | 11 | 11.0% | 12.0% | 3.1% | 0.07 | 14.2% |
+| State or federal site | 31 | 18.9% | 19.2% | 8.5% | 0.52 | 18.5% |
+| 1–2 unit house | 274 | 12.3% | 12.2% | 8.3% | 2.76 | 10.7% |
+| Multifamily building | 398 | 10.1% | 10.3% | 8.4% | 3.58 | 9.2% |
+| Hospital, university or faith institution | 33 | 10.4% | 11.3% | 4.8% | 0.24 | 12.9% |
+| Commercial lot or parking | 165 | 5.5% | 5.3% | 9.6% | 0.80 | 4.4% |
+| Industrial and other | 57 | 17.9% | 17.1% | 4.7% | 0.36 | 14.3% |
+| All land | 1,509 | 14.5% | 15.3% |  |  | 16.7% |
 
 What stands out:
 
@@ -149,48 +174,51 @@ second is what it shows now. "New trees add" is the growth model as decided. Fro
 | Today's trees | Their canopy in 2040 | Change | New trees add, all four switches | Canopy in 2040 |
 |---|---:|---:|---:|---:|
 | Held as they are (up to `r12`) | 10.0% | +0.0 | +3.0 | 13.0% |
-| Model as set (in use) | 13.3% | +3.3 | +2.9 | 16.1% |
+| Model as set (in use) | 13.2% | +3.2 | +2.9 | 16.0% |
 | One change: all the measured gain counted | 14.5% | +4.5 | +2.8 | 17.3% |
-| One change: net change continues as a straight line | 15.2% | +5.2 | +2.8 | 18.0% |
-| One change: new trees' canopy added in full | 13.3% | +3.3 | +3.0 | 16.2% |
-| What if: loss on private land is halved | 14.7% | +4.7 |  |  |
+| One change: 12% of the gain left out everywhere (results `r14`) | 13.3% | +3.3 | +2.9 | 16.1% |
+| One change: net change continues as a straight line | 14.9% | +4.9 | +2.8 | 17.7% |
+| One change: new trees' canopy added in full | 13.2% | +3.2 | +3.0 | 16.2% |
+| What if: loss on private land is halved | 14.5% | +4.6 |  |  |
 
 **Brooklyn 5**
 
 | Today's trees | Their canopy in 2040 | Change | New trees add, all four switches | Canopy in 2040 |
 |---|---:|---:|---:|---:|
 | Held as they are (up to `r12`) | 18.6% | +0.0 | +2.3 | 21.0% |
-| Model as set (in use) | 22.1% | +3.5 | +2.2 | 24.3% |
+| Model as set (in use) | 22.6% | +4.0 | +2.2 | 24.8% |
 | One change: all the measured gain counted | 23.9% | +5.3 | +2.2 | 26.1% |
-| One change: net change continues as a straight line | 23.7% | +5.1 | +2.2 | 25.9% |
-| One change: new trees' canopy added in full | 22.1% | +3.5 | +2.3 | 24.4% |
-| What if: loss on private land is halved | 25.2% | +6.6 |  |  |
+| One change: 12% of the gain left out everywhere (results `r14`) | 22.1% | +3.5 | +2.2 | 24.3% |
+| One change: net change continues as a straight line | 24.4% | +5.8 | +2.1 | 26.6% |
+| One change: new trees' canopy added in full | 22.6% | +4.0 | +2.3 | 24.9% |
+| What if: loss on private land is halved | 25.8% | +7.1 |  |  |
 
 **Queens 4**
 
 | Today's trees | Their canopy in 2040 | Change | New trees add, all four switches | Canopy in 2040 |
 |---|---:|---:|---:|---:|
 | Held as they are (up to `r12`) | 15.3% | +0.0 | +1.8 | 17.1% |
-| Model as set (in use) | 16.6% | +1.3 | +1.7 | 18.4% |
+| Model as set (in use) | 16.8% | +1.4 | +1.7 | 18.5% |
 | One change: all the measured gain counted | 18.1% | +2.7 | +1.7 | 19.8% |
-| One change: net change continues as a straight line | 17.1% | +1.8 | +1.7 | 18.9% |
-| One change: new trees' canopy added in full | 16.6% | +1.3 | +1.8 | 18.4% |
-| What if: loss on private land is halved | 19.9% | +4.5 |  |  |
+| One change: 12% of the gain left out everywhere (results `r14`) | 16.6% | +1.3 | +1.7 | 18.4% |
+| One change: net change continues as a straight line | 17.2% | +1.9 | +1.7 | 18.9% |
+| One change: new trees' canopy added in full | 16.8% | +1.4 | +1.8 | 18.5% |
+| What if: loss on private land is halved | 19.9% | +4.6 |  |  |
 
 Read across the three districts:
 
-| All four switches | Today | Today's trees in 2040 | New trees add | Canopy in 2040 | Shown up to `r12` |
-|---|---:|---:|---:|---:|---:|
-| Bronx 2 | 10.0% | 13.3% (+3.3) | +2.9 | 16.1% | 13.0% |
-| Brooklyn 5 | 18.6% | 22.1% (+3.5) | +2.2 | 24.3% | 21.0% |
-| Queens 4 | 15.3% | 16.6% (+1.3) | +1.7 | 18.4% | 17.1% |
+| All four switches | Today | Today's trees in 2040 | New trees add | Canopy in 2040 | In `r14` | Shown up to `r12` |
+|---|---:|---:|---:|---:|---:|---:|
+| Bronx 2 | 10.0% | 13.2% (+3.2) | +2.9 | 16.0% | 16.1% | 13.0% |
+| Brooklyn 5 | 18.6% | 22.6% (+4.0) | +2.2 | 24.8% | 24.3% | 21.0% |
+| Queens 4 | 15.3% | 16.8% (+1.4) | +1.7 | 18.5% | 18.4% | 17.1% |
 
 No district reaches 30% in 2040 under any reading here.
 
 The last row of each table is a what-if, not a setting: the same model with the measured loss
 halved on private land (houses, multifamily, institutions, commercial and industrial lots). It
-is the plan's preservation lever as a figure: worth 1.4 points in Bronx 2, 3.1 in Brooklyn 5
-and 3.3 in Queens 4, more than planting adds in the last two.
+is the plan's preservation lever as a figure: worth about 1.4 points in Bronx 2, 3.1 in Brooklyn 5
+and 3.2 in Queens 4, more than planting adds in the last two.
 
 ## How it joins the new trees
 
@@ -220,18 +248,42 @@ felt heat need a map of crowns. `baseline_map.py` makes one in the simplest way 
 those areas. It is a simulation, not a forecast of any one tree:
 
 - Every tree standing today keeps its place.
-- The crowns on one kind of land are all made wider, or narrower, by the same ratio. The ratio
-  is found by trial so that the crowns, as the shade engine draws them, together cover the area
-  the model gives for that kind of land. Crowns overlap, so the ratio is more than the square
-  root of the change in area.
-- A tree whose crown widens grows taller by the same ratio, up to 25 m (`map.heightCapM`). A
-  tree already taller keeps its height, and so does a tree whose crown narrows.
+- **Where a kind of land gains canopy**, every tree on it is given the same trunk growth, and
+  its crown and height follow the USDA Urban Tree Database curves from trunk to crown that the
+  new trees use (`config/growth.json`). The tree's trunk today is read off the curve at its
+  crown. A young tree's crown widens much more from that growth than an old tree's; a tree at
+  the end of its curve stays as it is. The trunk growth is found by trial so that the crowns,
+  as the shade engine draws them, together cover the area the model gives for that kind of
+  land (`map.crowns` `grown`).
+- **Where a kind of land loses canopy**, its crowns are all narrowed by one ratio and keep
+  their height. The curves say nothing about loss, and no tree is taken off the map.
+- Today's trees have no species on record. Each takes the curve of one of the four size
+  classes, drawn by where it stands (so it never changes between builds) from the district's
+  planting mix, among the classes whose curve reaches a crown as wide as the tree's.
+- A tree does not grow past 25 m (`map.heightCapM`); a tree already taller keeps its height.
 - Crown radius stays between 0.8 and 16 m, the limits the district build puts on today's crowns.
-- Trees in the 300 m buffer outside the district line get the district's ratios.
+- Trees in the 300 m buffer outside the district line are treated as the district's.
+- If the curves end short of the area asked for, the rest is made up by one ratio. This does
+  not happen in the three districts.
 
-For example, street trees: canopy × 1.54 in Bronx 2 needs crowns 1.29 times as wide; × 1.39 in
-Brooklyn 5, 1.22 times; × 1.21 in Queens 4, 1.12 times. On house lots in Brooklyn 5 and Queens 4,
-where canopy falls to 0.90 of today's, crowns are drawn 0.94 times as wide.
+Results `r14` used one ratio for every crown on a kind of land (`map.crowns` `scaled`).
+
+The trunk growth behind the crowns drawn, in cm a year (the build log and `meta.json`,
+`then.byClass[].trunkCmPerYear`):
+
+| | Bronx 2 | Brooklyn 5 | Queens 4 |
+|---|---:|---:|---:|
+| Street trees: canopy in 2040 as a multiple of today's | 1.57 | 1.43 | 1.24 |
+| Street trees: trunk growth that gives it | 0.72 | 0.68 | 0.41 |
+| Park trees: canopy multiple | 1.45 | 1.35 | 1.40 |
+| Park trees: trunk growth that gives it | 2.14 | 1.69 | 1.94 |
+| House lots | 0.15 | narrowed × 0.95 | narrowed × 0.93 |
+
+The street figures are a check on the measured change: NYC street trees grew 0.70 cm a year
+between the 2005 and 2015 censuses (Mailloux et al. 2024), and two of the three districts come
+out there with no fitting to that figure. The park figures are not growth rates. Park crowns
+already overlap, so a great deal of growth is needed to cover new ground with discs, and the
+measured gain in parks may include understory and edges the crown map does not hold.
 
 The district build draws these crowns' shadows exactly as it draws today's, and stores the
 result beside today's shade (`pipeline-data/<v>/<cd>/then.npz`; for the browser
@@ -249,11 +301,14 @@ with, and the pipeline refuses one made with other settings. Then, for every set
 
 Sidewalk in shade, 1 to 5 p.m., and the district's average felt heat:
 
-| | Shade today | Today's trees alone, 2040 | All four switches, 2040 | Up to `r12` | Heat, all four | Up to `r12` |
-|---|---:|---:|---:|---:|---:|---:|
-| Bronx 2 | 33.4% | 39.1% | 41.1% | 35.6% | 1.7 °F cooler | 1.0 °F |
-| Brooklyn 5 | 34.9% | 39.7% | 41.5% | 36.9% | 1.5 °F cooler | 0.7 °F |
-| Queens 4 | 35.0% | 37.6% | 39.5% | 36.9% | 0.9 °F cooler | 0.5 °F |
+| | Shade today | Today's trees alone, 2040 | All four switches, 2040 | In `r14` | Up to `r12` | Heat, all four | In `r14` | Up to `r12` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Bronx 2 | 33.4% | 40.4% | 42.4% | 41.1% | 35.6% | 1.8 °F cooler | 1.7 °F | 1.0 °F |
+| Brooklyn 5 | 34.9% | 41.1% | 42.9% | 41.5% | 36.9% | 1.7 °F cooler | 1.5 °F | 0.7 °F |
+| Queens 4 | 35.0% | 38.4% | 40.2% | 39.5% | 36.9% | 1.0 °F cooler | 0.9 °F | 0.5 °F |
+
+Drawn tree by tree, the same canopy shades more sidewalk than it did with one ratio (`r14`):
+the small trees that grow most are street trees between larger ones.
 
 Shade and heat are still the stand-in engines (geometric shade, synthetic heat), so these are
 figures to judge the tool by, not findings.
@@ -265,10 +320,9 @@ alone come to. The opening panel, with no switch on, says what today's trees com
 
 ## What it leaves out
 
-- **Where the new canopy really is.** On the map all of the change is drawn as wider or
-  narrower crowns on the trees that stand today. Canopy gained where no tree stands today
-  (seedlings, trees the City plants) has no place of its own, and canopy lost is not drawn as
-  trees removed. District totals agree with the model; a single block may not.
+- **Where the new canopy really is.** On the map all of the change is drawn on the trees that
+  stand today. Canopy lost is not drawn as trees removed: every tree on that land is narrowed.
+  District totals agree with the model; a single block may not.
 - **The count of canopy and the map are two measures.** Tree cover comes from the areas (the
   canopy map), shade from crowns drawn as discs. They are made to change by the same factor on
   each kind of land, not to be the same picture.
@@ -292,8 +346,33 @@ alone come to. The opening panel, with no switch on, says what today's trees com
   has rates set by a handful of trees.
 - **The view.** Figures for the part of the district in view are not changed; the model is by
   district.
-- **Today's trees are not aged one by one.** Trunk sizes and species are known only for street
-  and park trees, so the model uses measured canopy change and not growth curves.
+- **Today's trees are aged only on the map.** The canopy figures come from measured canopy
+  change. The growth curves decide how a kind of land's gain is shared among its trees, with a
+  size class drawn for each tree because species are not on record.
+
+## Beside the figure: what published rates would give
+
+The review found that growth and death rates published for city trees give a different answer
+from the measured change, so the tool shows both. The district build grows every tree standing
+today in the district by the published rates (`baseline_map.published_factors`, settings in
+`config/baseline.json` `published`): trunk 0.7 cm a year through the same curves; 1, 2 or 3
+trees in 100 dying each year; a dead tree on land the City manages replaced the next year by a
+young tree, and not replaced elsewhere. Which trees die is drawn by where each stands, so the
+figures do not change between builds. It is a comparison only: no result uses it.
+
+| Today's trees in 2040 | Bronx 2 | Brooklyn 5 | Queens 4 |
+|---|---:|---:|---:|
+| The model (in use) | 13.2% | 22.6% | 16.8% |
+| Published rates, 1 in 100 dies a year | 12.7% | 22.0% | 18.7% |
+| Published rates, 2 in 100 die a year | 10.9% | 18.9% | 16.0% |
+| Published rates, 3 in 100 die a year | 9.4% | 16.1% | 13.7% |
+| Today | 10.0% | 18.6% | 15.3% |
+
+The multiples are kept in the district's `meta.json` (`then.published`); `summary.json` carries
+them as tree cover (`baseline.published.cases`), and Detailed outcomes gives the range in a
+sentence after the figure for today's trees. Studies of standing street trees in other
+Northeast cities find 2% to 4% dying a year; none exists for New York, where NYC Parks' removal
+counts come to 1.3% to 2.0%.
 
 ## Decisions for the owner
 
@@ -302,16 +381,20 @@ Put to the owner on a review page on Dec 22, 2026.
 1. **How the measured change is carried to 2040.** Decided Dec 22, 2026: `trend`, the same
    share lost and the same area gained every year.
 2. **Whether new planting is left out of the gain.** Decided Dec 22, 2026: left out. Today's
-   trees means only the trees standing today; every new tree comes from a switch. The 12% is the
-   plan's citywide estimate of the planted share, not a figure measured for these districts.
+   trees means only the trees standing today; every new tree comes from a switch. Since `r15`
+   the share left out is measured for each kind of land in each district (decision 4).
 3. **Whether to switch it on before shade and heat can follow.** Decided Dec 22, 2026: switch
    it on, and compute every outcome from the full canopy of 2040, by simulation for now. That is
    the map described above.
 
-**Reviewed on Dec 22, 2026: measured change, or published growth rates.** The owner asked why
-today's trees do not grow by published rates, as the new trees do, and asked for a review of the
-literature. The review, its figures and every source are on the methodology page
-(`app/public/methodology.html`, section "Today's trees in 2040"). In short:
+4. **Measured change, or published growth rates.** Decided Dec 22, 2026, after a review of the
+   literature the owner asked for: keep the measured change, with three corrections, built in
+   results `r15`. Take new trees out by the share measured per district and kind of land; draw
+   the 2040 map tree by tree along the published growth curves; show beside the figure what
+   published rates would give, with the cautions.
+
+The review, in short (figures and every source are on the methodology page, section "Today's
+trees in 2040"):
 
 - The City's Urban Forest Plan projects existing canopy from the same two surveys, by property
   type (its endnote 6), and finds 30% in 2055 or later. Carried forward citywide, this model's
@@ -320,35 +403,16 @@ literature. The review, its figures and every source are on the methodology page
   projected a decline while the city measured growth.
 - Published death rates for standing street trees are 2% to 4% a year (Philadelphia 3.7%,
   Boston 3.1%); none exists for New York. NYC Parks' removal counts imply 1.3% to 2.0%.
-- Split by patch, the change map shows new trees were 14%, 9% and 12% of the gain in Bronx 2,
-  Brooklyn 5 and Queens 4 (the flat 12% is close), whole patches of canopy were lost at 0.8% to
-  1.2% a year, and the trees standing in 2017 came to 1.12, 1.07 and 1.03 times their canopy by
-  2021.
-
-A rough test of the other way, each tree standing today grown by the new-tree model's rates
-(trunk 0.7 cm a year, crown from the USDA equations), with no species known and a size class drawn
-from the district's planting mix. A tree that dies on City-managed land is replaced the next year:
-
-| Canopy of today's trees in 2040, as a multiple of today's | Bronx 2 | Brooklyn 5 | Queens 4 |
-|---|---:|---:|---:|
-| Measured change (in use) | 1.33 | 1.19 | 1.09 |
-| Published growth, 1% of trees die a year | 1.23 | 1.12 | 1.16 |
-| Published growth, 2% die a year | 1.06 | 0.96 | 0.99 |
-| Published growth, 3% die a year | 0.91 | 0.82 | 0.84 |
-
-**Proposed to the owner, not yet decided or built.** Keep the measured change as the engine, with
-three corrections: take new trees out by the share measured per district and kind of land
-(patches of 2021 canopy holding no 2017 canopy), in place of the flat 12%; draw the 2040 map
-tree by tree, sharing each kind of land's change among its trees by the published growth curves;
-and show beside the figure what published rates would give, with the cautions (two May surveys,
-only the net change is firm, Tropical Storm Isaias and the MillionTreesNYC plantings fall in the
-four years).
+- Split by patch, the change map shows whole patches of canopy were lost at 0.8% to 1.2% a
+  year, and the trees standing in 2017 came to 1.12, 1.07 and 1.03 times their canopy by 2021.
+- Cautions that go with the measured change: two May surveys, only the net change is firm, and
+  Tropical Storm Isaias and the MillionTreesNYC plantings fall in the four years.
 
 ## Running it
 
 ```bash
 uv run canopy baseline [--district 202] [--markdown]     # the tables on this page; stores nothing
-uv run python scripts/baseline_inputs.py --package package   # re-measure from the data package
+uv run python scripts/baseline_inputs.py --package package   # re-measure from the data package (needs scipy, a project dependency since r15)
 ```
 
 Tests: `pipeline/tests/test_baseline.py` (areas) and `test_baseline_map.py` (crowns, shade and
