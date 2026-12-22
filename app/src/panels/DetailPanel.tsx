@@ -4,7 +4,7 @@
 // kind of place, heat in °F with °C beside it, and who controls the land.
 
 import { useEffect, useRef } from "react";
-import { coolerShortF, degF, engineLabel, int, pct, pct0, pct1 } from "../lib/format";
+import { coolerShortF, degF, dollarRange, dollars, engineLabel, int, pct, pct0, pct1 } from "../lib/format";
 import { growthLine, todaysTreesLine } from "../lib/headlines";
 import type { Summary } from "../lib/types";
 import { useResultStatus, useStore } from "../state/store";
@@ -166,6 +166,61 @@ function Figures({ s }: { s: Summary }) {
         Owner types and large public or institutional owners only, never individual homeowners.
         {cfg.ownerNaming.enabled ? "" : " Owner names are hidden while results are synthetic."}
       </p>
+      <h4 id="detail-cost">What it would cost</h4>
+      {s.cost ? (
+        <>
+          <table className="tbl tbl--data tbl--stack">
+            <thead>
+              <tr><th>Land</th><th>New trees</th><th>Cost, low to high</th><th>Who would pay</th></tr>
+            </thead>
+            <tbody>
+              {s.cost.byLand.map((r) => (
+                <tr key={r.id}>
+                  <td>{r.label}</td>
+                  <td data-label="New trees">{int(r.trees)}</td>
+                  <td data-label="Cost, low to high">{dollarRange(r.low, r.high)}</td>
+                  <td data-label="Who would pay">{r.whoPays}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <table className="tbl tbl--data">
+            <thead>
+              <tr><th>What the money is for</th><th>Low to high</th><th>Middle</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Planting the first tree on each site</td><td>{dollarRange(s.cost.parts.planting.low, s.cost.parts.planting.high)}</td><td>{dollars(s.cost.parts.planting.mid)}</td></tr>
+              {s.cost.pavedTrees > 0 && (
+                <tr><td>Opening paved ground{s.cost.pavementPlaceholder ? " (placeholder)" : ""}</td><td>{dollarRange(s.cost.parts.pavement.low, s.cost.parts.pavement.high)}</td><td>{dollars(s.cost.parts.pavement.mid)}</td></tr>
+              )}
+              {s.cost.covers.replacing && (
+                <tr><td>Replacing trees that die</td><td>{dollarRange(s.cost.parts.replacing.low, s.cost.parts.replacing.high)}</td><td>{dollars(s.cost.parts.replacing.mid)}</td></tr>
+              )}
+              {s.cost.covers.care && (
+                <tr><td>Care through {s.cost.toYear}</td><td>{dollarRange(s.cost.parts.care.low, s.cost.parts.care.high)}</td><td>{dollars(s.cost.parts.care.mid)}</td></tr>
+              )}
+              <tr><td>All of it</td><td>{dollarRange(s.cost.total.low, s.cost.total.high)}</td><td>{dollars(s.cost.total.mid)}</td></tr>
+            </tbody>
+          </table>
+          <p className="muted small">
+            For the whole district, {s.cost.fromYear} through {s.cost.toYear},{" "}
+            {s.cost.ratePerYear > 0
+              ? `in the dollars of the year spent: ${s.cost.baseYear} prices rising ${+(s.cost.ratePerYear * 100).toFixed(1)}% a year.`
+              : `in ${s.cost.baseYear} dollars.`}{" "}
+            The street-tree price is NYC Parks’ own. Prices on other public land and on private land rest on older or
+            indirect figures.
+            {s.cost.pavementPlaceholder ? " No New York figure exists for opening paved ground, so that price is a placeholder with a wide range." : ""}
+            {s.cost.covers.replacing
+              ? ` About ${int(s.cost.replantingsPaid)} replacement plantings are paid for; about ${int(s.cost.replantingsFree)} more fall inside the planting contractor’s two-year guarantee on public land and cost nothing further.`
+              : ""}{" "}
+            Not counted: taking down dead trees, sidewalk repair, and anything after {s.cost.toYear}. No money is
+            committed for any of this.
+          </p>
+        </>
+      ) : (
+        <p className="muted small">{s.trees.new > 0 ? "These results were built without the cost model." : "No new trees, so nothing to pay for."}</p>
+      )}
+
       <p className="muted small">
         Engines: shade, {engineLabel("shade", s.engines.shade)}; heat, {engineLabel("heat", s.engines.heat)}.
       </p>

@@ -131,7 +131,8 @@ def cfg():
     and the model for today's trees, on since r14, are turned on by the tests about them
     (growth.with_model, baseline.with_model)."""
     c = load_config()
-    return {**c, "growth": {**c.get("growth", {}), "model": "fixed"}, "baseline": {**c.get("baseline", {}), "model": "fixed"}}
+    return {**c, "growth": {**c.get("growth", {}), "model": "fixed"}, "baseline": {**c.get("baseline", {}), "model": "fixed"},
+            "cost": {**c.get("cost", {}), "model": "off"}}
 
 
 def with_goal(cfg: dict, pct: float) -> dict:

@@ -5,7 +5,7 @@
 
 import { useState, type ReactNode } from "react";
 import { C, COOLER_CSS_GRADIENT, HEAT_CSS_GRADIENT } from "../lib/colors";
-import { about, coolerPhraseF, coolerShortF, deltaF, int, pct, pct0 } from "../lib/format";
+import { about, coolerPhraseF, coolerShortF, deltaF, dollarRange, int, pct, pct0 } from "../lib/format";
 import { canopyAfter, goalLine, listWords, noTreesNote, planterRows, sameAsToday, sharePoints, todaysTreesShade } from "../lib/headlines";
 import { isZoomedIn, useInViewFigures, type InViewFigures } from "./InView";
 import { formatHour } from "../lib/sun";
@@ -22,6 +22,7 @@ const TOPICS: { id: Mode; label: string; accent: string }[] = [
   { id: "priorities", label: "Priority places", accent: C.priority },
   { id: "heat", label: "Heat", accent: "#d55e00" },
   { id: "who", label: "Who would plant", accent: "#6b5ba8" },
+  { id: "cost", label: "What it would cost", accent: "#8a6d1c" },
 ];
 
 type YardPart = "today" | "then" | "after" | "goal";
@@ -330,7 +331,76 @@ function topicPreview(id: Mode, cfg: AppConfig, s: Summary, inv: InViewFigures |
       const total = rows.reduce((n, r) => n + r.trees, 0);
       return total === 0 ? "No new trees" : `${pct(rows[0].trees / total)} ${rows[0].who}`;
     }
+    case "cost":
+      return s.cost ? dollarRange(s.cost.total.low, s.cost.total.high) : s.trees.new > 0 ? "Not worked out" : "No new trees";
   }
+}
+
+/**
+ * What it would cost and who would pay: the low-to-high range for the whole district, then the
+ * middle figure split by who would pay, in the rows and colors of Who would plant. Only the
+ * setting on screen. Not worked out for part of the district.
+ */
+function CostBody({ cfg, s, inView }: { cfg: AppConfig; s: Summary; inView: boolean }) {
+  const c = s.cost;
+  if (!c) {
+    return s.trees.new > 0 ? (
+      <Figure value="Not worked out" line="These results were built without the cost model." />
+    ) : (
+      <Figure value="No new trees" line="Nothing to plant in this setting, so nothing to pay for." />
+    );
+  }
+  const rows = planterRows(
+    cfg.whoGroups.map((g) => ({ id: g.id, label: g.label, color: g.color, who: g.who, trees: c.byGroup.find((r) => r.id === g.id)?.mid ?? 0 })),
+  );
+  const covers = [
+    "plant these trees",
+    ...(c.covers.replacing ? ["replace the ones that die"] : []),
+    ...(c.covers.care ? ["care for them"] : []),
+  ];
+  const when = c.covers.replacing || c.covers.care ? `from ${c.fromYear} through ${c.toYear}` : `from ${c.fromYear}`;
+  const money = c.ratePerYear > 0 ? `in the dollars of the year spent, with prices rising ${+(c.ratePerYear * 100).toFixed(1)}% a year` : "in today’s dollars";
+  const pub = Math.round(c.publicShare * 100);
+  return (
+    <>
+      <Figure
+        value={dollarRange(c.total.low, c.total.high)}
+        line={`to ${listWords(covers)} ${when}, ${money}.`}
+        extra={inView ? DISTRICT_ONLY : undefined}
+      />
+      <p className="fig__line">
+        {pub >= 100
+          ? "All of it would fall on public budgets."
+          : pub <= 0
+            ? "All of it would fall on private owners."
+            : `About ${pub}% would fall on public budgets and ${100 - pub}% on private owners.`}{" "}
+        No money is committed for it.
+      </p>
+      <ul className="whobars" aria-label="Cost by who would pay, and on what land">
+        {rows.map((r) => (
+          <li key={r.who}>
+            <i className="whobars__sw" style={{ background: r.parts[0].color }} />
+            <span className="whobars__label">
+              {r.who}
+              <small>{r.parts.map((p, i) => (i === 0 ? p.label : lowerFirst(p.label))).join(", ")}</small>
+            </span>
+            <span className="whobars__bar" aria-hidden="true">
+              {r.parts.map((p) => (
+                <b key={p.id} style={{ width: `${Math.max(1, (p.trees / c.total.mid) * 100)}%`, background: p.color }} />
+              ))}
+            </span>
+            <span className="whobars__n">{pct(r.trees / c.total.mid)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="fig__extra">
+        Shares are of the middle of the range.
+        {c.pavedTrees > 0 && c.pavementPlaceholder
+          ? ` ${int(c.pavedTrees)} of these trees stand on paved ground. What it costs to open the pavement is a placeholder (${dollarRange(c.parts.pavement.low, c.parts.pavement.high)} of the total): no New York figure exists yet.`
+          : ""}
+      </p>
+    </>
+  );
 }
 
 /** Opens Detailed outcomes at the part for this topic. */
@@ -445,7 +515,7 @@ function GetStarted({ cfg, s }: { cfg: AppConfig; s: Summary | null }) {
       )}
       <p className="start__then">
         The results show here: how many trees, tree cover against the 30% citywide goal, and what changes for priority places,
-        shade, heat and who would plant.
+        shade, heat, who would plant and what it would cost.
       </p>
     </div>
   );
@@ -523,6 +593,7 @@ export function ResultsPanel() {
                       {t.id === "shade" && <ShadeBody s={s} hour={hour} planted={planted} inv={inv} />}
                       {t.id === "heat" && <HeatBody cfg={cfg} s={s} planted={planted} inv={inv} />}
                       {t.id === "who" && <WhoBody cfg={cfg} s={s} inv={inv} />}
+                      {t.id === "cost" && <CostBody cfg={cfg} s={s} inView={inv !== null} />}
                       <DetailLink id={t.id} />
                     </div>
                   )}

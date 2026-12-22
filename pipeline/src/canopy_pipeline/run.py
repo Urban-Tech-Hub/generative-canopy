@@ -25,6 +25,7 @@ import numpy as np
 
 from . import baseline as baseline_mod
 from . import baseline_map
+from . import cost as cost_mod
 from . import growth as growth_mod
 from . import heat as heat_mod
 from . import shade as shade_mod
@@ -316,6 +317,7 @@ def step_summarize(store: Store, cfg: dict, h: str, timings: dict | None = None,
     parts = sel.parts
     on = [s for s in cfg["strategies"] if sc["strategies"][s["id"]]]
     growth = growth_mod.active(cfg)
+    costs = cost_mod.active(cfg) if growth is not None and len(sel.idx) else None
     baseline = baseline_mod.active(cfg)
     start_in = start[:, inside]
     summary = {
@@ -373,6 +375,9 @@ def step_summarize(store: Store, cfg: dict, h: str, timings: dict | None = None,
         # today's trees in the horizon year; absent while today's canopy is held as it is
         **({"baseline": baseline_mod.summary_block(cfg, baseline, dd.id, dd.canopy_today_pct, dd.meta.get("then"))}
            if baseline is not None else {}),
+        # what these trees would cost and who would pay; absent with the cost model off, the
+        # growth model off (it gives the planting years and the deaths) or no trees
+        **({"cost": cost_mod.summary_block(dd, cfg, costs, sel.idx)} if costs is not None else {}),
         "engines": {
             "select": sel.engine,  # the placement engine
             "growth": growth_mod.model_name(cfg),

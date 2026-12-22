@@ -322,6 +322,11 @@
     "model": "trend-2040-v1",
     "_options": ["fixed (today's canopy held as it is)", "trend-2040-v1 (config/baseline.json: today's canopy carried forward to 2040)"]
   },
+  "cost": {
+    "_about": "What the new trees would cost and who would pay. off: no cost in the results. cost-2040-v1: the prices of config/costs.json (docs/app/cost-model.md) put on the growth model's history of each site: planting from 2027 to 2034, replacing trees that die and care through 2040, in the dollars of the year spent. It needs growth.model on. On since results r16 (Dec 22, 2026). It is not part of a setting's hash, so switching it or changing a price needs a new resultsVersion.",
+    "model": "cost-2040-v1",
+    "_options": ["off (no cost in the results)", "cost-2040-v1 (config/costs.json)"]
+  },
   "siting": {
     "_about": "Where new trees can stand, and how far apart. sites: the planting sites file (scripts/planting_land.py, read from dir): NYC Parks' empty street spaces plus layer sites_<layout>. Layout all is every spot a tree could stand, one every 4 ft on plantable and paved ground and none within 10 ft of a building; the file applies no spacing. Spacing is for the treeSizes[size] crown (27 ft); with growth.model on, the crown that is drawn and counted comes from config/growth.json instead. Without sites, stand-in sites are generated (pavedMinWidthM). spacingM is the only spacing rule, applied by the placement engine: two new trees stand at least the larger of their two spacings apart. A site's spacing is streetBed for one of Parks' existing street-tree beds, paved for a site on paved ground, else its land class's entry, else default. 9.144 m is 30 ft (parks, other public land, yards); 10.668 m is 35 ft (other private lots, paved ground). Until Dec 21, 2026 the sites file was spaced before the engine saw it (layout B, the same distances) and spacingM was a 6 m backstop. maxPerLot caps trees per tax lot by land class; no entry, no cap.",
     "sites": { "dir": "work/planting_land/out", "layout": "all", "size": "m" },

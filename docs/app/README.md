@@ -39,6 +39,7 @@ Related pages:
 - [ui-rescope.md](ui-rescope.md): the design locked on Dec 8, 2026, and the change to switches made later that day.
 - [growth-model.md](growth-model.md): growth and survival of new trees at 2040. On since results `r10` (Dec 21, 2026); with the owner's three decisions and a comparison with the fixed rule it replaced.
 - [`app/public/methodology.html`](../../app/public/methodology.html): the methodology page, served with the tool at `/methodology.html` and linked from About the data. Every method, assumption and source in plain words, for readers outside the team. Started Dec 22, 2026. **Change it in the same commit as any change to a method, a setting in `config/` that moves results, or a source.** Plain HTML, no script (the site's content rules allow none inline).
+- [cost-model.md](cost-model.md): what the new trees would cost to plant, replace and care for through 2040, and who would pay. On since results `r16` (Dec 22, 2026); shown as a low-to-high range, with the price of opening paved ground a marked stand-in.
 - [todays-trees-model.md](todays-trees-model.md): what happens to today's trees by 2040, from the canopy change measured 2017 to 2021, and the simulated map of their crowns that shade and heat use. On since results `r14` (Dec 22, 2026); since `r15` trees new between the surveys are left out as measured, the map is drawn tree by tree along the published growth curves, and a comparison with published rates is stored and shown.
 
 ## How it works
@@ -101,7 +102,7 @@ copy). The public stack in `infra/app` has no on-demand route: it was removed on
    (`goal`), what each switch adds on its own and what all four reach (`parts`).
 5. Where to start: a setting's trees are ranked by the same score and cut into four equal bands
    (`startOrder.bands`; `sites.json` → `start`, 0 = first). The Priorities step colors the new
-   trees by band. The tool models no budget and no years, so this is an order, not a schedule.
+   trees by band. The tool models no budget limit and no planting schedule, so this is an order, not a schedule.
 
 This illustrates what a strategy implies. It does not choose planting sites.
 
@@ -249,6 +250,7 @@ pipeline/                  Python package canopy_pipeline (numpy only at runtime
 config/app.json            districts, switches, land tiers, priorities, engines, versions, design day
 config/datasets.json       dataset registry
 config/growth.json         the growth and survival model's settings and sources (growth-model.md)
+config/costs.json          the cost model's prices and sources (cost-model.md)
 infra/app/                 CloudFormation template for the tool's stack
 scripts/planting_land.py   TNC Practical Canopy + Parks planting spaces → planting sites files (work/planting_land/out/)
 scripts/check_planting_sites.py   checks a planting sites file against its format
@@ -368,6 +370,7 @@ built (run `results`).
 | Template | `scripts/deploy_app.sh stack` |
 | District data (new places, a Technion drop, a new package) | Bump `resultsVersion`, then `scripts/deploy_app.sh build-data`, `results`, `data`, `app` |
 | `config/baseline.json` (today's trees in 2040) | Bump `resultsVersion`, then `uv run python scripts/build_app_data.py --todays-trees`, `results`, `data`, `app` |
+| `config/costs.json` (a price, the yearly rise, what is counted) | Bump `resultsVersion`, then `uv run python scripts/build_app_data.py --stats-only`, `results`, `data`, `app`; update the figures in `cost-model.md` and on the methodology page |
 | Only `config/app.json` text (labels, descriptions) | `build-data`, then `data` (the config is served from `data/<v>/config.json`) |
 
 **Caching rules** (set by `deploy_app.sh`):

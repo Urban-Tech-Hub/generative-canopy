@@ -85,6 +85,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line-s
     <li><a href="#heat">Heat</a></li>
     <li><a href="#places">Priority places</a></li>
     <li><a href="#who">Who would plant</a></li>
+    <li><a href="#cost">What it would cost</a></li>
     <li><a href="#not">What is left out</a></li>
     <li><a href="#numbers">Every number in one table</a></li>
     <li><a href="#refs">Sources</a></li>
@@ -93,8 +94,8 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line-s
 </nav>
 <main>
 <h1>Methods and assumptions</h1>
-<p class="lede">How the planning tool gets from four switches to tree cover, shade and heat in 2040: each method, each assumption, and where each number comes from.</p>
-<p class="meta">Prototype · results version r15 · last changed Dec 22, 2026 · a working page, corrected as the methods change</p>
+<p class="lede">How the planning tool gets from four switches to tree cover, shade and heat in 2040, and to what the planting would cost: each method, each assumption, and where each number comes from.</p>
+<p class="meta">Prototype · results version r16 · last changed Dec 22, 2026 · a working page, corrected as the methods change</p>
 
 <div class="note plain">
   <p><b>How to read the labels.</b> Each part of the tool carries one of four:</p>
@@ -115,6 +116,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line-s
   <li><b>Heat:</b> how hot the street feels on a hot summer afternoon.</li>
   <li><b>Priority places:</b> shade on the sidewalks near homes, schools and care, and transit stops.</li>
   <li><b>Who would plant:</b> whose land the new trees stand on.</li>
+  <li><b>What it would cost:</b> planting, replacing and caring for the new trees through 2040, and who would pay.</li>
 </ul>
 <p>It compares options. It is not a forecast of 2040 and not a planting plan: climate and buildings are held as they are today, and no one is committed to plant.</p>
 
@@ -131,6 +133,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line-s
     <tr><td><a href="#shade">Shade</a></td><td>Shadows of buildings and crowns cast from the sun’s position on a 2 m grid</td><td><span class="tag stand">Stand-in</span></td><td>To be replaced by the Technion lab’s shade model</td></tr>
     <tr><td><a href="#heat">Heat</a></td><td>A made-up index from sun exposure and ground surface on a 10 m grid</td><td><span class="tag stand">Stand-in</span></td><td>To be replaced by Infrared.city simulations</td></tr>
     <tr><td><a href="#places">Priority places</a></td><td>Sidewalk within a set distance of each kind of place</td><td><span class="tag stand">Stand-in</span> for several layers</td><td>MapPLUTO; NYC Parks; placeholders</td></tr>
+    <tr><td><a href="#cost">What it would cost</a></td><td>A price on each planting, replacement and year of care from 2027 through 2040, in the dollars of the year spent; shown as a low-to-high range</td><td><span class="tag pub">Published rates</span> for street trees; <span class="tag stand">Stand-in</span> for paved ground</td><td>NYC Parks; City Council Finance Division; McPherson et al. (2007)</td></tr>
   </tbody>
 </table></div>
 
@@ -316,6 +319,74 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line-s
 <p class="status"><span class="tag real">Measured</span> from tax lots; the grouping is a draft</p>
 <p>Each new tree is assigned to whoever controls its land: NYC Parks for streets and parks, the Housing Authority for public housing, other City and public agencies, homeowners and building owners, and institutions and businesses. Ownership is read from MapPLUTO. No private owner is named.</p>
 
+<h2 id="cost">What it would cost</h2>
+<p class="status"><span class="tag pub">Published rates</span> for street trees and care · <span class="tag stand">Stand-in</span> for opening paved ground</p>
+<p>For each combination of switches the tool estimates what it would take to plant every new tree, replace the ones that die, and care for them from 2027 through 2040, and splits that by who would pay. It is the cost of the whole setting. It is not a budget: no money is committed, and the City’s Urban Forest Plan states that it commits none.</p>
+<h3>The method</h3>
+<p>The growth and survival methods above already say, for every site, the year its tree is planted, the chance the tree dies in each later year, and when a replacement goes in. The cost method puts a price on each of those events.</p>
+<ul>
+  <li><b>Planting.</b> The first tree on each site, at the price for its kind of ground.</li>
+  <li><b>Opening pavement.</b> A site on paved ground also pays once to break out the pavement and prepare the ground.</li>
+  <li><b>Replacing.</b> Each replacement tree costs the planting price again; the opening is already there. On public land the planting contractor replaces a tree that dies in its first two years at no further cost, so those replacements are free.</li>
+  <li><b>Care.</b> Each year a living tree stands costs a yearly amount for pruning and other care. On public land the first two years are part of the planting contract. On private land care starts the year after planting.</li>
+</ul>
+<p>Prices are in 2025 dollars and rise 3% a year. Each cost is counted in the dollars of the year it is spent, so a tree planted in 2030 costs 16% more than the 2025 price, and care in 2040 costs 56% more.</p>
+<div class="eq">cost of a site = planting price × rise(planting year)
+               + pavement price × rise(planting year)          if the site is paved
+               + Σ years  replacements paid for × planting price × rise(year)
+               + Σ years  living trees past their free years × yearly care × rise(year)
+rise(year)     = 1.03 ^ (year − 2025)</div>
+<p>Every price has a low, a middle and a high value, and the three run through the whole sum. The tool shows the low and the high as one range. The split by who would pay uses the middle.</p>
+<h3>The prices</h3>
+<div class="scroll"><table>
+  <thead><tr><th>Price</th><th>Value, 2025 dollars</th><th>Where it comes from</th><th>Standing</th></tr></thead>
+  <tbody>
+    <tr><td>Planting a street tree</td><td>$2,800 to $3,700; middle $3,110</td><td>Middle: NYC Parks’ citywide average for fiscal 2025, as testified to the City Council. Low and high: the lowest and highest borough prices Parks charges a developer for a required street tree (2023). Includes two years of care and a replacement if the tree dies in that time.</td><td><span class="tag pub">Published rates</span></td></tr>
+    <tr><td>Planting on public grounds: parks, public housing, schoolyards, other City, State and federal sites</td><td>$1,400 to $3,110; middle $1,800</td><td>No current price is published. Low and middle are 44% and 58% of the street price, the two ratios in a 2013 and 2014 Lower East Side planting budget that priced trees on NYCHA ground beside trees at the curb. High is the full street price.</td><td><span class="tag stand">Stand-in</span> one old comparison</td></tr>
+    <tr><td>Planting on private land</td><td>$1,500 to $2,000; middle $1,750</td><td>What a New York arborist firm charges to plant a front-yard tree, as reported in 2024. A giveaway sapling costs far less but is smaller than the tree the growth method plants, so it is not used.</td><td><span class="tag pub">Published rates</span> one report</td></tr>
+    <tr><td>Opening paved ground for one tree</td><td>$750 to $12,500; middle $2,500</td><td>No New York figure was found. Low: breaking out and hauling 150 square feet of asphalt at $5 a square foot, with no new soil, curb or drainage. High: one stormwater tree box built in a parking lot in New Jersey. The middle is a placeholder between them that no source supports.</td><td><span class="tag stand">Stand-in</span></td></tr>
+    <tr><td>Care of a public tree</td><td>$15 to $40 a year; middle $25</td><td>NYC Parks spent $8.78 million pruning 64,673 street trees in fiscal 2025, about $136 a tree, on a seven-year cycle: about $19 a tree a year. The U.S. Forest Service’s guide for the Northeast gives $9 to $18 a year for all care of a public tree in 2007 dollars, $14 to $28 today.</td><td><span class="tag pub">Published rates</span></td></tr>
+    <tr><td>Care of a private tree</td><td>$10 to $60 a year; middle $30</td><td>The same Forest Service guide: $5 to $10 a year where the household does the work, $20 to $40 from a commercial arborist, in 2007 dollars.</td><td><span class="tag pub">Published rates</span> 2007</td></tr>
+    <tr><td>Yearly rise in prices</td><td>3%</td><td>General inflation. Parks’ street-tree price rose about 8% a year from 2015 to 2025 but fell 12% after 2022; the price Parks charges developers rose 3 to 5% a year from 2009 to 2023. No published City rate for raising capital costs was found.</td><td>Decided Dec 22, 2026</td></tr>
+  </tbody>
+</table></div>
+<h3>Who would pay</h3>
+<p>Paying follows who controls the land, the same grouping as Who would plant.</p>
+<div class="scroll"><table>
+  <thead><tr><th>Land</th><th>Who would pay</th></tr></thead>
+  <tbody>
+    <tr><td>Streets and sidewalks</td><td>City capital budget for planting, NYC Parks' yearly budget for care; developers where zoning requires a tree</td></tr>
+    <tr><td>NYCHA campuses</td><td>NYCHA, from federal capital money and grants</td></tr>
+    <tr><td>Public schoolyards</td><td>School Construction Authority; DEP on green schoolyards</td></tr>
+    <tr><td>Other City-owned sites</td><td>The agency holding the site</td></tr>
+    <tr><td>State and federal sites</td><td>Those agencies</td></tr>
+    <tr><td>NYC Parks properties</td><td>City capital budget for planting, NYC Parks' yearly budget for care</td></tr>
+    <tr><td>1–2 unit houses</td><td>Homeowners</td></tr>
+    <tr><td>Multifamily and affordable housing</td><td>Building owners</td></tr>
+    <tr><td>Hospitals, universities and faith institutions</td><td>The institution</td></tr>
+    <tr><td>Commercial and industrial lots</td><td>Lot owners</td></tr>
+  </tbody>
+</table></div>
+<p>On streets and in parks, planting is paid from the City’s capital budget and care from NYC Parks’ yearly budget. The City Comptroller found in 2026 that planting has been funded while care has not kept pace. Developers pay for street trees that zoning requires. NYCHA’s capital money is federal. On private land the owner pays for planting and all care; the survey for this page found no City program that pays an owner to open pavement.</p>
+<h3>What it comes to with every switch on</h3>
+<div class="scroll"><table>
+  <thead><tr><th>District</th><th class="n">New trees</th><th class="n">On paved ground</th><th class="n">Cost, low to high</th><th class="n">Middle</th><th class="n">Planting</th><th class="n">Opening pavement</th><th class="n">Replacing</th><th class="n">Care</th><th class="n">On public budgets</th></tr></thead>
+  <tbody>
+    <tr><td>Bronx 2</td><td class="n">15,099</td><td class="n">10,252</td><td class="n">$48 to 220 million</td><td class="n">$80 million</td><td class="n">$33 million</td><td class="n">$30 million</td><td class="n">$12 million</td><td class="n">$4.2 million</td><td class="n">59%</td></tr>
+    <tr><td>Brooklyn 5</td><td class="n">32,788</td><td class="n">13,289</td><td class="n">$100 to 340 million</td><td class="n">$150 million</td><td class="n">$71 million</td><td class="n">$39 million</td><td class="n">$29 million</td><td class="n">$10 million</td><td class="n">34%</td></tr>
+    <tr><td>Queens 4</td><td class="n">10,689</td><td class="n">4,735</td><td class="n">$34 to 120 million</td><td class="n">$51 million</td><td class="n">$24 million</td><td class="n">$14 million</td><td class="n">$9.9 million</td><td class="n">$3.4 million</td><td class="n">27%</td></tr>
+  </tbody>
+</table></div>
+<p>Results version r16. The four right-hand money columns are parts of the middle figure. Tree placements are still synthetic, so these show the size of the numbers and are not estimates for the districts.</p>
+<h3>Cautions that go with any figure here</h3>
+<ul>
+  <li><b>Paved ground decides most of the range.</b> Paved ground holds 44 to 68% of the trees when every switch is on, and its opening price runs from $750 to $12,500 a tree with nothing from New York behind it. A real figure from the Department of Environmental Protection, the Trust for Public Land or NYC Parks would replace it.</li>
+  <li><b>Only the street price is the City’s own.</b> Public grounds rest on one comparison more than ten years old, and private land on one firm’s prices.</li>
+  <li><b>Yard trees.</b> The survival method takes its yard figures from a study of giveaway trees, in which 15% were never planted. The cost counts only the trees that go in the ground, at a crew’s price.</li>
+  <li><b>Not counted:</b> taking down dead trees, repairing sidewalks, design and staff time on private land, and anything after 2040.</li>
+  <li><b>Not a budget.</b> The figure is what every tree of a setting would take. It says nothing about what money exists or how fast crews could plant.</li>
+</ul>
+
 <h2 id="not">What is left out</h2>
 <ul>
   <li><b>The years before and after 2040.</b> The tool shows one year.</li>
@@ -323,7 +394,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line-s
   <li><b>Storms, pests and disease.</b> Nothing like Hurricane Sandy or an outbreak is in the rates.</li>
   <li><b>Species.</b> New trees are four size classes. Today’s trees have no species in the data used.</li>
   <li><b>Site conditions.</b> Soil, bed size, wires and underground utilities are not in the data.</li>
-  <li><b>Cost and schedule.</b> No budget, no crew capacity, no year-by-year plan.</li>
+  <li><b>A budget and a schedule.</b> The cost is what every tree of a setting would take, not what a budget allows. No crew capacity, no year-by-year plan.</li>
   <li><b>Water, air quality and carbon.</b> Only cover, shade and felt heat are computed.</li>
 </ul>
 
@@ -346,6 +417,16 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line-s
     <tr><td>Today’s trees: gain left out as trees new since 2017</td><td>Measured per district and kind of land: 14%, 9% and 12% of all gain in the three districts</td><td>This project’s count on the TNC / University of Vermont change map, by The Nature Conservancy’s rule (citywide: about 10%; 13% for 2010 to 2017)</td><td>Decided Dec 22, 2026</td></tr>
     <tr><td>Today’s crowns on the map in 2040</td><td>Where land gains canopy: one trunk growth per kind of land, crown and height by the U.S. Forest Service equations. Where it loses: one ratio. Height up to 25 m</td><td>McPherson, van Doorn and Peper 2016; this project</td><td>Decided Dec 22, 2026</td></tr>
     <tr><td>Comparison by published rates</td><td>Trunk 0.7 cm a year; 1, 2 or 3 trees in 100 die each year; replaced the next year on land the City manages</td><td>Mailloux et al. 2024; Hilbert et al. 2019; Bigelow et al. 2024; Smith et al. 2019</td><td>A comparison only, not a result</td></tr>
+    <tr><td>Cost: years counted</td><td>2027 through 2040</td><td>The planting years and the year shown</td><td>Decided Dec 22, 2026</td></tr>
+    <tr><td>Cost: what is counted</td><td>Planting, replacing trees that die, care</td><td>This project</td><td>Decided Dec 22, 2026</td></tr>
+    <tr><td>Cost: dollars</td><td>Of the year spent; 2025 prices rising 3% a year</td><td>General inflation</td><td>Decided Dec 22, 2026</td></tr>
+    <tr><td>Price of a street tree</td><td>$2,800 to $3,700; middle $3,110</td><td>NYC Parks testimony 2025; Tree Fund form 2023</td><td>Published</td></tr>
+    <tr><td>Price of a tree on public grounds</td><td>$1,400 to $3,110; middle $1,800</td><td>Lower East Side program budgets 2013 and 2014, as a share of the street price</td><td>Placeholder</td></tr>
+    <tr><td>Price of a tree on private land</td><td>$1,500 to $2,000; middle $1,750</td><td>Crain’s New York 2024</td><td>Decided Dec 22, 2026; one report</td></tr>
+    <tr><td>Opening paved ground, per tree</td><td>$750 to $12,500; middle $2,500</td><td>Asphalt removal guides; Rutgers fact sheet FS1209</td><td>Placeholder; the middle is made up</td></tr>
+    <tr><td>Yearly care, public tree</td><td>$15 to $40; middle $25; none in the first 2 years</td><td>NYC Parks pruning budget; McPherson et al. (2007)</td><td>Published</td></tr>
+    <tr><td>Yearly care, private tree</td><td>$10 to $60; middle $30</td><td>McPherson et al. (2007)</td><td>Published, 2007</td></tr>
+    <tr><td>Contractor’s guarantee, public land</td><td>A tree that dies in its first 2 years is replaced free</td><td>NYC Parks planting contracts</td><td>Assumed for all public land</td></tr>
     <tr><td>Goal on the bar</td><td>30% by 2040, citywide</td><td>NYC Urban Forest Plan</td><td>Yardstick only</td></tr>
     <tr><td>Shade day and hours</td><td>July 21; 8 a.m. to 5 p.m.; headline 1 to 5 p.m.</td><td>Hours match the Technion lab’s index</td><td>Decided</td></tr>
     <tr><td>Sun blocked by a crown</td><td>80%</td><td>This project</td><td>Placeholder</td></tr>
@@ -391,6 +472,20 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line-s
   <li>City of Toronto (2026). <i>2025 Tree Planting Survival Study.</i><small>Read for the project’s planning note.</small></li>
   <li>NYC Mayor’s Office of Operations. <i>Mayor’s Management Report</i>, Department of Parks and Recreation chapters, fiscal years 2016, 2019 and 2024.<small>Read. Counts of trees removed; the yearly rate is this project’s arithmetic.</small></li>
 </ul>
+<h3>Cost and funding</h3>
+<ul class="refs">
+  <li>NYC Parks, testimony to the City Council Committee on Parks and Recreation, March 20, 2025. <a href="https://citymeetings.nyc/meetings/new-york-city-council/2025-03-20-0100-pm-committee-on-parks-and-recreation/chapter/discussion-on-street-tree-planting-costs-and-allocation/">Transcript</a><small>Read in a machine-made transcript. $3,110 a street tree in fiscal 2025, 12% below fiscal 2022.</small></li>
+  <li>New York City Council Finance Division (May 2025). <i>Report on the Fiscal 2026 Executive Plan for the Department of Parks and Recreation.</i> <a href="https://council.nyc.gov/budget/wp-content/uploads/sites/54/2025/05/Department-of-Parks-and-Recreation-1.pdf">PDF</a><small>Read. $3,110 a tree for contracted planting; $483 a stump.</small></li>
+  <li>NYC Parks. <i>Tree Fund Payment application (P-F1)</i>, updated Oct 20, 2023. <a href="https://www.nycgovparks.org/pagefiles/201/PF-1-Tree-Fund-Application__66f6d5b7594cf.pdf">PDF</a><small>Read. Price per tree by borough: Bronx $3,500, Brooklyn $3,600, Manhattan $3,700, Queens $2,900, Staten Island $2,800. A 2009 version of the form, at $1,900, was seen only as a search result.</small></li>
+  <li>Maniace (Feb 2, 2020). More green for less green: NYC tree planting programs slows due to rising costs. <i>amNewYork.</i> <a href="https://www.amny.com/new-york/more-green-for-less-green-nyc-tree-planting-programs-slows-due-to-rising-costs/">Article</a><small>Read. $1,400 in 2015, $2,100 in 2019, $2,700 in 2020; the contractor’s two years of care and replacement.</small></li>
+  <li>Spivak (July 29, 2024). It costs the city $3,300 to plant a tree. <i>Crain’s New York Business</i>, as reposted by <a href="https://forestforall.nyc/costs-city-plant-tree-why/">Forest for All NYC</a>.<small>Read in the repost. $3,300 in fiscal 2024; private firms’ prices of $1,500 to $2,000 for a front-yard tree.</small></li>
+  <li>Lower East Side Greening Acceleration Program, Phase Three with supplemental budget (Dec 11, 2014), Manhattan Community Board 3. <a href="https://www.nyc.gov/assets/manhattancb3/downloads/conedison/Lower-East-Side-Greening-Acceleration-Program-Phase-Three-with-Supplemental-Budget-Info-12-11-2014.pdf">PDF</a><small>Read. $925 and $620 a tree on NYCHA or community garden ground against $1,600 and $1,400 at the curb.</small></li>
+  <li>Better Block Project (2026). How long does it take to prune your street tree? Maybe 25 years. <a href="https://www.betterblockproject.com/p/how-long-does-it-take-to-prune-your-street-tree-maybe-25-years">Article</a><small>Seen as a search result only. $8.78 million and 64,673 street trees pruned in fiscal 2025, from NYC Parks records; the cost per tree is this project’s division.</small></li>
+  <li>McPherson, Simpson, Peper, Gardner, Vargas and Xiao (2007). <i>Northeast community tree guide: benefits, costs, and strategic planting.</i> General Technical Report PSW-GTR-202, USDA Forest Service. <a href="https://www.itreetools.org/documents/443/PSW_GTR202_Northeast_CTG.pdf">PDF</a><small>Read. Yearly care of public and private trees, in 2007 dollars; raised to 2025 by this project.</small></li>
+  <li>Hsieh (2012). <i>Residential Tree Planting Programs: A Review of Best Practices.</i> University of British Columbia. <a href="https://www.sustain.ubc.ca/sites/default/files/2012-05_Residential%20Tree%20Planting%20Programs%20Best%20Practices_Hsieh.pdf">PDF</a><small>Read. What giveaway programs spend per tree. Not used as a price.</small></li>
+  <li>Prince George’s County, Maryland. <i>Guidelines for Pavement Removal.</i> <a href="https://princegeorgescountymd.gov/sites/default/files/media-document/SMD%20Guidelines_Pavement%20Removal_5.pdf">PDF</a>; Rutgers Cooperative Extension, <i>Green Infrastructure Practices: Tree Boxes</i>, fact sheet FS1209. <a href="https://extension.rutgers.edu/fs1209">Page</a><small>Both seen as search results only. The two ends of the stand-in range for opening paved ground.</small></li>
+  <li>Office of the New York City Comptroller (April 2026). <i>New York City’s Living Infrastructure: Funding and Managing NYC’s Urban Forest and Tree Canopy.</i> <a href="https://comptroller.nyc.gov/reports/new-york-citys-living-infrastructure-funding-and-managing-nycs-urban-forest-and-tree-canopy/">Report</a><small>Read. Planting funded from capital; care has not kept pace.</small></li>
+</ul>
 <h3>Land and places</h3>
 <ul class="refs">
   <li>NYC Parks, Forestry Planting Spaces and Forestry Tree Points; NYC Department of City Planning, MapPLUTO tax lots; NYC building footprints, sidewalk and roadbed polygons; land cover 2021. NYC Open Data and the project’s data package.<small>Used as published. The tool’s About the data lists every layer.</small></li>
@@ -400,6 +495,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line-s
 <ul>
   <li><b>Dec 22, 2026.</b> Page started. Results version r14: today’s trees carried to 2040, with shade and heat following. Review of the method for today’s trees added, with three corrections proposed.</li>
   <li><b>Dec 22, 2026.</b> Results version r15: the three corrections decided and built. Trees new between the surveys are left out as measured on each kind of land, the 2040 map is drawn tree by tree along the published growth curves, and the range by published rates is shown beside the figure.</li>
+  <li><b>Dec 22, 2026.</b> Results version r16: what the new trees would cost and who would pay, a sixth outcome. The tool no longer says it leaves cost out. The spacing rule is now applied when sites are chosen, with the same distances.</li>
 </ul>
 
 <footer>
