@@ -2,8 +2,9 @@
 
 As of Dec 22, 2026. A first version, **on since results `r14`** (config `baseline.model` is
 `trend-2040-v1`). Tree cover, shade and heat all count today's trees as the model has them in
-2040. The owner chose the method and to switch it on (Dec 22, 2026); one setting is still open
-(see [Decisions](#decisions-for-the-owner)).
+2040. The owner chose the settings and to switch it on (Dec 22, 2026), and has asked whether
+published growth rates should be the basis instead of the measured change (see
+[Decisions](#decisions-for-the-owner)).
 
 Code: `pipeline/src/canopy_pipeline/baseline.py` (areas) and `baseline_map.py` (the map that
 shade and heat use). Settings and measured inputs: `config/baseline.json`. It follows [ufp-alignment-plan.md](ufp-alignment-plan.md) ("Today's
@@ -300,12 +301,30 @@ Put to the owner on a review page on Dec 22, 2026.
 
 1. **How the measured change is carried to 2040.** Decided Dec 22, 2026: `trend`, the same
    share lost and the same area gained every year.
-2. **Whether new planting is left out of the gain.** Open. It is set to leave 12% out. The owner
-   asked for a fuller explanation before deciding. Counting all the measured gain adds 1.2 to
-   1.8 points of canopy.
+2. **Whether new planting is left out of the gain.** Decided Dec 22, 2026: left out. Today's
+   trees means only the trees standing today; every new tree comes from a switch. The 12% is the
+   plan's citywide estimate of the planted share, not a figure measured for these districts.
 3. **Whether to switch it on before shade and heat can follow.** Decided Dec 22, 2026: switch
    it on, and compute every outcome from the full canopy of 2040, by simulation for now. That is
    the map described above.
+
+**Open: measured change, or published growth rates.** On Dec 22, 2026 the owner asked why
+today's trees do not grow by published rates, as the new trees do. The plan
+([ufp-alignment-plan.md](ufp-alignment-plan.md), section 3) set the measured change as the
+method, and this model follows it. The other way is to grow each tree standing today by the
+rates of the new-tree model (trunk 0.7 cm a year, crown from the USDA equations) and to let a
+share of them die each year. A rough test of that on the trees inside each district line, with
+no species known and a size class drawn from the district's planting mix:
+
+| Canopy of today's trees in 2040, as a multiple of today's | Bronx 2 | Brooklyn 5 | Queens 4 |
+|---|---:|---:|---:|
+| Measured change (in use) | 1.33 | 1.19 | 1.09 |
+| Published growth, no tree dies | 1.43 | 1.31 | 1.36 |
+| Published growth, 1% of trees die a year | 1.20 | 1.10 | 1.14 |
+| Published growth, 2% die a year (the new-tree model's rate after year 5) | 1.01 | 0.93 | 0.95 |
+
+Growth by published rates comes out near the measured change; the answer turns on how many of
+today's trees die, for which the tool has a published rate for street trees only.
 
 ## Running it
 

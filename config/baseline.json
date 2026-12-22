@@ -14,7 +14,7 @@
   },
   "gain": {
     "plantedShare": 0.12,
-    "_plantedShare": "Set, not yet decided: the owner asked for a fuller explanation (Dec 22, 2026). The share of the measured gain that came from trees planted between the flights, taken off the yearly gain because the tool counts new planting itself. docs/app/ufp-alignment-plan.md gives 10 to 13% citywide; the figure was not re-derived here. 0 counts all the measured gain."
+    "_plantedShare": "Decided by the owner, Dec 22, 2026: today's trees means only the trees standing today, so new planting is left out of the gain. The share of the measured gain that came from trees planted between the flights, taken off the yearly gain because the tool counts new planting itself. docs/app/ufp-alignment-plan.md gives 10 to 13% citywide; the figure was not re-derived here. 0 counts all the measured gain."
   },
   "map": {
     "_about": "How today's trees are drawn in the horizon year so that shade and heat can follow (pipeline/src/canopy_pipeline/baseline_map.py). A simulation: every tree standing today keeps its place, and the crowns on one kind of land are all made wider or narrower by the same ratio, so that together they cover the area the model gives for that kind of land.",
