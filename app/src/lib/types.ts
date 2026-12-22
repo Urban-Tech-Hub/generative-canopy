@@ -325,6 +325,7 @@ export interface Summary {
     treesPlanted: number;
     expectedAlive: number; // trees planted first that are alive in the model's year
     expectedStanding: number; // sites holding a living tree of any age
+    expectedReplantings: number; // replacement trees planted by the model's year, on top of treesPlanted
     meanCrownDiameterM: number | null;
   };
   timings?: Record<string, unknown>;

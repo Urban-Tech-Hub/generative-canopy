@@ -395,7 +395,7 @@ Expect well under $1 a month until real traffic or Infrared.city calls.
 
 ## Operating it
 
-**Versions.** `dataVersion` (`v1`) names the folder of district files. `resultsVersion` (`r10`) is
+**Versions.** `dataVersion` (`v1`) names the folder of district files. `resultsVersion` (`r12`) is
 part of every scenario hash; `schemaVersion` (5) is the shape of `config/app.json`. Bump `resultsVersion` whenever results would change for the same
 inputs: new places, a Technion drop, a new engine, a selection change. Old results then simply
 stop being asked for, because they are immutable and never overwritten. Bump `dataVersion` only

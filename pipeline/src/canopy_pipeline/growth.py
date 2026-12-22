@@ -278,6 +278,20 @@ def standing(g: dict, site_type: str, planted: int, case: str | None = None) -> 
     tree, age 0, takes its place the year after; so the site holds a tree of some age or is
     in its empty year. A yard whose tree was never planted (planted_share) stays empty in
     both readings."""
+    who, empty, _replanted = _site_history(g, site_type, planted, case)
+    return who, empty
+
+
+def replantings(g: dict, site_type: str, planted: int, case: str | None = None) -> float:
+    """How many replacement trees one site is expected to take by the horizon year, on top of
+    the tree planted first. 0 with replacement.mode "none". A tree that dies in the horizon
+    year itself is replaced the year after, so it is not counted; nor is a yard never planted."""
+    return _site_history(g, site_type, planted, case)[2]
+
+
+def _site_history(g: dict, site_type: str, planted: int, case: str | None) -> tuple[list[tuple[int, float]], float, float]:
+    """One site from its planting year to the horizon year: standing's two values, then the
+    expected number of replacement plantings (replantings)."""
     years = int(g["horizonYear"]) - int(planted)
     if years < 0:
         raise GrowthError(f"planting year {planted} is after the horizon year {g['horizonYear']}")
@@ -285,13 +299,13 @@ def standing(g: dict, site_type: str, planted: int, case: str | None = None) -> 
     mode = g["replacement"]["mode"]
     if mode == "none":
         p = share * survival(g, years, site_type, case)
-        return [(years, p)], 1 - p
+        return [(years, p)], 1 - p, 0.0
     if mode != "next_year":
         raise GrowthError(f"unknown replacement mode {mode!r}; have 'none' and 'next_year'")
     early, later = annual_mortality(g, site_type, case)
     n = int(g["survival"]["earlyYears"])
     by_age: dict[int, float] = {0: 1.0}
-    empty = 0.0
+    empty = replanted = 0.0
     for _ in range(years):
         nxt: dict[int, float] = {}
         died = 0.0
@@ -301,9 +315,10 @@ def standing(g: dict, site_type: str, planted: int, case: str | None = None) -> 
             died += p * m
         if empty:
             nxt[0] = empty  # last year's dead tree is replaced
+            replanted += empty
         by_age, empty = nxt, died
     out = [(age, share * p) for age, p in sorted(by_age.items()) if p > 0]
-    return out, 1 - sum(p for _a, p in out)
+    return out, 1 - sum(p for _a, p in out), share * replanted
 
 
 # --- every candidate site: class, planting year, site type --------------------------------------
@@ -389,6 +404,7 @@ class Stand:
     height_m: float  # its height
     alive: float  # the chance that first tree is alive
     occupied: float  # the chance the site holds a living tree of any age
+    replanted: float  # replacement trees the site is expected to take by the horizon year
 
 
 def _curve_for(g: dict, site_type: str) -> str:
@@ -414,7 +430,7 @@ def stands(dd: DistrictData, cfg: dict, g: dict, idx: np.ndarray) -> list[Stand]
         out.append(Stand(pos=np.flatnonzero(code == value), cls=k, year=year, site=s, states=tuple(states),
                          crown_m=crown, height_m=height,
                          alive=planted_share(g, types[s]) * survival(g, horizon - year, types[s]),
-                         occupied=sum(p for _a, p in who)))
+                         occupied=sum(p for _a, p in who), replanted=replantings(g, types[s], year)))
     return out
 
 
@@ -458,14 +474,17 @@ def expected_canopy_cells(dd: DistrictData, cfg: dict, g: dict, idx: np.ndarray)
 def per_tree(dd: DistrictData, cfg: dict, g: dict, idx: np.ndarray) -> dict[str, np.ndarray]:
     """Per tree of idx: its size class, planting year and site type (indices), the crown
     diameter and height of the tree planted first, the chance it is alive in the horizon
-    year, and the chance the site holds a living tree of any age."""
+    year, the chance the site holds a living tree of any age, and the replacement trees it
+    is expected to take by then."""
     n = len(idx)
     out = {"cls": np.zeros(n, np.uint8), "year": np.zeros(n, np.int16), "site": np.zeros(n, np.uint8),
            "crownDiameterM": np.zeros(n, np.float32), "heightM": np.zeros(n, np.float32),
-           "alive": np.zeros(n, np.float32), "occupied": np.zeros(n, np.float32)}
+           "alive": np.zeros(n, np.float32), "occupied": np.zeros(n, np.float32),
+           "replanted": np.zeros(n, np.float32)}
     for st in stands(dd, cfg, g, idx):
         for k, v in (("cls", st.cls), ("year", st.year), ("site", st.site), ("crownDiameterM", st.crown_m),
-                     ("heightM", st.height_m), ("alive", st.alive), ("occupied", st.occupied)):
+                     ("heightM", st.height_m), ("alive", st.alive), ("occupied", st.occupied),
+                     ("replanted", st.replanted)):
             out[k][st.pos] = v
     return out
 
@@ -519,6 +538,8 @@ def summary_block(dd: DistrictData, cfg: dict, g: dict, idx: np.ndarray) -> dict
         "treesPlanted": n,
         "expectedAlive": float(t["alive"].sum()),  # of the trees planted first
         "expectedStanding": float(t["occupied"].sum()),  # sites holding a living tree of any age
+        # replacement trees planted by the horizon year, on top of treesPlanted; 0 if none are replaced
+        "expectedReplantings": float(t["replanted"].sum()),
         "meanCrownDiameterM": float(t["crownDiameterM"].mean()) if n else None,
         "byClass": classes,
         "classFrom": "district mix" if a.class_from_mix else "sites file",

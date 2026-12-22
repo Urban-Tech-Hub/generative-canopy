@@ -113,7 +113,7 @@ describe("the growth model in words", () => {
     replacement: "next_year" as const,
   };
   const trees = { new: 17120, byTier: {}, bySize: {} };
-  const growth = { ...settings, treesPlanted: 17120, expectedAlive: 10825.9, expectedStanding: 16468.6, meanCrownDiameterM: 4.1 };
+  const growth = { ...settings, treesPlanted: 17120, expectedAlive: 10825.9, expectedStanding: 16468.6, expectedReplantings: 7311.6, meanCrownDiameterM: 4.1 };
 
   it("says nothing with the model off or with no trees", () => {
     expect(growthLine({ trees })).toBe("");
@@ -121,9 +121,9 @@ describe("the growth model in words", () => {
     expect(newTreeLines({}, 0)).toBeNull();
   });
 
-  it("says when trees are planted and how many sites hold one, by the replacement rule", () => {
+  it("says when trees are planted, how many replacements that takes and how many sites hold one", () => {
     expect(growthLine({ trees, growth })).toBe(
-      " Planting is spread over 2027 to 2034. About 16,469 of the sites hold a living tree in 2040, because a tree that dies is replaced the next year.",
+      " Planting is spread over 2027 to 2034. A tree that dies is replaced the next year, which takes about 7,312 replacement plantings by 2040. About 16,469 of the sites hold a living tree in 2040.",
     );
     expect(growthLine({ trees, growth: { ...growth, replacement: "none", planting: { firstYear: 2030, lastYear: 2030 } } })).toBe(
       " Every tree is planted in 2030. About 10,826 of the trees are expected to be alive in 2040. A tree that dies is not replaced.",

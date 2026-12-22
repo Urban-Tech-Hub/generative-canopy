@@ -207,6 +207,7 @@ data behind results `r8` and `r10`, with the settings as decided. Points are poi
 | **2040 model as decided** | **13.0%** (+3.0) | **21.0%** (+2.3) | **17.1%** (+1.8) |
 | Sites holding a tree in 2040 | 16,469 (96%) | 33,917 (93%) | 10,924 (93%) |
 | Sites still holding the tree first planted | 10,826 (63%) | 22,533 (62%) | 7,250 (62%) |
+| Replacement plantings by 2040, on top of the first | 7,312 | 14,706 | 4,745 |
 | Mean crown of a first-planted tree in 2040 | 13.3 ft | 13.2 ft | 13.1 ft |
 | *One change at a time, to a choice set aside:* | | | |
 | Growth by the fitted Queens curves | 14.8% (+4.8) | 22.3% (+3.6) | 18.1% (+2.8) |
@@ -402,7 +403,7 @@ Changed in the same commit as the switch:
 | About (`Chrome.tsx`) | "drawn with a 27-foot crown" | Each new tree is drawn at its 2040 size, a crown 10 to 18 feet across; growth and survival come from published studies. "No budget and no years" is now "no budget and no planting schedule" |
 | Hover on a new tree (`headlines.ts` `newTreeLines`) | "Medium: 8.2 m crown at maturity" | Planting year, 2040 crown and size class, the chance the tree is alive in 2040, and that it is replaced if it dies |
 | Map drawing (`layers.ts` `newTrees`) | Crown and height from `treeSizes` | Each tree's `growth.crownDm` and `heightDm` from `sites.json`: the tree planted first, at its 2040 size |
-| Detail panel (`DetailPanel.tsx`, `headlines.ts` `growthLine`) | "Tree cover 10.0% today, 24.5% planted." | "Tree cover 10.0% today, 13.0% in 2040. Planting is spread over 2027 to 2034. About 16,469 of the sites hold a living tree in 2040, because a tree that dies is replaced the next year." |
+| Detail panel (`DetailPanel.tsx`, `headlines.ts` `growthLine`) | "Tree cover 10.0% today, 24.5% planted." | "Tree cover 10.0% today, 13.0% in 2040. Planting is spread over 2027 to 2034. A tree that dies is replaced the next year, which takes about 7,312 replacement plantings by 2040. About 16,469 of the sites hold a living tree in 2040." The count of replacement plantings came with results `r12` |
 | About the data (`config/datasets.json`) | "Typical mature tree dimensions … placeholder" | The 27 ft crown is listed for spacing only; the Urban Tree Database and the survival studies are registered; the tree points list their new use |
 
 Left as it was:
@@ -410,9 +411,8 @@ Left as it was:
 | Where | Why |
 |---|---|
 | "30% by 2040" (`Results.tsx`, `DetailPanel.tsx`, `canopyGoal.label`) | With the model on the date is right (plan issue 11) |
-| `site/index.html` (landing page), five lines saying "at mature size" | **Still to do.** The landing page is published separately from the tool and was not changed or republished |
-| The count of replacement plantings | **Still to do.** The plan asks for one line saying how many trees would need replacing; the summary does not carry that count |
 | The map draws the tree planted first at every site | A site whose first tree died holds a younger, smaller replacement. Canopy, shade and heat count that; the drawing does not |
+| The mock-up pictures on the landing page | The landing page (`site/index.html`) now says 2040 size where it said mature size, and no longer says the tool does not model growth. Its pictures were not redrawn and still show large crowns |
 
 ## How it was switched on
 
@@ -428,6 +428,12 @@ Done on Dec 21, 2026:
 3. `uv run canopy precompute`: all 48 settings. Build times are unchanged (about a second a
    setting locally).
 4. The wording changes above, in the same commit.
+
+**Results `r12` (Dec 22, 2026).** `summary.json` gained `growth.expectedReplantings`: the
+replacement trees planted by 2040, on top of `treesPlanted` (`growth.replantings`, per site). A
+tree that dies in 2040 itself is replaced in 2041 and is not counted, nor is a yard that was never
+planted. No other figure changed. `r11` is skipped, for the same reason as `r9`: a build of another
+change, not merged, uses that name.
 
 To go back to the fixed rule, set `growth.model` to `fixed` and bump `resultsVersion` again.
 

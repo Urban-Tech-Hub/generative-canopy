@@ -226,6 +226,30 @@ def test_replacement_conserves_trees(cfg, g, site):
         G.standing(G.active(plain(cfg, replacement={"mode": "sometimes"})), site, 2030)
 
 
+@pytest.mark.parametrize("site", ["street", "yard", "paved", "vacant_public"])
+def test_replacement_plantings_are_counted(cfg, g, site):
+    """The replacement trees a site takes by 2040: none if dead trees are not replaced; none for
+    a tree planted in 2039 or 2040, whose replacement would come after 2040; the first year's
+    deaths for a tree planted in 2038; and one for every tree that ever died but the last year's."""
+    replaced = G.active(plain(cfg, replacement={"mode": "next_year"}))
+    share, (early, _later) = G.planted_share(g, site), G.annual_mortality(g, site)
+    assert G.replantings(g, site, 2027) == 0.0
+    assert G.replantings(replaced, site, 2040) == G.replantings(replaced, site, 2039) == 0.0
+    assert G.replantings(replaced, site, 2038) == pytest.approx(share * early)
+    counts = [G.replantings(replaced, site, year) for year in range(2038, 2026, -1)]
+    assert counts == sorted(counts) and counts[-1] < 1.0
+    for planted in (2027, 2031, 2036):
+        # an independent count: follow the first tree and each replacement by the year it went in
+        years = 2040 - planted
+        starts = [share] + [0.0] * years  # trees in the ground from the end of year 0 (the first), 1, 2, ...
+        for t in range(years):
+            for age in range(years - t):
+                # it dies at this age, in year t + age + 1, and its place is filled the year after
+                if t + age + 2 <= years:
+                    starts[t + age + 2] += starts[t] * (G.survival(g, age, site) - G.survival(g, age + 1, site))
+        assert G.replantings(replaced, site, planted) == pytest.approx(sum(starts[1:]))
+
+
 # --- which tree is which ------------------------------------------------------------------------
 def test_assignment_is_fixed_by_position(mini, cfg, g):
     store, _ = mini
@@ -434,6 +458,8 @@ def test_a_build_with_the_settings_as_decided(mini, cfg):
     assert gb["planting"] == {"firstYear": 2027, "lastYear": 2034}
     # replacement: more sites hold a tree than first trees are alive, and nearly every site holds one
     assert 0.4 * n < gb["expectedAlive"] < gb["expectedStanding"] <= n and gb["expectedStanding"] > 0.85 * n
+    # every site holding a tree that is not the first took at least one replacement planting
+    assert gb["expectedStanding"] - gb["expectedAlive"] <= gb["expectedReplantings"] < n
     cols = read_json(store, rkey(summ["hash"], "sites.json"))["growth"]
     assert set(cols["plantYear"]) == set(range(2027, 2035))
     assert 25 < min(cols["crownDm"]) and max(cols["crownDm"]) < 60  # under 20 ft at the slower rate

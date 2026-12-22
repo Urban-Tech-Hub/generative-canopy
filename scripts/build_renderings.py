@@ -811,9 +811,9 @@ def main():
     render(sc, "shade-today", (150, 70), (1500, 1150), "shade", False,
            f"{block}; most sidewalks are in full sun.")  # fmt: skip
     render(sc, "shade-strategy", (150, 70), (1500, 1150), "shade", True,
-           f"{block}; with new trees at mature size, most sidewalks are in shade.")  # fmt: skip
+           f"{block}; with new trees at their 2040 size, most sidewalks are in shade.")  # fmt: skip
     render(sc, "heat-change", (150, 84), (2200, 1400), "heat-change", True,
-           f"{block}, under a grid colored by how much cooler each cell feels with new trees at mature size: most of the change is close to the trees.")  # fmt: skip
+           f"{block}, under a grid colored by how much cooler each cell feels with new trees at their 2040 size: most of the change is close to the trees.")  # fmt: skip
     render(sc, "priority-places", (150, 84), (2200, 1400), "priority", False,
            f"{block}; pins with a symbol for each kind of place (homes, public housing, a school, an older adult center, bus stops, a subway entrance), and the sidewalks near them highlighted.")  # fmt: skip
     render(sc, "who-plants", (150, 84), (2200, 1400), "owners", True,
