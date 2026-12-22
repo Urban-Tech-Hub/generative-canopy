@@ -38,6 +38,7 @@ Related pages:
 - [known-issues.md](known-issues.md): the review of Dec 7, 2026, with what to fix before sharing the tool.
 - [ui-rescope.md](ui-rescope.md): the design locked on Dec 8, 2026, and the change to switches made later that day.
 - [growth-model.md](growth-model.md): growth and survival of new trees at 2040. On since results `r10` (Dec 21, 2026); with the owner's three decisions and a comparison with the fixed rule it replaced.
+- [`app/public/methodology.html`](../../app/public/methodology.html): the methodology page, served with the tool at `/methodology.html` and linked from About the data. Every method, assumption and source in plain words, for readers outside the team. Started Dec 22, 2026. **Change it in the same commit as any change to a method, a setting in `config/` that moves results, or a source.** Plain HTML, no script (the site's content rules allow none inline).
 - [todays-trees-model.md](todays-trees-model.md): what happens to today's trees by 2040, from the canopy change measured 2017 to 2021, and the simulated map of their crowns that shade and heat use. On since results `r14` (Dec 22, 2026).
 
 ## How it works

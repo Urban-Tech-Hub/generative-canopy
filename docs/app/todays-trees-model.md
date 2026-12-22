@@ -2,9 +2,9 @@
 
 As of Dec 22, 2026. A first version, **on since results `r14`** (config `baseline.model` is
 `trend-2040-v1`). Tree cover, shade and heat all count today's trees as the model has them in
-2040. The owner chose the settings and to switch it on (Dec 22, 2026), and has asked whether
-published growth rates should be the basis instead of the measured change (see
-[Decisions](#decisions-for-the-owner)).
+2040. The owner chose the settings and to switch it on (Dec 22, 2026). A review of the method against
+the literature the same day proposes three corrections (see
+[Decisions](#decisions-for-the-owner)); they are not decided or built.
 
 Code: `pipeline/src/canopy_pipeline/baseline.py` (areas) and `baseline_map.py` (the map that
 shade and heat use). Settings and measured inputs: `config/baseline.json`. It follows [ufp-alignment-plan.md](ufp-alignment-plan.md) ("Today's
@@ -308,23 +308,41 @@ Put to the owner on a review page on Dec 22, 2026.
    it on, and compute every outcome from the full canopy of 2040, by simulation for now. That is
    the map described above.
 
-**Open: measured change, or published growth rates.** On Dec 22, 2026 the owner asked why
-today's trees do not grow by published rates, as the new trees do. The plan
-([ufp-alignment-plan.md](ufp-alignment-plan.md), section 3) set the measured change as the
-method, and this model follows it. The other way is to grow each tree standing today by the
-rates of the new-tree model (trunk 0.7 cm a year, crown from the USDA equations) and to let a
-share of them die each year. A rough test of that on the trees inside each district line, with
-no species known and a size class drawn from the district's planting mix:
+**Reviewed on Dec 22, 2026: measured change, or published growth rates.** The owner asked why
+today's trees do not grow by published rates, as the new trees do, and asked for a review of the
+literature. The review, its figures and every source are on the methodology page
+(`app/public/methodology.html`, section "Today's trees in 2040"). In short:
+
+- The City's Urban Forest Plan projects existing canopy from the same two surveys, by property
+  type (its endnote 6), and finds 30% in 2055 or later. Carried forward citywide, this model's
+  rule gives about 27% in 2040, the same pace. Other cities do the same. Tree-by-tree models
+  (i-Tree Forecast) are used for planted trees; Toronto's run of one on its standing trees
+  projected a decline while the city measured growth.
+- Published death rates for standing street trees are 2% to 4% a year (Philadelphia 3.7%,
+  Boston 3.1%); none exists for New York. NYC Parks' removal counts imply 1.3% to 2.0%.
+- Split by patch, the change map shows new trees were 14%, 9% and 12% of the gain in Bronx 2,
+  Brooklyn 5 and Queens 4 (the flat 12% is close), whole patches of canopy were lost at 0.8% to
+  1.2% a year, and the trees standing in 2017 came to 1.12, 1.07 and 1.03 times their canopy by
+  2021.
+
+A rough test of the other way, each tree standing today grown by the new-tree model's rates
+(trunk 0.7 cm a year, crown from the USDA equations), with no species known and a size class drawn
+from the district's planting mix. A tree that dies on City-managed land is replaced the next year:
 
 | Canopy of today's trees in 2040, as a multiple of today's | Bronx 2 | Brooklyn 5 | Queens 4 |
 |---|---:|---:|---:|
 | Measured change (in use) | 1.33 | 1.19 | 1.09 |
-| Published growth, no tree dies | 1.43 | 1.31 | 1.36 |
-| Published growth, 1% of trees die a year | 1.20 | 1.10 | 1.14 |
-| Published growth, 2% die a year (the new-tree model's rate after year 5) | 1.01 | 0.93 | 0.95 |
+| Published growth, 1% of trees die a year | 1.23 | 1.12 | 1.16 |
+| Published growth, 2% die a year | 1.06 | 0.96 | 0.99 |
+| Published growth, 3% die a year | 0.91 | 0.82 | 0.84 |
 
-Growth by published rates comes out near the measured change; the answer turns on how many of
-today's trees die, for which the tool has a published rate for street trees only.
+**Proposed to the owner, not yet decided or built.** Keep the measured change as the engine, with
+three corrections: take new trees out by the share measured per district and kind of land
+(patches of 2021 canopy holding no 2017 canopy), in place of the flat 12%; draw the 2040 map
+tree by tree, sharing each kind of land's change among its trees by the published growth curves;
+and show beside the figure what published rates would give, with the cautions (two May surveys,
+only the net change is firm, Tropical Storm Isaias and the MillionTreesNYC plantings fall in the
+four years).
 
 ## Running it
 

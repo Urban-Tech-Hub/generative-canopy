@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Methods and assumptions · The Generative Canopy planning tool</title>
+<meta name="description" content="How the Generative Canopy planning tool computes tree cover, shade and heat: each method, each assumption and each source.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='14' r='10' fill='%236bc43a'/%3E%3Crect x='15' y='20' width='2' height='9' fill='%232a6f10'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f6f8f6; --paper: #fbfcfb; --text: #14120f; --dim: #2e2b26; --faint: #4a463e;
+  --green: #2a6f10; --line: #1418162b; --line-strong: #1418164d;
+  --real: #2a6f10; --pub: #0b5c8a; --stand: #8a5a00; --open: #a23b1c;
+  --font: "Helvetica Neue", Arial, Helvetica, sans-serif;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 var(--font); -webkit-font-smoothing: antialiased; }
+a { color: var(--green); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+a:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; border-radius: 2px; }
+.top { border-bottom: 1px solid var(--line); background: var(--paper); }
+.top div { max-width: 1120px; margin: 0 auto; padding: 14px 28px; display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.top b { font-size: 18px; } .top b span { color: var(--green); }
+.top a { font-size: 14px; font-weight: 700; }
+.page { max-width: 1120px; margin: 0 auto; padding: 0 28px 80px; display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 48px; }
+nav.toc { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow: auto; padding: 36px 0 24px; font-size: 14px; line-height: 1.35; }
+nav.toc p { margin: 0 0 10px; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); }
+nav.toc ol { list-style: none; margin: 0; padding: 0; }
+nav.toc li { margin: 0 0 9px; }
+nav.toc a { color: var(--dim); text-decoration: none; }
+nav.toc a:hover { color: var(--green); text-decoration: underline; }
+main { min-width: 0; padding-top: 36px; }
+h1 { margin: 0 0 14px; font-size: 40px; line-height: 1.1; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { margin: 56px 0 12px; padding-top: 18px; border-top: 1px solid var(--line-strong); font-size: 27px; line-height: 1.2; letter-spacing: -0.01em; scroll-margin-top: 12px; text-wrap: balance; }
+h3 { margin: 28px 0 8px; font-size: 19px; line-height: 1.3; }
+p { margin: 0 0 1em; max-width: 72ch; }
+ul, ol { margin: 0 0 1em; padding-left: 1.25em; max-width: 72ch; }
+li { margin-bottom: 0.4em; }
+.lede { font-size: 20px; color: var(--dim); }
+.meta { font-size: 14px; color: var(--faint); }
+.tag { display: inline-block; padding: 1px 8px; border: 1px solid currentColor; border-radius: 3px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; vertical-align: 1px; }
+.tag.real { color: var(--real); } .tag.pub { color: var(--pub); } .tag.stand { color: var(--stand); } .tag.open { color: var(--open); }
+.status { margin: 0 0 14px; font-size: 14px; color: var(--faint); }
+.status .tag { margin-right: 6px; }
+.scroll { overflow-x: auto; margin: 0 0 1.2em; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; line-height: 1.4; }
+th, td { text-align: left; vertical-align: top; padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); }
+th { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); border-bottom-color: var(--line-strong); white-space: nowrap; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.note { margin: 0 0 1.2em; padding: 14px 18px; border-left: 3px solid var(--open); background: var(--paper); max-width: 76ch; }
+.note p:last-child, .note ul:last-child { margin-bottom: 0; }
+.note.plain { border-left-color: var(--line-strong); }
+.eq { margin: 0 0 1em; padding: 10px 14px; background: var(--paper); border: 1px solid var(--line); border-radius: 3px; font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; white-space: pre; max-width: 76ch; }
+.refs li { margin-bottom: 0.7em; font-size: 15.5px; }
+.refs small { display: block; color: var(--faint); font-size: 13.5px; }
+footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line-strong); font-size: 14px; color: var(--faint); }
+@media (max-width: 900px) {
+  .page { grid-template-columns: 1fr; gap: 0; padding: 0 18px 60px; }
+  nav.toc { position: static; max-height: none; padding: 24px 0 0; }
+  nav.toc ol { columns: 2; column-gap: 20px; }
+  h1 { font-size: 32px; } h2 { font-size: 24px; }
+}
+@media print { nav.toc, .top a { display: none; } .page { display: block; } body { font-size: 11pt; background: #fff; } }
+</style>
+</head>
+<body>
+<div class="top"><div><b>The Generative <span>Canopy</span></b><a href="./">Back to the planning tool</a></div></div>
+<div class="page">
+<nav class="toc" aria-label="On this page">
+  <p>On this page</p>
+  <ol>
+    <li><a href="#what">What the tool computes</a></li>
+    <li><a href="#glance">Every part at a glance</a></li>
+    <li><a href="#sites">Where a tree can go</a></li>
+    <li><a href="#switches">Which sites get a tree</a></li>
+    <li><a href="#growth">How new trees grow</a></li>
+    <li><a href="#survival">How many new trees live</a></li>
+    <li><a href="#today">Today’s trees in 2040</a></li>
+    <li><a href="#cover">Tree cover</a></li>
+    <li><a href="#shade">Shade</a></li>
+    <li><a href="#heat">Heat</a></li>
+    <li><a href="#places">Priority places</a></li>
+    <li><a href="#who">Who would plant</a></li>
+    <li><a href="#not">What is left out</a></li>
+    <li><a href="#numbers">Every number in one table</a></li>
+    <li><a href="#refs">Sources</a></li>
+    <li><a href="#log">Changes to this page</a></li>
+  </ol>
+</nav>
+<main>
+<h1>Methods and assumptions</h1>
+<p class="lede">How the planning tool gets from four switches to tree cover, shade and heat in 2040: each method, each assumption, and where each number comes from.</p>
+<p class="meta">Prototype · results version r14 · last changed Dec 22, 2026 · a working page, corrected as the methods change</p>
+
+<div class="note plain">
+  <p><b>How to read the labels.</b> Each part of the tool carries one of four:</p>
+  <ul>
+    <li><span class="tag real">Measured</span> real data about New York City, used as published.</li>
+    <li><span class="tag pub">Published rates</span> a method and figures taken from research, applied to these districts.</li>
+    <li><span class="tag stand">Stand-in</span> a placeholder that makes the tool work until the real model is connected. Its figures are not findings.</li>
+    <li><span class="tag open">Under review</span> a method the project has not settled.</li>
+  </ul>
+</div>
+
+<h2 id="what">What the tool computes</h2>
+<p>The tool covers three pilot community districts: Bronx 2, Brooklyn 5 and Queens 4. For each, four switches say which kinds of land get new trees: street-tree sites, public land, backyards and businesses, and paved ground. Every combination of switches is worked out ahead of time, 16 per district.</p>
+<p>For each combination the tool reports the district as it would stand in <b>one year, 2040</b>, the date of the City’s goal of 30% tree cover:</p>
+<ul>
+  <li><b>Tree cover:</b> the share of the district’s land under tree canopy.</li>
+  <li><b>Shade:</b> the share of sidewalk in shade on a summer day, hour by hour.</li>
+  <li><b>Heat:</b> how hot the street feels on a hot summer afternoon.</li>
+  <li><b>Priority places:</b> shade on the sidewalks near homes, schools and care, and transit stops.</li>
+  <li><b>Who would plant:</b> whose land the new trees stand on.</li>
+</ul>
+<p>It compares options. It is not a forecast of 2040 and not a planting plan: climate and buildings are held as they are today, and no one is committed to plant.</p>
+
+<h2 id="glance">Every part at a glance</h2>
+<div class="scroll"><table>
+  <thead><tr><th>Part</th><th>Method in use</th><th>Standing</th><th>Main sources</th></tr></thead>
+  <tbody>
+    <tr><td><a href="#sites">Planting sites</a></td><td>Empty street-tree sites recorded by NYC Parks; plantable ground mapped by The Nature Conservancy, laid out as spaced trees</td><td><span class="tag real">Measured</span></td><td>NYC Parks; Treglia and Leu (2026)</td></tr>
+    <tr><td><a href="#switches">Which sites get a tree</a></td><td>Every site of a switched-on kind of land; one scoring pass settles sites that crowd each other</td><td><span class="tag stand">Stand-in</span> score weights</td><td>This project</td></tr>
+    <tr><td><a href="#growth">Growth of new trees</a></td><td>Trunk widens 0.7 cm a year; crown and height from U.S. Forest Service equations for the Northeast</td><td><span class="tag pub">Published rates</span></td><td>McPherson et al. (2016); Mailloux et al. (2024)</td></tr>
+    <tr><td><a href="#survival">Survival of new trees</a></td><td>5% die a year for five years, then 2%, adjusted by kind of site; a dead tree is replaced the next year</td><td><span class="tag pub">Published rates</span></td><td>Lu et al. (2010); Hilbert et al. (2019); Roman et al. (2014)</td></tr>
+    <tr><td><a href="#today">Today’s trees in 2040</a></td><td>Canopy gained and lost between the 2017 and 2021 surveys, per kind of land, carried forward; trees planted between the surveys left out</td><td><span class="tag real">Measured</span> <span class="tag open">Under review</span></td><td>TNC / University of Vermont canopy change map; NYC Urban Forest Plan</td></tr>
+    <tr><td><a href="#cover">Tree cover</a></td><td>Canopy mapped in 2021, today’s trees carried to 2040, plus new crowns over ground still open</td><td><span class="tag real">Measured</span> start</td><td>TNC / University of Vermont canopy 2021</td></tr>
+    <tr><td><a href="#shade">Shade</a></td><td>Shadows of buildings and crowns cast from the sun’s position on a 2 m grid</td><td><span class="tag stand">Stand-in</span></td><td>To be replaced by the Technion lab’s shade model</td></tr>
+    <tr><td><a href="#heat">Heat</a></td><td>A made-up index from sun exposure and ground surface on a 10 m grid</td><td><span class="tag stand">Stand-in</span></td><td>To be replaced by Infrared.city simulations</td></tr>
+    <tr><td><a href="#places">Priority places</a></td><td>Sidewalk within a set distance of each kind of place</td><td><span class="tag stand">Stand-in</span> for several layers</td><td>MapPLUTO; NYC Parks; placeholders</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="sites">Where a tree can go</h2>
+<p class="status"><span class="tag real">Measured</span> ground; the spacing rule is this project’s proposal</p>
+<p>Every new tree stands on a site that exists on the ground today.</p>
+<ul>
+  <li><b>Street trees:</b> every street-tree space NYC Parks records as empty (Forestry Planting Spaces, NYC Open Data), plus plantable ground in medians and other parts of the right of way. New pits cut into sidewalks that have none are not counted.</li>
+  <li><b>Public land, backyards and businesses:</b> the plantable ground mapped in The Nature Conservancy’s Practical Canopy for New York City (2026 release), split by who controls the tax lot (MapPLUTO).</li>
+  <li><b>Paved ground:</b> pavement on lots (parking lots, paved yards; land cover 2021) at least 14 ft wide, with no canopy over it.</li>
+</ul>
+<p>Plantable ground is turned into single tree sites by a spacing rule: 30 ft apart on public land and in yards, 35 ft on other lots and paved ground, and 10 ft from buildings. The spacing leaves room for a 27 ft crown, The Nature Conservancy’s figure for the average New York City tree. Only sites inside the district line count.</p>
+
+<h2 id="switches">Which sites get a tree</h2>
+<p class="status"><span class="tag stand">Stand-in</span> score weights</p>
+<p>A switch plants every site of its kind. There is no budget and no stopping point, so the tool shows what a strategy would come to if carried through.</p>
+<p>One pass per district decides, before any switch is set, where every tree would stand. It only matters where two sites crowd each other: the better site gets the tree, and a site is dropped if less than a quarter of its crown would be new canopy. A tree therefore stands in the same place whichever other switches are on, and a combination is its switches added together.</p>
+<p>The score that ranks sites adds three things, with weights that are placeholders: new shade the tree would cast on sidewalk that is sunny today (0.35), closeness to priority places (0.55) and how hot its surroundings feel today (0.10). The same score sets the order the tool suggests starting in.</p>
+
+<h2 id="growth">How new trees grow</h2>
+<p class="status"><span class="tag pub">Published rates</span> decided Dec 21, 2026</p>
+<p>A new tree is drawn and counted at the size it reaches by 2040, not at full size.</p>
+<ul>
+  <li><b>Planting years.</b> An equal share of the trees goes in each year from 2027 to 2034, the span of NYC Parks’ planting program. A tree is 6 to 13 years old in 2040.</li>
+  <li><b>Size at planting.</b> A trunk 5 cm across, from NYC Parks’ planting standard of 2.5 to 3.5 inches. An assumption.</li>
+  <li><b>Trunk growth.</b> 0.7 cm a year, the mean measured on 126,362 New York City street trees that were alive in both the 2005 and 2015 tree censuses (Mailloux et al. 2024). It is slower than the Forest Service’s own growth curves and was chosen as the more cautious of the two. The same study found young trees and some species growing faster, so it may be low for a newly planted tree.</li>
+  <li><b>Crown and height.</b> From trunk width, by the U.S. Forest Service’s Urban Tree Database equations for the Northeast, whose reference city is Queens (McPherson, van Doorn and Peper 2016).</li>
+  <li><b>Kinds of tree.</b> The tool does not choose species. It uses four size classes, each the average of two or three species, in the proportions NYC Parks has planted in each district since 2016.</li>
+</ul>
+<div class="scroll"><table>
+  <thead><tr><th>Size class</th><th>Built from</th><th class="n">Crown at 6 years</th><th class="n">At 10 years</th><th class="n">At 13 years</th></tr></thead>
+  <tbody>
+    <tr><td>Large, fast</td><td>Japanese zelkova, pin oak</td><td class="n">3.8 m (12.5 ft)</td><td class="n">4.8 m (15.6 ft)</td><td class="n">5.4 m (17.8 ft)</td></tr>
+    <tr><td>Large, moderate</td><td>London plane, littleleaf linden</td><td class="n">3.1 m (10.2 ft)</td><td class="n">4.1 m (13.5 ft)</td><td class="n">4.8 m (15.7 ft)</td></tr>
+    <tr><td>Medium</td><td>Red maple, northern red oak</td><td class="n">3.3 m (10.9 ft)</td><td class="n">4.1 m (13.4 ft)</td><td class="n">4.7 m (15.3 ft)</td></tr>
+    <tr><td>Narrow or small</td><td>Ginkgo, Kwanzan cherry, crabapple</td><td class="n">3.3 m (10.7 ft)</td><td class="n">3.9 m (12.8 ft)</td><td class="n">4.4 m (14.3 ft)</td></tr>
+  </tbody>
+</table></div>
+<p><b>Limits.</b> Small tree beds hold trees back, and no published figure says by how much, so none is applied. Yards and lots use the street-tree mix for want of better evidence. Overhead wires are not in the data.</p>
+
+<h2 id="survival">How many new trees live</h2>
+<p class="status"><span class="tag pub">Published rates</span> decided Dec 21, 2026</p>
+<p>Each new tree counts by its chance of being alive. The chance a tree is alive <i>t</i> years after planting is</p>
+<div class="eq">(1 − early × factor)^min(t, 5)  ×  (1 − later × factor)^max(t − 5, 0)</div>
+<div class="scroll"><table>
+  <thead><tr><th>Case</th><th class="n">Dies each year, years 1 to 5</th><th class="n">After year 5</th><th>Basis</th></tr></thead>
+  <tbody>
+    <tr><td>Low</td><td class="n">3%</td><td class="n">1%</td><td>City of Toronto (2026); the best cases in Roman et al. (2015)</td></tr>
+    <tr><td><b>Central (in use)</b></td><td class="n">5%</td><td class="n">2%</td><td>Fits New York’s own record: 74% of street trees planted 1999 to 2003 were alive 8 to 9 years on (Lu et al. 2010)</td></tr>
+    <tr><td>High</td><td class="n">9%</td><td class="n">4%</td><td>The upper quarter of studies reviewed by Hilbert et al. (2019)</td></tr>
+  </tbody>
+</table></div>
+<p>The factor raises or lowers the death rate by kind of site, from survival by land use in Lu et al. (2010): 1.0 for street trees and public grounds, 1.56 for commercial and institutional lots, 1.39 for industrial lots and for paved ground opened up. Yard trees follow a study of trees given to residents in Sacramento (Roman, Battles and McBride 2014): 15% are never planted and 6.6% die each year for five years. That is evidence from another city.</p>
+<p><b>Replacement.</b> A tree that dies leaves its site empty that year and is replaced the next with a new young tree. On a street, 98% of sites then hold a tree in 2040; in yards 83%.</p>
+<p><b>Limits.</b> The death rates after year five rest on young street trees. Applying one replacement rule everywhere assumes yards and private lots are replanted as reliably as streets.</p>
+
+<h2 id="today">Today’s trees in 2040</h2>
+<p class="status"><span class="tag real">Measured</span> change, carried forward <span class="tag open">Under review</span> three corrections proposed</p>
+<p>Most of the canopy a district will have in 2040 is already standing. What those trees do in 19 years matters as much as the planting, and it is the least certain part of the tool. This section gives the method in use, the evidence reviewed on Dec 22, 2026, and what the review proposes to change.</p>
+
+<h3>The method in use</h3>
+<p>Results r14 carry today’s canopy forward by the change two airborne laser surveys measured between 2017 and 2021 (The Nature Conservancy and University of Vermont canopy change map). For each kind of land in a district, each year loses the same share of its canopy and gains the same area as it did per year between the surveys. Canopy therefore levels off where gain and loss balance.</p>
+<p>Only trees standing today are grown. Canopy from trees planted between the surveys is taken out of the gain: 12% of it, a citywide estimate.</p>
+<p>That gives areas, not a map. For shade and heat, every crown standing today on one kind of land is drawn wider or narrower by one ratio, so that together the crowns cover the area the method gives.</p>
+<div class="scroll"><table>
+  <thead><tr><th></th><th class="n">Tree cover today</th><th class="n">Today’s trees alone, 2040</th><th class="n">With all four switches, 2040</th></tr></thead>
+  <tbody>
+    <tr><td>Bronx 2</td><td class="n">10.0%</td><td class="n">13.3%</td><td class="n">16.1%</td></tr>
+    <tr><td>Brooklyn 5</td><td class="n">18.6%</td><td class="n">22.1%</td><td class="n">24.3%</td></tr>
+    <tr><td>Queens 4</td><td class="n">15.3%</td><td class="n">16.6%</td><td class="n">18.4%</td></tr>
+  </tbody>
+</table></div>
+
+<h3>How others project the canopy that already stands</h3>
+<ul>
+  <li><b>The City’s Urban Forest Plan (2026)</b> does it from the same two surveys. It grows existing canopy by the rates measured for each type of property from 2017 to 2021, trims the result where buildings and other uses leave no room, and as a second method extends the net yearly change in a straight line up to the plantable limit. On current trends it finds the city reaching 30% in 2055 or later.</li>
+  <li><b>The Nature Conservancy</b>, from the same data in a straight line with no limit, gets 30% in the 2040s (Treglia et al. 2026). The same four years give answers more than a decade apart depending on whether a limit is built in.</li>
+  <li><b>Cambridge, Massachusetts</b> projected its measured yearly canopy loss forward by land use. Seattle and Philadelphia report measured gain and loss the same way.</li>
+  <li><b>Tree-by-tree models</b>, such as the U.S. Forest Service’s i-Tree Forecast, grow each tree and let a share die each year. They are used for trees that are planted, where the starting trees are known, and that is how this tool treats new trees. They do not count trees that seed themselves, and their answer turns on a death rate that studies put anywhere from under 2% to over 5% a year.</li>
+  <li><b>One test of a tree-by-tree model on standing trees went the wrong way.</b> Toronto fed death and growth rates it had measured on its own plots into i-Tree Forecast. The model projected fewer trees by 2049, although the city’s trees and canopy had both grown over the ten years measured (City of Toronto 2020).</li>
+  <li><b>A study of the Bronx</b> simply held existing canopy steady, on the grounds that it had not changed from 1997 to 2010 (Nyelele, Kroll and Nowak 2019).</li>
+</ul>
+<p>No published study was found that checks a tree-by-tree model of a city’s standing trees against canopy change seen from the air.</p>
+<p>Carried forward citywide, the rule this tool uses gives about 27% tree cover in 2040, the same pace as the City plan’s finding of 30% in 2055 or later. That is this project’s arithmetic from the published citywide totals, with no planting taken out.</p>
+
+<h3>What the two surveys show when taken apart</h3>
+<p>The Nature Conservancy separates canopy gained on ground touching earlier canopy, which it counts as growth of existing trees, from canopy gained apart from it, which it counts as new trees. Citywide it finds about 90% of the 2017 to 2021 gain was growth of existing trees, and 87% for 2010 to 2017. The same split was made for the three districts on Dec 22, 2026.</p>
+<div class="scroll"><table>
+  <thead><tr><th>Between 2017 and 2021, inside the district line</th><th class="n">Bronx 2</th><th class="n">Brooklyn 5</th><th class="n">Queens 4</th></tr></thead>
+  <tbody>
+    <tr><td>Share of canopy gained that is on patches with no canopy in 2017 (new trees)</td><td class="n">14%</td><td class="n">9%</td><td class="n">12%</td></tr>
+    <tr><td>Canopy lost as whole patches (trees removed), per year, as a share of 2017 canopy</td><td class="n">1.1%</td><td class="n">0.8%</td><td class="n">1.2%</td></tr>
+    <tr><td>Net change at the edges of patches that stayed, per year</td><td class="n">+4.1%</td><td class="n">+2.6%</td><td class="n">+1.8%</td></tr>
+    <tr><td><b>Canopy of the trees standing in 2017, four years on</b></td><td class="n"><b>× 1.12</b></td><td class="n"><b>× 1.07</b></td><td class="n"><b>× 1.03</b></td></tr>
+  </tbody>
+</table></div>
+<p>The trees that stood in 2017 gained canopy in all three districts. New trees were 9% to 14% of the gain, and the share differs by kind of land: 3% on public housing grounds, 8% to 10% on streets, up to 17% on apartment lots. The whole-patch figure is a floor on tree loss, because a tree removed from a row of touching crowns does not show as a whole patch.</p>
+
+<h3>What published research says about growth and deaths</h3>
+<ul>
+  <li><b>Growth.</b> New York City street trees alive in both the 2005 and 2015 censuses grew 0.70 cm in trunk diameter a year on average (Mailloux et al. 2024). Growth falls as trees get larger and differs about threefold by species: London plane, the largest and most common, grew 0.41 cm a year, Japanese zelkova 1.08. Boston street trees grew 0.78 cm a year (Smith, Dearborn and Hutyra 2019).</li>
+  <li><b>Deaths.</b> Street trees of all ages died or were removed at 3.7% a year in Philadelphia (Bigelow et al. 2024) and 3.1% in Boston (Smith et al. 2019). Across 18 studies that re-counted standing trees, the middle value is about 2.5% a year (Hilbert et al. 2019). i-Tree Forecast uses 3% for healthy trees. No tree-by-tree figure has been published for New York City. NYC Parks’ counts of street trees removed, set against about 650,000 street trees, come to 1.3% to 2.0% a year.</li>
+  <li><b>Yards and parks.</b> Thin evidence. Baltimore found 2.2% a year on low-density residential land and 6.0% on dense residential land (Nowak, Kuroda and Crane 2004). Park trees run 1% to 3% in two studies.</li>
+</ul>
+
+<h3>The two kinds of evidence, side by side</h3>
+<p>A rough test grew each tree standing today by the published rates and compared the result with what the surveys measured.</p>
+<div class="scroll"><table>
+  <thead><tr><th>Canopy of standing trees as a multiple of the start</th><th class="n">Bronx 2</th><th class="n">Brooklyn 5</th><th class="n">Queens 4</th></tr></thead>
+  <tbody>
+    <tr><td>Four years: measured, 2017 to 2021</td><td class="n">1.12</td><td class="n">1.07</td><td class="n">1.03</td></tr>
+    <tr><td>Four years: published growth, 1% of trees die a year</td><td class="n">1.05</td><td class="n">1.02</td><td class="n">1.03</td></tr>
+    <tr><td>Four years: published growth, 2% die a year</td><td class="n">1.01</td><td class="n">0.99</td><td class="n">0.99</td></tr>
+    <tr><td>To 2040: the method in use</td><td class="n">1.33</td><td class="n">1.19</td><td class="n">1.09</td></tr>
+    <tr><td>To 2040: published growth, 1% die a year</td><td class="n">1.23</td><td class="n">1.12</td><td class="n">1.16</td></tr>
+    <tr><td>To 2040: published growth, 2% die a year</td><td class="n">1.06</td><td class="n">0.96</td><td class="n">0.99</td></tr>
+    <tr><td>To 2040: published growth, 3% die a year</td><td class="n">0.91</td><td class="n">0.82</td><td class="n">0.84</td></tr>
+  </tbody>
+</table></div>
+<p>In the published-growth rows to 2040, a tree that dies on land the City manages is replaced the next year by a young tree. Replacement moves the result by 0.03 to 0.08; the death rate moves it by 0.3.</p>
+<p>Published rates from other cities say a fixed set of city trees about holds its canopy, or loses some. The surveys say New York’s standing trees have been gaining, in two periods running (2010 to 2017 and 2017 to 2021). The two agree only if about 1 tree in 100 dies each year. That is lower than any Northeast study, but near what the surveys and NYC Parks’ removal counts show for New York.</p>
+
+<h3>What the review proposes</h3>
+<p><b>Keep the measured change as the engine.</b> It is the City plan’s own approach, it is the only evidence that covers yards, parks and private lots in these districts, and it has held in two periods. Published rates for standing trees come from street trees in other cities, and applied tree by tree they have pointed the wrong way where tested. Three corrections are proposed:</p>
+<ol>
+  <li><b>Take new trees out by measurement.</b> Use each district’s measured share of gain on new patches, by kind of land, in place of the flat 12%.</li>
+  <li><b>Draw the 2040 map tree by tree.</b> Share each kind of land’s change among its trees by the published growth curves, so that a young tree gains more than an old one, in place of one ratio for all.</li>
+  <li><b>Show a range and say what it rests on.</b> Beside the figure in use, give what published rates would say (today’s trees about hold their canopy) and print the cautions below.</li>
+</ol>
+
+<h3>Cautions that go with any figure here</h3>
+<ul>
+  <li><b>Two surveys, both in May.</b> Leaves were still coming out. The 2021 survey was flown May 12 to 21; the 2017 survey is listed as flown about a week earlier in the season. Fuller crowns in the later one would read as gain.</li>
+  <li><b>Only the net change is firm.</b> Gain and loss taken separately include pruning, the edges of crowns and differences between the surveys. Research matching single crowns between two laser surveys found such differences large enough to hide growth (Duncanson and Dubayah 2018).</li>
+  <li><b>Four unusual years.</b> They include Tropical Storm Isaias (2020) and the fastest-growing years of the trees planted under MillionTreesNYC (2007 to 2015). The Nature Conservancy calls the gain partly a legacy of that program.</li>
+  <li><b>Nothing ahead is in it.</b> No storm, pest, drought or rezoning after 2021.</li>
+  <li><b>Small areas are noisier.</b> A district’s figure by kind of land rests on far less canopy than a citywide one.</li>
+  <li><b>The 2040 map is a simulation.</b> Totals by kind of land follow the measured change. A single tree or block may not.</li>
+</ul>
+
+<h2 id="cover">Tree cover</h2>
+<p class="status"><span class="tag real">Measured</span> starting point</p>
+<p>Tree cover today is the canopy mapped from the 2021 airborne laser survey (The Nature Conservancy and the University of Vermont), as a share of the district’s land.</p>
+<p>Tree cover in 2040 is today’s canopy carried forward (<a href="#today">above</a>), plus the canopy of new trees where no canopy stands. New crowns that overlap each other or today’s canopy are counted once. Where a cell of ground is only partly under a new crown, or the tree may not be alive, the cell counts by its share and by the chance the tree stands.</p>
+<p>The 30% mark on the tool’s bar is the citywide goal for 2040 in the City’s Urban Forest Plan. The plan sets no figure for a single district, so the tool uses it only as a yardstick.</p>
+
+<h2 id="shade">Shade</h2>
+<p class="status"><span class="tag stand">Stand-in</span> until the Technion lab’s shade model is connected</p>
+<p>The tool casts shadows itself, in a simple way, so that the rest of it can be built and judged.</p>
+<ul>
+  <li><b>Day and hours.</b> July 21, each hour from 8 a.m. to 5 p.m. Headline figures use 1 to 5 p.m.</li>
+  <li><b>Grid.</b> 2 m cells. Figures are for sidewalk cells.</li>
+  <li><b>Buildings.</b> Each footprint casts a shadow from its roof height (NYC building footprints).</li>
+  <li><b>Trees.</b> Each crown is a disc on a trunk. A crown blocks 80% of the sun that falls on it; the crown starts 35% of the way up the tree. Both figures are placeholders.</li>
+  <li><b>New trees.</b> A new tree’s shadow is added to the shade already there, at its 2040 crown and height, weighted by its chance of being alive.</li>
+  <li><b>Ground.</b> Flat. Buildings and trees within 300 m outside the district line cast shade into it.</li>
+</ul>
+<p>The measures of record on streets will be the Shade Index and Shade Availability Index of the Big Data in Architectural Research Lab at the Technion. They are not connected yet, and the tool shows no figure under their names.</p>
+
+<h2 id="heat">Heat</h2>
+<p class="status"><span class="tag stand">Stand-in</span> until Infrared.city simulations are connected</p>
+<p>The heat figures in the prototype come from a made-up index, not from a heat model. They exist so the screens can be judged. They should not be quoted.</p>
+<p>The index is computed on a 10 m grid from the share of ground in sun from 1 to 5 p.m. and from what the ground is: roadbed, other pavement, green cover and buildings. Its weights were chosen by hand. It is stretched over 24 to 46 °C so the tool can show degrees.</p>
+<p>The model of record will be the Universal Thermal Climate Index (UTCI), a measure of how hot it feels to a person outdoors, simulated by Infrared.city for a hot summer afternoon in today’s climate. The effect of new trees on wind is left out.</p>
+
+<h2 id="places">Priority places</h2>
+<p class="status"><span class="tag stand">Stand-in</span> for several layers</p>
+<p>Three priorities are the same for every district and are counted equally: homes, schools and care, and bus stops and busy sidewalks. They do not decide which sites get a tree. They define one headline figure, the share of sidewalk in shade near these places, and the order the tool suggests starting in.</p>
+<div class="scroll"><table>
+  <thead><tr><th>Priority</th><th>Places</th><th>Counts as near</th><th>Source today</th></tr></thead>
+  <tbody>
+    <tr><td>Homes</td><td>Lots in the district’s top quarter by number of homes; public housing campuses</td><td>Sidewalk within 15 m of the lot</td><td>MapPLUTO tax lots (approximate)</td></tr>
+    <tr><td>Schools and care</td><td>Schools, clinics, hospitals, libraries, older adult centers</td><td>Within 50 m</td><td>MapPLUTO building classes (approximate); older adult centers are placeholders</td></tr>
+    <tr><td>Bus stops and busy sidewalks</td><td>Bus stops, subway entrances, shopping streets</td><td>Within 60 m of a bus stop, 80 m of a subway entrance</td><td>Bus stops and subway entrances are placeholders placed along streets and lines</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="who">Who would plant</h2>
+<p class="status"><span class="tag real">Measured</span> from tax lots; the grouping is a draft</p>
+<p>Each new tree is assigned to whoever controls its land: NYC Parks for streets and parks, the Housing Authority for public housing, other City and public agencies, homeowners and building owners, and institutions and businesses. Ownership is read from MapPLUTO. No private owner is named.</p>
+
+<h2 id="not">What is left out</h2>
+<ul>
+  <li><b>The years before and after 2040.</b> The tool shows one year.</li>
+  <li><b>A changing city and climate.</b> Buildings, streets and summer weather are today’s.</li>
+  <li><b>Storms, pests and disease.</b> Nothing like Hurricane Sandy or an outbreak is in the rates.</li>
+  <li><b>Species.</b> New trees are four size classes. Today’s trees have no species in the data used.</li>
+  <li><b>Site conditions.</b> Soil, bed size, wires and underground utilities are not in the data.</li>
+  <li><b>Cost and schedule.</b> No budget, no crew capacity, no year-by-year plan.</li>
+  <li><b>Water, air quality and carbon.</b> Only cover, shade and felt heat are computed.</li>
+</ul>
+
+<h2 id="numbers">Every number in one table</h2>
+<div class="scroll"><table>
+  <thead><tr><th>Assumption</th><th>Value</th><th>Source</th><th>Standing</th></tr></thead>
+  <tbody>
+    <tr><td>Year shown</td><td>2040</td><td>Date of the City’s 30% goal</td><td>Decided</td></tr>
+    <tr><td>Spacing between new trees</td><td>30 ft public land and yards; 35 ft other lots and paved ground; 10 ft from buildings</td><td>This project, for a 27 ft crown (Treglia et al. 2022)</td><td>Proposed</td></tr>
+    <tr><td>Paved ground wide enough to plant</td><td>14 ft</td><td>This project</td><td>Proposed</td></tr>
+    <tr><td>Planting years</td><td>2027 to 2034, equal shares</td><td>Span of NYC Parks’ planting program</td><td>Decided</td></tr>
+    <tr><td>Trunk at planting</td><td>5 cm</td><td>NYC Parks planting standard, 2.5 to 3.5 in</td><td>Assumed</td></tr>
+    <tr><td>Trunk growth, new trees</td><td>0.7 cm a year</td><td>Mailloux et al. (2024)</td><td>Decided</td></tr>
+    <tr><td>Crown and height from trunk</td><td>Equations for 9 species in 4 classes</td><td>McPherson, van Doorn and Peper (2016)</td><td>Decided</td></tr>
+    <tr><td>Deaths, new trees</td><td>5% a year for 5 years, then 2%</td><td>Lu et al. (2010); Hilbert et al. (2019)</td><td>Decided</td></tr>
+    <tr><td>Deaths by kind of site</td><td>× 1.0 to 1.56</td><td>Lu et al. (2010)</td><td>Decided</td></tr>
+    <tr><td>Yard trees</td><td>15% never planted; 6.6% die a year for 5 years</td><td>Roman, Battles and McBride (2014)</td><td>Decided; another city</td></tr>
+    <tr><td>Dead new tree</td><td>Replaced the next year</td><td>This project</td><td>Decided</td></tr>
+    <tr><td>Today’s trees: method</td><td>Canopy change measured 2017 to 2021, per kind of land: the same share lost and the same area gained each year to 2040</td><td>TNC / University of Vermont change map; the approach of the NYC Urban Forest Plan</td><td>Decided; corrections under review</td></tr>
+    <tr><td>Today’s trees: gain left out as planting</td><td>12%</td><td>Citywide estimate (Treglia et al. 2026: about 10%; 13% for 2010 to 2017). Measured here: 9% to 14%</td><td>Decided; to be replaced by the measured share</td></tr>
+    <tr><td>Today’s crowns on the map in 2040</td><td>One ratio per kind of land; height up to 25 m</td><td>This project</td><td>Under review</td></tr>
+    <tr><td>Goal on the bar</td><td>30% by 2040, citywide</td><td>NYC Urban Forest Plan</td><td>Yardstick only</td></tr>
+    <tr><td>Shade day and hours</td><td>July 21; 8 a.m. to 5 p.m.; headline 1 to 5 p.m.</td><td>Hours match the Technion lab’s index</td><td>Decided</td></tr>
+    <tr><td>Sun blocked by a crown</td><td>80%</td><td>This project</td><td>Placeholder</td></tr>
+    <tr><td>Height where the crown starts</td><td>35% of tree height</td><td>This project</td><td>Placeholder</td></tr>
+    <tr><td>Site score weights</td><td>Shade 0.35; priority places 0.55; heat 0.10</td><td>This project</td><td>Placeholder</td></tr>
+    <tr><td>Near a priority place</td><td>15 m of a lot; 50 to 80 m of a place</td><td>This project</td><td>Placeholder</td></tr>
+    <tr><td>Heat index weights and range</td><td>Hand-set; 24 to 46 °C</td><td>This project</td><td>Placeholder, made up</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="refs">Sources</h2>
+<p>Each source says how its figures were checked. “Read” means the figure was read in the source itself during the project’s reviews. Anything else is marked.</p>
+<h3>Canopy, its change, and how it is projected</h3>
+<ul class="refs">
+  <li>The Nature Conservancy and University of Vermont Spatial Analysis Lab. Tree canopy, tree crowns and canopy change 2017 to 2021 for New York City, 6 inch. Zenodo, <a href="https://doi.org/10.5281/zenodo.14053441">doi:10.5281/zenodo.14053441</a>.<small>Used as published. The split of gain and loss by patch in the three districts is this project’s analysis.</small></li>
+  <li>Treglia, Kreinheder and Lin-Moges (2026). <i>Growing Greener: The State of Tree Canopy in New York City, 2017–2021.</i> The Nature Conservancy. <a href="https://doi.org/10.5281/zenodo.19656917">doi:10.5281/zenodo.19656917</a><small>Read. Citywide canopy 22.2% in 2017 and 23.4% in 2021; the share of gain from existing trees.</small></li>
+  <li>Treglia and others (2021). <i>The State of the Urban Forest in New York City.</i> The Nature Conservancy. Zenodo record 5532876.<small>Read. Canopy change 2010 to 2017.</small></li>
+  <li>City of New York, Mayor’s Office of Climate and Environmental Justice (2026). <i>NYC Urban Forest Plan.</i><small>Read. The 30% goal, the finding of 2055 or later on current trends, and its two projection methods (endnote 6). Sets no district figure.</small></li>
+  <li>Treglia and others (2022), <i>Frontiers in Sustainable Cities</i> 4: 944823; and Treglia and Leu (2026), Practical Canopy for New York City, 2026 release, Zenodo record 22117856.<small>Read for the project’s planning note. Source of plantable ground and the 27 ft crown.</small></li>
+  <li>City of Toronto (2020). <i>2018 Tree Canopy Study.</i><small>Read. Measured growth and death rates on re-measured plots, and the i-Tree Forecast run made from them.</small></li>
+  <li>City of Cambridge (2019). <i>Urban Forest Master Plan, Technical Report.</i><small>Read. Projection of measured canopy loss by land use.</small></li>
+  <li>Nyelele, Kroll and Nowak (2019). Present and future ecosystem services of trees in the Bronx, NY. <i>Urban Forestry &amp; Urban Greening</i> 42: 10–20.<small>Read.</small></li>
+  <li>Nowak (2024). <i>Understanding i-Tree: 2023 summary of programs and methods.</i> USDA Forest Service, General Technical Report NRS-200-2023. <a href="https://doi.org/10.2737/NRS-GTR-200-2023">doi:10.2737/NRS-GTR-200-2023</a><small>Read. How i-Tree grows a tree and projects a city’s trees forward.</small></li>
+  <li>Duncanson and Dubayah (2018). Monitoring individual tree-based change with airborne lidar. <i>Ecology and Evolution</i> 8: 5079–5089. <a href="https://doi.org/10.1002/ece3.4075">doi:10.1002/ece3.4075</a><small>Read. A forest study; cited for the difficulty of comparing crowns between two surveys.</small></li>
+  <li>Survey dates. 2021: the survey’s mapping report (May 12 to 21, 2021). 2017: the public data listing (May 3 to 17, 2017).<small>The 2021 report was read. The 2017 listing was seen only as a search result.</small></li>
+</ul>
+<h3>Growth and size of trees</h3>
+<ul class="refs">
+  <li>McPherson, van Doorn and Peper (2016). <i>Urban Tree Database and Allometric Equations.</i> USDA Forest Service, General Technical Report PSW-GTR-253. Data: <a href="https://doi.org/10.2737/RDS-2016-0005">doi:10.2737/RDS-2016-0005</a>, January 2020 release.<small>Read. The equations are copied from the data release and tested against its published values.</small></li>
+  <li>Mailloux, McGillis, Maenza-Gmelch, Culligan, He, Kaspi and others (2024). Large-scale determinants of street tree growth rates across an urban environment. <i>PLoS ONE</i> 19(7): e0304447. <a href="https://doi.org/10.1371/journal.pone.0304447">doi:10.1371/journal.pone.0304447</a><small>Read. 0.699 ± 0.594 cm a year; 126,362 street trees alive in both the 2005 and 2015 censuses.</small></li>
+  <li>Smith, Dearborn and Hutyra (2019). Live fast, die young: Accelerated growth, mortality, and turnover in street trees. <i>PLoS ONE</i> 14(5): e0215846. <a href="https://doi.org/10.1371/journal.pone.0215846">doi:10.1371/journal.pone.0215846</a><small>Read. Boston, 2006 to 2014.</small></li>
+  <li>McPherson, Simpson, Xiao and Wu (2011). Million trees Los Angeles canopy cover and benefit assessment. <i>Landscape and Urban Planning</i> 99: 40–50.<small>Read. Source of the two-phase survival form and the use of size classes.</small></li>
+  <li>NYC Parks (2026). <i>Street Tree Planting Standards for New York City.</i><small>Read for the project’s planning note.</small></li>
+</ul>
+<h3>Death and survival of trees</h3>
+<ul class="refs">
+  <li>Lu, Svendsen, Campbell and others (2010). Biological, social, and urban design factors affecting young street tree mortality in New York City. <i>Cities and the Environment</i> 3(1): 5.<small>Read for the project’s planning note; the rates in use are as derived there.</small></li>
+  <li>Hilbert, Roman, Koeser, Vogt and van Doorn (2019). Urban tree mortality: a literature review. <i>Arboriculture &amp; Urban Forestry</i> 45(5): 167–200. <a href="https://doi.org/10.48044/jauf.2019.015">doi:10.48044/jauf.2019.015</a><small>Read.</small></li>
+  <li>Bigelow, Fahey, Grabosky, Hallett, Henning, Johnson and Roman (2024). Predictors of street tree survival in Philadelphia: Tree traits, biophysical environment, and socioeconomic context. <i>Urban Forestry &amp; Urban Greening</i> 94: 128284. <a href="https://doi.org/10.1016/j.ufug.2024.128284">doi:10.1016/j.ufug.2024.128284</a><small>Read. 3.68% a year, 2015 to 2021, 2,657 trees.</small></li>
+  <li>Nowak, Kuroda and Crane (2004). Tree mortality rates and tree population projections in Baltimore, Maryland, USA. <i>Urban Forestry &amp; Urban Greening</i> 2: 139–147.<small>Read from a scanned copy. A two-year interval with small samples by land use.</small></li>
+  <li>Roman, Battles and McBride (2014). Determinants of establishment survival for residential trees in Sacramento County, CA. <i>Landscape and Urban Planning</i> 129: 22–31.<small>Read for the project’s planning note.</small></li>
+  <li>Roman and others (2015). Stewardship matters: Case studies in establishment success of urban trees. <i>Urban Forestry &amp; Urban Greening</i> 14(4).<small>Read for the project’s planning note.</small></li>
+  <li>City of Toronto (2026). <i>2025 Tree Planting Survival Study.</i><small>Read for the project’s planning note.</small></li>
+  <li>NYC Mayor’s Office of Operations. <i>Mayor’s Management Report</i>, Department of Parks and Recreation chapters, fiscal years 2016, 2019 and 2024.<small>Read. Counts of trees removed; the yearly rate is this project’s arithmetic.</small></li>
+</ul>
+<h3>Land and places</h3>
+<ul class="refs">
+  <li>NYC Parks, Forestry Planting Spaces and Forestry Tree Points; NYC Department of City Planning, MapPLUTO tax lots; NYC building footprints, sidewalk and roadbed polygons; land cover 2021. NYC Open Data and the project’s data package.<small>Used as published. The tool’s About the data lists every layer.</small></li>
+</ul>
+
+<h2 id="log">Changes to this page</h2>
+<ul>
+  <li><b>Dec 22, 2026.</b> Page started. Results version r14: today’s trees carried to 2040, with shade and heat following. Review of the method for today’s trees added, with three corrections proposed.</li>
+</ul>
+
+<footer>
+  <p>The Generative Canopy is an independent research project of the Urban Tech Hub at Cornell Tech. It is not a City planting plan. The code, settings and fuller technical notes are in the project’s public repository.</p>
+</footer>
+</main>
+</div>
+</body>
+</html>

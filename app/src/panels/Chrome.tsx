@@ -87,6 +87,12 @@ export function AboutData() {
         inside the district line; the 300 m around it is drawn pale because its buildings and trees shade the district’s
         sidewalks. Every setting is worked out ahead of time, so nothing is computed when a control moves.
       </p>
+      <p>
+        <a href="methodology.html" target="_blank" rel="noopener">
+          Methods and assumptions
+        </a>
+        : each method, each assumption and each source, in full.
+      </p>
 
       <h3>Sources</h3>
       <p className="muted small">Data version {cfg.dataVersion}, results version {cfg.resultsVersion}.</p>
