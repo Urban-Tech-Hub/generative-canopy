@@ -199,6 +199,9 @@ widths per class are the table above; an engine that wants to space by them can 
 
 All four switches on. Produced on Dec 21, 2026 with `uv run canopy growth` on the built district
 data behind results `r8` and `r10`, with the settings as decided. Points are points of district canopy.
+Since results `r13` the placement engine chooses from every spot and plants fewer trees
+(15,099, 32,788 and 10,689), so the tool's 2040 figures are 12.7%, 20.8% and 17.0%; the tables
+on this page were not rerun.
 
 | | Bronx 2 (202) | Brooklyn 5 (305) | Queens 4 (404) |
 |---|---:|---:|---:|

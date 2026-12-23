@@ -65,6 +65,7 @@ from the planting sites file ([planting-sites-contract.md](planting-sites-contra
 | `size` | uint8 | Tree size, an index into config `treeSizes` (crown diameter and height) |
 | `lot` | int32 | Tax lot, an index into the district's lots; -1 off every lot |
 | `paved` | uint8 | 1 if the site stands on paved ground that would be opened up |
+| `bed` | uint8 | 1 for an existing street-tree bed (NYC Parks' empty planting spaces): a fixed place. 0 for one of the many spots on other ground |
 | `gain` | float32 | New shade the tree would cast on ground that is sunny today, in m²-hours over 8 AM to 5 PM; sidewalk counts fully, other ground a quarter |
 | `prox` | uint8, [n, 4] | Closeness to each priority component (config `priorityComponents` order): 255 at the place, 0 at its radius or beyond |
 | `heat` | uint8 | Felt heat today at the site, 0 (coolest in the district) to 255 |
@@ -86,7 +87,13 @@ from the planting sites file ([planting-sites-contract.md](planting-sites-contra
 | `dd.hours`, `dd.suns` | The ten hours, and the sun's elevation and azimuth at each |
 | `dd.canopy_today_pct`, `dd.cd_cells` | District canopy today, and the district's cell count |
 
-**Config the rules read.** `siting.spacingM` (meters by land class, with a `default`),
+**The candidates are every spot a tree could stand, not a layout.** Outside the street beds they
+lie 4 ft apart, 0.3 to 1.3 million per district, and the planting sites file applies no spacing
+([planting-sites-contract.md](planting-sites-contract.md), "Who decides what"). Spacing them and
+choosing among them is the engine's whole job.
+
+**Config the rules read.** `siting.spacingM` (meters: `streetBed` for an existing bed, `paved`
+for a site on paved ground, then by land class, then `default`; `spacing_m` applies it),
 `siting.maxPerLot` (by land class; no entry, no cap), `treeSizes`, `landTiers`, `selection.score`.
 
 **Helpers, `placement/common.py`.** `eligible`, `in_district`, `spacing_m`, `lot_cap`,
@@ -162,26 +169,27 @@ Runs each engine on each district and prints one row per engine. It stores nothi
 any engine breaks a rule, and prints the rules broken.
 
 ```
-202 Bronx 2: 17,583 candidate sites, 17,580 eligible; canopy today 10.0%
+202 Bronx 2: 918,895 candidate sites, 918,861 eligible; canopy today 10.0%
 engine             trees   street   public  private    paved  canopy   +pts  shade gain  score  min m    sec  rules
-switches-v1       17,120      791    2,937    1,632   11,760   24.5%   14.5   2,306,474  0.315    3.2    0.1  ok
-unranked-v0       17,125      794    2,938    1,633   11,760   24.5%   14.5   2,307,043  0.315    3.2    0.1  ok
+switches-v1       15,099      805    2,591    1,451   10,252   23.0%   13.0   2,147,218  0.348    3.2    0.9  ok
+unranked-v0       17,128      810    2,983    1,637   11,698   24.4%   14.5   2,296,861  0.331    3.2    0.8  ok
 ```
 
 | Column | Meaning (`placement.metrics`) |
 |---|---|
 | trees, and one column per land tier | New trees with every switch on |
-| canopy, +pts | District canopy with those trees, and the points added. Crowns are counted together, overlaps once |
+| canopy, +pts | District canopy with those trees, and the points added. Crowns are counted together, overlaps once. Every tree is at the crown it is spaced for (27 ft) and alive, so engines compare on the same footing; the app shows each tree at its 2040 size ([growth-model.md](growth-model.md)), which gives lower figures |
 | shade gain | Sum of `gain` over the trees, m²-hours. Shadows of neighbors that overlap are counted twice, so it is an upper bound and not the shade step's figure |
 | score | Mean site score (config `selection.score`) |
 | min m | Smallest distance between two new trees |
 | sec | Time the engine took |
 
-**Read the example before designing an engine.** The two engines above differ by five trees in
-17,000. The candidates in `dd.cand` are already a layout: `scripts/planting_land.py` spaced them 30
-to 35 ft apart before the engine saw them (scenario B). An engine can only drop sites from it. For
-an engine to decide anything, it needs denser candidates
-([Limits of version 1](#limits-of-version-1)).
+**Read the example before designing an engine.** `switches-v1` takes the best-scoring spots
+first. `unranked-v0` ignores the score and takes spots in the order they are stored, which is row
+by row. The rows pack tighter: 2,000 more trees, more canopy and more shade in total. Best first
+puts each tree in a better spot (score 0.348 against 0.331) and leaves gaps between them. Neither
+is good at both. Brooklyn 5 and Queens 4 show the same: 32,788 against 36,594 trees, and 10,689
+against 11,709.
 
 ## Seeing a layout
 
@@ -205,11 +213,9 @@ about changing the tool's engine.
 
 These are known, and each is a reasonable subject for a proposal (open an issue first).
 
-- **Candidates arrive already spaced.** See above. The planting sites file can carry any layout as
-  a layer ([planting-sites-contract.md](planting-sites-contract.md), "Layouts"), including one with
-  every candidate point before spacing. The spacing rule would then live in the engine alone.
-  Dense candidates are about 1.1 million points in Bronx 2, 1.8 million in Brooklyn 5 and 0.6
-  million in Queens 4, so the engine and the data build must both cope with that size.
+- **A greedy pass packs loosely.** Both engines take spots one at a time and never move a tree
+  once placed. Taking the best spot first leaves gaps too small for another tree, which is why
+  `switches-v1` plants fewer trees than a pass in grid order.
 - **An engine chooses among points; it cannot place a tree anywhere else.** An engine that works
   on polygons of plantable ground would need those polygons in `DistrictData`.
 - **Tree size comes with the candidate.** An engine cannot yet choose a size class for a site. The

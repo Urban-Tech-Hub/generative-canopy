@@ -64,6 +64,9 @@ def heat_baseline(h: dict, grid: Grid, ground, base_win: np.ndarray) -> dict:
     return h
 
 
+GAIN_STAMP_CELLS = 4_000_000  # shadow cells stamped at once in shade_gain
+
+
 def shade_gain(grid: Grid, cand: dict, base_full: np.ndarray, sidewalk, ground, suns: list[dict], cfg: dict) -> np.ndarray:
     """Per candidate: m2-hours of new shade it would cast on ground that is sunny today, with
     sidewalks counting fully and other ground a quarter."""
@@ -76,12 +79,22 @@ def shade_gain(grid: Grid, cand: dict, base_full: np.ndarray, sidewalk, ground, 
         members = np.flatnonzero(cand["size"] == si)
         if not len(members):
             continue
+        # A shadow is stamped from the tree's grid cell, so candidates of one size in one cell
+        # share a gain: work it out once per cell, a slice of cells at a time to bound memory.
+        col, row = grid.col_row(cand["x"][members], cand["y"][members])
+        _, first, back = np.unique(row * (2**31) + col, return_index=True, return_inverse=True)
+        ux, uy = cand["x"][members][first], cand["y"][members][first]
+        per_cell = np.zeros(len(first), np.float64)
         for hi, s in enumerate(suns):
             offs = crown_offsets(size["crownDiameterM"] / 2, size["heightM"], Sun(s["elevation"], s["azimuth"]), grid.cell, cfg["crownBaseFraction"])
-            idx, owner = stamp_indices(grid, cand["x"][members], cand["y"][members], offs)
-            sun_left = 1 - base_full[hi].reshape(-1)[idx].astype(np.float32) / 255
-            wgt = np.where(sw[idx], 1.0, np.where(gr[idx], 0.25, 0.0))
-            gain[members] += np.bincount(owner, weights=sun_left * wgt * sf * grid.cell**2, minlength=len(members))
+            left = 1 - base_full[hi].reshape(-1).astype(np.float32) / 255
+            step = max(1, GAIN_STAMP_CELLS // max(len(offs[0]), 1))
+            for a in range(0, len(first), step):
+                idx, owner = stamp_indices(grid, ux[a:a + step], uy[a:a + step], offs)
+                wgt = np.where(sw[idx], 1.0, np.where(gr[idx], 0.25, 0.0))
+                per_cell[a:a + step] += np.bincount(
+                    owner, weights=left[idx] * wgt * sf * grid.cell**2, minlength=len(ux[a:a + step]))
+        gain[members] = per_cell[back]
     return gain.astype(np.float32)
 
 

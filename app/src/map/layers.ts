@@ -14,7 +14,7 @@ import { fringePairs, pixelOffsets } from "../lib/raster";
 import { placeIcons } from "./icons";
 import { ShadedPolygonLayer } from "./ShadedPolygonLayer";
 import type { AppConfig, DistrictData, ResultArrays, View } from "../lib/types";
-import type { Mode } from "../state/url";
+import { byLand, type Mode } from "../state/url";
 
 const FLAT = { depthCompare: "always", depthWriteEnabled: false } as const;
 
@@ -431,7 +431,7 @@ export function buildLayers(ctx: LayerContext): Layer[] {
   const ghost = isGhostCanopy(mode);
   // gray in every view once the new trees are on the map (and always in Who would plant), so
   // today's trees do not change color from topic to topic
-  const muted = mode === "who" || highlight || fresh !== null;
+  const muted = byLand(mode) || highlight || fresh !== null;
   const todayColor = ghost
     ? muted ? hex(C.todayCanopyGhost) : hex(C.canopyText)
     : muted ? hex(C.todayCanopyMuted, 190) : hex(C.canopyText, 225);
@@ -441,7 +441,7 @@ export function buildLayers(ctx: LayerContext): Layer[] {
   layers.push(...treeLayers("trees-outside", coords, standing.outside, hex(C.outside, ghost ? 255 : 70), null, false, "", g(GHOST_OPACITY.outside)));
   layers.push(...treeLayers("trees-today", coords, standing.inside, todayColor, null, true, "", g(GHOST_OPACITY.today)));
   if (fresh) {
-    const perTree = mode === "who" ? fresh.whoColor : null;
+    const perTree = byLand(mode) ? fresh.whoColor : null;
     // new trees are green everywhere; in Shade and Heat they are see-through, over gray today's trees
     const color = hex(C.canopy, ghost ? 255 : 240);
     layers.push(...treeLayers("trees-new", coords, fresh, color, perTree, true, mode, g(highlight ? GHOST_OPACITY.change : GHOST_OPACITY.planted)));

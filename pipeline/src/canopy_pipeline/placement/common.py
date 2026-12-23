@@ -40,11 +40,29 @@ def eligible(dd: DistrictData, cfg: dict) -> np.ndarray:
 
 def spacing_m(dd: DistrictData, cfg: dict) -> np.ndarray:
     """Per candidate, the least distance in meters it must keep from any other new tree
-    (config siting.spacingM, by land class). Two trees must stand at least the larger of their
-    two spacings apart."""
+    (config siting.spacingM). Two trees must stand at least the larger of their two spacings
+    apart. A candidate's spacing is, in this order: streetBed for an existing street-tree bed,
+    paved for a site on paved ground, its land class's entry, then default. The sites file is
+    not spaced (it lists every spot a tree could stand), so this is the only spacing rule."""
     sp = cfg["siting"]["spacingM"]
+    c = dd.cand
     by_class = np.array([sp.get(k, sp["default"]) for k in land_class_ids(cfg)], np.float32)
-    return by_class[dd.cand["cls"]]
+    out = by_class[c["cls"]]
+    if "paved" in sp and "paved" in c:
+        out = np.where(c["paved"].astype(bool), np.float32(sp["paved"]), out)
+    if "streetBed" in sp:
+        out = np.where(street_beds(dd, cfg), np.float32(sp["streetBed"]), out)
+    return out.astype(np.float32)
+
+
+def street_beds(dd: DistrictData, cfg: dict) -> np.ndarray:
+    """Per candidate, whether it is an existing street-tree bed (NYC Parks' empty planting
+    spaces): a fixed place, not one of many spots to choose between. Data built before the
+    field existed has none, and there every street site was a bed."""
+    c = dd.cand
+    if "bed" in c:
+        return c["bed"].astype(bool)
+    return c["cls"] == land_class_ids(cfg).index("street")
 
 
 def lot_cap(dd: DistrictData, cfg: dict) -> np.ndarray:

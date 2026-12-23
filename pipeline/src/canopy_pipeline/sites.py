@@ -7,10 +7,11 @@ module holds the names and the rules that can be tested on plain columns, so the
 
     <dir>/<cd>_tree_sites.gpkg          one GeoPackage per community district, EPSG:2263 (feet)
         parks_empty_street_spaces       points: street-tree sites in existing tree beds
-        sites_<layout>                  points: every other site of one layout
+        sites_<layout>                  points: every other site (the tool reads sites_all)
 
-<dir> and <layout> come from config siting.sites. A site is a place a tree could stand; the
-placement engine decides which of them get one.
+<dir> and <layout> come from config siting.sites. A site is a place a tree could stand. The
+file lists every one and applies no spacing; the placement engine spaces them and decides
+which get a tree.
 """
 
 from __future__ import annotations

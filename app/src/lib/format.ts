@@ -2,6 +2,30 @@ export const int = (n: number) => Math.round(n).toLocaleString("en-US");
 export const pct = (x: number, digits = 0) => `${(x * 100).toFixed(digits)}%`;
 export const pct0 = (p: number) => `${Math.round(p)}%`; // already a percentage
 export const pct1 = (p: number) => `${p.toFixed(1)}%`; // already a percentage
+/** Dollars rounded to what a screening estimate supports: two figures, in millions or thousands. */
+function roundMoney(x: number): { n: number; unit: string } {
+  if (x >= 999_500) {
+    const m = x / 1e6;
+    return { n: m >= 100 ? Math.round(m / 10) * 10 : m >= 10 ? Math.round(m) : Math.round(m * 10) / 10, unit: " million" };
+  }
+  return { n: x >= 100_000 ? Math.round(x / 10_000) * 10_000 : Math.round(x / 1000) * 1000, unit: "" };
+}
+
+/** "$84 million", "$1.6 million", "$420,000". */
+export function dollars(x: number): string {
+  const { n, unit } = roundMoney(x);
+  return `$${n.toLocaleString("en-US")}${unit}`;
+}
+
+/** A low and a high as one range: "$51 to 230 million", "$900,000 to $2.1 million"; one figure when they round the same. */
+export function dollarRange(low: number, high: number): string {
+  const a = roundMoney(low);
+  const b = roundMoney(high);
+  if (a.n === b.n && a.unit === b.unit) return dollars(low);
+  if (a.unit === b.unit && a.unit) return `$${a.n.toLocaleString("en-US")} to ${b.n.toLocaleString("en-US")}${b.unit}`;
+  return `${dollars(low)} to ${dollars(high)}`;
+}
+
 export const acres = (m2: number) => `${int(m2 / 4046.86)} acres`;
 
 /** A share as "6 in 10": plain enough to say aloud at a board meeting. */

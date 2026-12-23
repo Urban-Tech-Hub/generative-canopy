@@ -1,0 +1,87 @@
+{
+  "_about": "What the new trees of a setting would cost and who would pay (pipeline/src/canopy_pipeline/cost.py, docs/app/cost-model.md, the methodology page). Every number here carries its source. The model is off unless config/app.json cost.model names it. Costs are counted from the first planting year to the horizon year of config/growth.json, so the growth model must be on. Three levels (low, mid, high) run through every price; the tool shows low to high. Decided by the owner on Dec 22, 2026 (the recommended option of each of six decisions in the cost panel review): cost is a topic of its own; it covers planting, replacing trees that die and care through the horizon year; dollars are those of the year spent, prices rising 3% a year; a tree on private land is priced as planted by a crew; opening paved ground is shown with a wide stand-in range; the figure shown is a range.",
+  "model": "cost-2040-v1",
+  "baseYear": 2025,
+  "_baseYear": "The year the prices below are in. Sources from 2023 to 2025 are used as they are; the two 2007 care ranges were raised by about 55% for general inflation (U.S. consumer prices, 2007 to 2025) and rounded.",
+  "escalation": {
+    "_about": "Prices rise by ratePerYear every year after baseYear, and each cost is counted in the dollars of the year it is spent. Evidence: NYC Parks' street-tree price rose about 8% a year from fiscal 2015 ($1,400) to fiscal 2025 ($3,110) but fell 12% after fiscal 2022; the Tree Fund price rose from $1,900 (2009 form) to $2,800 to $3,700 by borough (2023 form), about 3 to 5% a year; no published City rate for raising capital costs was found. 0 gives today's dollars.",
+    "ratePerYear": 0.03,
+    "_options": ["0.03 (general inflation; decided Dec 22, 2026)", "0.045 (the upper pace of the Tree Fund price since 2009)", "0 (today's dollars)"]
+  },
+  "scope": {
+    "_about": "What is counted. replacing: a tree planted to replace one that died (config/growth.json replacement). care: yearly care of living trees through the horizon year. Not counted: taking down dead trees, sidewalk repair, design and staff time on private land, anything after the horizon year.",
+    "replacing": true,
+    "care": true
+  },
+  "planting": {
+    "_about": "The price of planting one tree of the size the growth model plants (2.5 to 3.5 inch trunk), by kind of ground, in baseYear dollars. kindOf maps each who-plants land type (config/app.json whoPlants) to a kind.",
+    "kinds": {
+      "street": {
+        "label": "At the curb, by NYC Parks' contractors",
+        "low": 2800, "mid": 3110, "high": 3700,
+        "standing": "official",
+        "basis": "mid: citywide average for fiscal 2025, NYC Parks testimony to the City Council Committee on Parks and Recreation, March 20, 2025; the Council Finance Division's fiscal 2026 executive budget report uses the same price. low and high: the lowest and highest borough prices NYC Parks charges a developer to plant a required street tree (Tree Fund Payment application P-F1, updated Oct 20, 2023: Staten Island $2,800, Manhattan $3,700; Bronx $3,500, Brooklyn $3,600, Queens $2,900). The contractor cares for the tree for two years and replaces it if it dies in that time (amNY, Feb 2, 2020; Crain's New York, July 29, 2024)."
+      },
+      "grounds": {
+        "label": "On public grounds: parks, NYCHA campuses, schoolyards, other City, State and federal sites",
+        "low": 1400, "mid": 1800, "high": 3110,
+        "standing": "indirect",
+        "basis": "No current price is published. low and mid: 44% and 58% of the street price, the two ratios in the Lower East Side Greening Acceleration Program budgets for Manhattan Community Board 3 ($925 a tree on NYCHA or community garden ground against $1,600 at the curb, 2013; $620 against $1,400 with existing soil reused, 2014). high: the full street price. NYC Parks reports street and landscaped-park plantings together and publishes no separate park price."
+      },
+      "private": {
+        "label": "On private land, by a hired crew",
+        "low": 1500, "mid": 1750, "high": 2000,
+        "standing": "reported",
+        "basis": "What one New York arborist firm charges to plant a front-yard tree, $1,500 to $2,000 (Crain's New York, July 29, 2024, as reposted by Forest for All NYC). A giveaway sapling costs a program far less (about $50 with labor in 2012: Hsieh, Residential Tree Planting Programs, University of British Columbia) but is smaller than the tree the growth model plants, so it is not used."
+      }
+    },
+    "kindOf": {
+      "streets": "street",
+      "parks": "grounds",
+      "nycha": "grounds",
+      "schoolyards": "grounds",
+      "other_city": "grounds",
+      "state_federal": "grounds",
+      "houses": "private",
+      "multifamily": "private",
+      "institutions": "private",
+      "commercial_industrial": "private"
+    }
+  },
+  "pavement": {
+    "_about": "A STAND-IN. What it costs to open paved ground for one tree, on top of planting, charged once (a replacement tree goes into the same opening). No New York figure was found. low: breaking out and hauling 150 square feet of asphalt at $5 a square foot (contractor guides give $3 to $7; Prince George's County, Maryland, Guidelines for Pavement Removal, gives $2.50 to $3.50), with no new soil, curb or drainage. high: one stormwater tree box in a parking lot, about $12,500 (Rutgers Cooperative Extension fact sheet FS1209). mid: no source supports it; it is a placeholder between the two. To be replaced by a figure from NYC DEP, the Trust for Public Land or NYC Parks.",
+    "placeholder": true,
+    "low": 750, "mid": 2500, "high": 12500
+  },
+  "care": {
+    "_about": "Yearly care of one living tree, in baseYear dollars. freeYears: a tree's first years in the ground, when care costs nothing more: the planting contractor's two years for public trees. For a public tree that dies inside guaranteeYears the contractor plants the replacement at no further cost.",
+    "public": {
+      "low": 15, "mid": 25, "high": 40,
+      "freeYears": 2,
+      "guaranteeYears": 2,
+      "standing": "reported",
+      "basis": "Pruning: $8.78 million for 64,673 street trees in fiscal 2025 (Better Block Project, from NYC Parks records), about $136 a tree pruned (this project's division), on a seven-year cycle as funding allows (NYC Urban Forest Plan, 2026), so about $19 a tree a year. All care of a public tree 20 years after planting: $9 to $18 a year in 2007 dollars (McPherson et al. 2007, Northeast Community Tree Guide, USDA Forest Service PSW-GTR-202), about $14 to $28 today."
+    },
+    "private": {
+      "low": 10, "mid": 30, "high": 60,
+      "freeYears": 0,
+      "guaranteeYears": 0,
+      "standing": "indirect",
+      "basis": "Households doing the work themselves spend $5 to $10 a tree a year; commercial arborists in the Northeast charge $20 to $40, in 2007 dollars (McPherson et al. 2007, Northeast Community Tree Guide), about $8 to $15 and $30 to $60 today."
+    },
+    "privateKinds": ["private"]
+  },
+  "whoPays": {
+    "_about": "Who would pay on each who-plants land type (config/app.json whoPlants), in a few words. No funding is committed: the NYC Urban Forest Plan (2026) states that it commits none (p. 50).",
+    "streets": "City capital budget for planting, NYC Parks' yearly budget for care; developers where zoning requires a tree",
+    "parks": "City capital budget for planting, NYC Parks' yearly budget for care",
+    "nycha": "NYCHA, from federal capital money and grants",
+    "schoolyards": "School Construction Authority; DEP on green schoolyards",
+    "other_city": "The agency holding the site",
+    "state_federal": "Those agencies",
+    "houses": "Homeowners",
+    "multifamily": "Building owners",
+    "institutions": "The institution",
+    "commercial_industrial": "Lot owners"
+  }
+}

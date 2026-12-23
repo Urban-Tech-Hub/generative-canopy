@@ -82,7 +82,8 @@ def compare(store: Store, cfg: dict, districts: list[str] | None, engines: list[
                 out.parent.mkdir(parents=True, exist_ok=True)
                 out.write_text(json.dumps(to_geojson(dd, cfg, idx.astype(np.int64), name)))
                 print(f"{'':<16}wrote {out}")
-    print("\ncanopy = district canopy with every switch on; +pts = points added; shade gain = m2-hours of "
+    print("\ncanopy = district canopy with every switch on and every tree at the crown it is spaced for "
+          "(27 ft), all alive; the app's 2040 figure is lower; +pts = points added; shade gain = m2-hours of "
           "new shade on sunny ground, summed per tree (an upper bound); score = mean site score; "
           "min m = closest two new trees.")
     return 1 if failed else 0

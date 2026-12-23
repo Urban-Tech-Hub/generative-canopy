@@ -359,7 +359,35 @@ export interface Summary {
     expectedReplantings: number; // replacement trees planted by the model's year, on top of treesPlanted
     meanCrownDiameterM: number | null;
   };
+  /**
+   * With the cost model on and trees to plant: what they would cost from the first planting year
+   * through the model's year, in the dollars of the year spent, at three levels of every price
+   * (docs/app/cost-model.md).
+   */
+  cost?: {
+    model: string;
+    baseYear: number;
+    ratePerYear: number; // yearly rise in prices; 0 is today's dollars
+    fromYear: number;
+    toYear: number;
+    covers: { replacing: boolean; care: boolean };
+    total: CostLevels;
+    parts: { planting: CostLevels; pavement: CostLevels; replacing: CostLevels; care: CostLevels };
+    publicShare: number; // of the middle figure
+    byLand: (CostLevels & { id: string; label: string; trees: number; pavedTrees: number; whoPays: string })[];
+    byGroup: (CostLevels & { id: string; public: boolean })[];
+    pavedTrees: number;
+    pavementPlaceholder: boolean; // the price of opening paved ground is a stand-in
+    replantingsPaid: number;
+    replantingsFree: number; // replacements the planting contractor owes
+  };
   timings?: Record<string, unknown>;
+}
+
+export interface CostLevels {
+  low: number;
+  mid: number;
+  high: number;
 }
 
 export interface Sites {

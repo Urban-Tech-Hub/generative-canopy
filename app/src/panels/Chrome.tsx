@@ -83,7 +83,9 @@ export function AboutData() {
         Each switch plants every site of its kind, in any combination. The
         citywide 30% canopy goal is a yardstick, not a stopping point. The priorities are the same for everyone: they
         define the sidewalks the Priorities step reports on and count a little toward the order it suggests starting in.
-        The tool models no budget and no planting schedule, so that order is not a schedule. Trees are placed and counted only
+        The tool models no budget limit and no planting schedule, so that order is not a schedule. What it would cost
+        is an estimate of what planting, replacing and caring for every tree of a setting would take through 2040, in
+        a low-to-high range from published prices; no money is committed for it. Trees are placed and counted only
         inside the district line; the 300 m around it is drawn pale because its buildings and trees shade the district’s
         sidewalks. Every setting is worked out ahead of time, so nothing is computed when a control moves.
       </p>

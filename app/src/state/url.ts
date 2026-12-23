@@ -10,7 +10,10 @@
 import { defaultStrategies } from "../lib/scenario";
 import type { AppConfig, ScenarioInput, View } from "../lib/types";
 
-export type Mode = "canopy" | "priorities" | "shade" | "heat" | "who";
+export type Mode = "canopy" | "priorities" | "shade" | "heat" | "who" | "cost";
+
+/** True for the two topics whose map colors new trees by the kind of land they stand on. */
+export const byLand = (mode: Mode | "base") => mode === "who" || mode === "cost";
 
 export interface UrlState {
   chosen: boolean; // a district has been picked (from the hash, or on screen)
@@ -32,7 +35,7 @@ export function bestView(mode: Mode, peekToday = false): View {
 
 const CAMERA = /^-?\d+(\.\d+)?(,-?\d+(\.\d+)?){4}$/;
 
-const MODES: Mode[] = ["canopy", "priorities", "shade", "heat", "who"];
+const MODES: Mode[] = ["canopy", "priorities", "shade", "heat", "who", "cost"];
 
 export function defaults(cfg: AppConfig, district?: string): UrlState {
   const d = cfg.districts.find((x) => x.id === district) ?? cfg.districts[0];

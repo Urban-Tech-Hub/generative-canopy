@@ -318,9 +318,10 @@ def read_sites_layer(path: Path, layer: str, crs: str) -> tuple[np.ndarray, dict
 def planned_sites(cfg, cd: str, crs: str, lots, lot_cls_id, class_ids):
     """The planting sites file (canopy_pipeline.sites, docs/app/planting-sites-contract.md):
     NYC Parks' empty street spaces and the sites of the layout config siting.sites names.
-    Returns street xy and size, then lot xy, size, lot index, land class and whether on paved
-    ground. A site on a tax lot takes the lot's land class (canopy_pipeline.landclass), so
-    trees and lots always agree; one off every lot is a street site or stands in a park."""
+    Returns street xy and size and how many of them (the first ones) are Parks' beds, then lot
+    xy, size, lot index, land class and whether on paved ground. A site on a tax lot takes the
+    lot's land class (canopy_pipeline.landclass), so trees and lots always agree; one off
+    every lot is a street site or stands in a park."""
     sc = cfg["siting"]["sites"]
     path = ROOT / sc["dir"] / sites_format.file_name(cd)
     if not path.exists():
@@ -346,10 +347,10 @@ def planned_sites(cfg, cd: str, crs: str, lots, lot_cls_id, class_ids):
     cls = np.where(lot >= 0, lot_cls_id[np.maximum(lot, 0)], class_ids.index("park")).astype(np.uint8)
     paved = cols["ground"] == "paved"
     size = sizes(cols, len(xy))
-    log(cd, f"planned sites ({sc['layout']}): {len(sp_xy)} Parks street spaces, {int(street.sum())} medians, "
+    log(cd, f"planned sites ({sc['layout']}): {len(sp_xy)} Parks street spaces, {int(street.sum())} on medians, "
             f"{int(keep.sum())} on lots and parks ({int((paved & keep).sum())} on paved ground), "
             f"{int((~street & ~keep).sum())} dropped (their tax lot is not in the package)")
-    return (np.concatenate([sp_xy, xy[street]]), np.concatenate([sizes(sp_cols, len(sp_xy)), size[street]]),
+    return (np.concatenate([sp_xy, xy[street]]), np.concatenate([sizes(sp_cols, len(sp_xy)), size[street]]), len(sp_xy),
             xy[keep], size[keep], lot[keep].astype(np.int32), cls[keep], paved[keep])
 
 
@@ -633,9 +634,10 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
     # candidate planting sites ------------------------------------------------------------------------
     planned = cfg["siting"].get("sites")
     if planned:
-        s_xy, s_size, l_xy, l_size, l_lot, l_cls, l_paved = planned_sites(cfg, cd, crs, lots, lot_cls_id, class_ids)
+        s_xy, s_size, n_beds, l_xy, l_size, l_lot, l_cls, l_paved = planned_sites(cfg, cd, crs, lots, lot_cls_id, class_ids)
     else:
         s_xy, s_size = street_candidates(lion, R, sidewalk, bnear, ftrees.geometry.values, trees_xy(trees), trees["r"])
+        n_beds = len(s_xy)
     ok = ground & ~sidewalk & ~road & ~canopy & in_aoi & (bnear < 3)
     rail_lots = lots["LandUse"].isin(["07"]).values  # rail yards, depots, utilities: no trees
     if rail_lots.any():
@@ -658,6 +660,8 @@ def build_district(cfg: dict, dmeta: dict, store: LocalStore, rng_seed: int = 7)
     paved[len(s_xy):] = l_paved if planned else on_paved_ground(
         PACKAGE / cd / f"landcover_2021_6in_{cd}.tif", crs, l_xy[:, 0], l_xy[:, 1], cfg["siting"]["pavedMinWidthM"])
     cand["paved"] = paved.astype(np.uint8)
+    # an existing street-tree bed is a fixed place; every other site is one of many spots
+    cand["bed"] = (np.arange(n) < n_beds).astype(np.uint8)
     log(cd, f"candidates {n} ({len(s_xy)} street, {len(l_xy)} lots, {int(paved.sum())} of them on paved ground)")
 
     # closeness to each priority component per candidate (1 at the place, 0 at its radius)
