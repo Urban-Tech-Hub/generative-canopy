@@ -38,6 +38,8 @@ Related pages:
 - [known-issues.md](known-issues.md): the review of Dec 7, 2026, with what to fix before sharing the tool.
 - [ui-rescope.md](ui-rescope.md): the design locked on Dec 8, 2026, and the change to switches made later that day.
 - [growth-model.md](growth-model.md): growth and survival of new trees at 2040. On since results `r10` (Dec 21, 2026); with the owner's three decisions and a comparison with the fixed rule it replaced.
+- [`app/public/methodology.html`](../../app/public/methodology.html): the methodology page, served with the tool at `/methodology.html` and linked from About the data. Every method, assumption and source in plain words, for readers outside the team. Started Dec 22, 2026. **Change it in the same commit as any change to a method, a setting in `config/` that moves results, or a source.** Plain HTML, no script (the site's content rules allow none inline).
+- [todays-trees-model.md](todays-trees-model.md): what happens to today's trees by 2040, from the canopy change measured 2017 to 2021, and the simulated map of their crowns that shade and heat use. On since results `r14` (Dec 22, 2026); since `r15` trees new between the surveys are left out as measured, the map is drawn tree by tree along the published growth curves, and a comparison with published rates is stored and shown.
 
 ## How it works
 
@@ -239,7 +241,7 @@ app/                       React app (Vite). src/lib: hashing, sun, data loading
                            src/state: store and URL; src/map: deck.gl layers; src/panels: UI
 pipeline/                  Python package canopy_pipeline (numpy only at runtime)
   src/canopy_pipeline/     scenario, select, placement/ (placement engines and their rules), shade/,
-                           heat/, run (the 4 steps), growth (new trees at 2040), sites and landclass (the planting sites format
+                           heat/, run (the 4 steps), growth (new trees at 2040), baseline and baseline_map (today's trees at 2040: their canopy, and their crowns on the map), sites and landclass (the planting sites format
                            and the owner split), api, devserver, aws/handlers (Technion ingest
                            handler, not deployed), store (local folder or S3), cli
   tests/                   pytest; tests/data holds the hash test vectors shared with the app
@@ -255,6 +257,7 @@ scripts/fetch_priority_places.py   real priority places from NYC Open Data / dat
 scripts/render_datasets.py config/datasets.json → docs/app/datasets.md
 scripts/growth_inputs.py   USDA growth equations and the district class mix → config/growth.json
 scripts/growth_check.py    the two growth curves against trees NYC Parks planted (writes nothing)
+scripts/baseline_inputs.py canopy gained and lost 2017 to 2021 by kind of land → config/baseline.json
 scripts/dev_setup.sh       data for a contributor's working copy: starter kit, or sources and a rebuild
 scripts/deploy_app.sh      laptop deploy: inputs, build-data, results, stack, data, app
 build/app-data/            local store, same layout as the S3 data bucket (gitignored)
@@ -306,6 +309,7 @@ Other commands:
 uv run canopy run '{"district":"202","strategies":{"street":1,"public":1}}'    # one setting
 uv run canopy place --district 202                                            # placement engines side by side; stores nothing
 uv run canopy growth --district 202                                           # the 2040 growth model beside the fixed rule; stores nothing
+uv run canopy baseline --district 202                                         # today's trees in 2040 beside today's canopy held; stores nothing
 uv run canopy ingest inbox/technion/<drop-id>/                                # a Technion drop
 uv run canopy technion-kit                                                    # files for the lab
 ```
@@ -363,6 +367,7 @@ built (run `results`).
 | Frontend code | `scripts/deploy_app.sh app` |
 | Template | `scripts/deploy_app.sh stack` |
 | District data (new places, a Technion drop, a new package) | Bump `resultsVersion`, then `scripts/deploy_app.sh build-data`, `results`, `data`, `app` |
+| `config/baseline.json` (today's trees in 2040) | Bump `resultsVersion`, then `uv run python scripts/build_app_data.py --todays-trees`, `results`, `data`, `app` |
 | Only `config/app.json` text (labels, descriptions) | `build-data`, then `data` (the config is served from `data/<v>/config.json`) |
 
 **Caching rules** (set by `deploy_app.sh`):
@@ -395,7 +400,7 @@ Expect well under $1 a month until real traffic or Infrared.city calls.
 
 ## Operating it
 
-**Versions.** `dataVersion` (`v1`) names the folder of district files. `resultsVersion` (`r12`) is
+**Versions.** `dataVersion` (`v1`) names the folder of district files. `resultsVersion` (`r15`) is
 part of every scenario hash; `schemaVersion` (5) is the shape of `config/app.json`. Bump `resultsVersion` whenever results would change for the same
 inputs: new places, a Technion drop, a new engine, a selection change. Old results then simply
 stop being asked for, because they are immutable and never overwritten. Bump `dataVersion` only

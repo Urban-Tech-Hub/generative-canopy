@@ -28,6 +28,8 @@ export interface Prepared {
   city: { land: PolyRecord[]; focus: PolyRecord[]; buffer: PolyRecord[]; parks: PolyRecord[]; streets: { path: [number, number][]; a: number; m: number }[]; subwayIn: [number, number][][]; subwayOut: [number, number][][] } | null;
   /** Today's trees: those inside the district line, and those in the buffer (drawn pale). src = index in the district's tree list. */
   trees: { inside: TreeSet & { src: Uint32Array }; outside: TreeSet & { src: Uint32Array } };
+  /** The same trees at their simulated size in the model's year, drawn with the new trees. Null with config baseline.model off. */
+  treesThen: { inside: TreeSet; outside: TreeSet } | null;
   pins: { t: number; l: number; x: number; y: number }[]; // t = priority slider index, l = place layer index
   placeLines: { t: number; path: [number, number][] }[];
   placePolys: PolyRecord<{ t: number }>[];
@@ -72,7 +74,7 @@ export function priorityComponentMask(cfg: AppConfig): number {
 }
 
 /** Today's trees on one side of the district line, as binary attributes. */
-function todayTrees(d: DistrictData, inside: boolean): TreeSet & { src: Uint32Array } {
+function todayTrees(d: DistrictData, inside: boolean, size: { h: number[]; r: number[] } = d.trees): TreeSet & { src: Uint32Array } {
   const src: number[] = [];
   for (let i = 0; i < d.trees.x.length; i++) if (((d.trees.in?.[i] ?? 1) === 1) === inside) src.push(i);
   const n = src.length;
@@ -82,8 +84,8 @@ function todayTrees(d: DistrictData, inside: boolean): TreeSet & { src: Uint32Ar
   const trunk = new Float32Array(n * 6);
   src.forEach((j, i) => {
     const x = d.trees.x[j] / 10, y = d.trees.y[j] / 10;
-    const r = Math.max(1, d.trees.r[j] / 10);
-    const h = Math.max(2 * r, d.trees.h[j] / 10);
+    const r = Math.max(1, size.r[j] / 10);
+    const h = Math.max(2 * r, size.h[j] / 10);
     pos3d.set([x, y, h - r], i * 3);
     pos2d.set([x, y, 0], i * 3);
     radius[i] = r;
@@ -134,6 +136,7 @@ export function prepare(cfg: AppConfig, d: DistrictData): Prepared {
       subwayOut: (d.context.subway?.out ?? []).map(linePath),
     },
     trees: { inside: todayTrees(d, true), outside: todayTrees(d, false) },
+    treesThen: d.treesThen && { inside: todayTrees(d, true, d.treesThen), outside: todayTrees(d, false, d.treesThen) },
     pins,
     placeLines,
     placePolys: polygons(placeFeatures.map((f) => f.mp), (i) => ({ t: placeFeatures[i].t })),
@@ -433,8 +436,10 @@ export function buildLayers(ctx: LayerContext): Layer[] {
     ? muted ? hex(C.todayCanopyGhost) : hex(C.canopyText)
     : muted ? hex(C.todayCanopyMuted, 190) : hex(C.canopyText, 225);
   const g = (o: number) => (ghost ? o : null);
-  layers.push(...treeLayers("trees-outside", coords, p.trees.outside, hex(C.outside, ghost ? 255 : 70), null, false, "", g(GHOST_OPACITY.outside)));
-  layers.push(...treeLayers("trees-today", coords, p.trees.inside, todayColor, null, true, "", g(GHOST_OPACITY.today)));
+  // with the new trees on the map, today's trees are drawn at their size in the same year
+  const standing = (fresh !== null && p.treesThen) || p.trees;
+  layers.push(...treeLayers("trees-outside", coords, standing.outside, hex(C.outside, ghost ? 255 : 70), null, false, "", g(GHOST_OPACITY.outside)));
+  layers.push(...treeLayers("trees-today", coords, standing.inside, todayColor, null, true, "", g(GHOST_OPACITY.today)));
   if (fresh) {
     const perTree = mode === "who" ? fresh.whoColor : null;
     // new trees are green everywhere; in Shade and Heat they are see-through, over gray today's trees
@@ -540,7 +545,9 @@ export function tooltip(cfg: AppConfig, d: DistrictData | null, r: ResultArrays 
       const set = prepare(cfg, d).trees[id === "trees-today" ? "inside" : "outside"];
       const j = set.src[index];
       const where = id === "trees-today" ? "" : "\nOutside the district: shown for its shade, not counted";
-      return { text: `Tree today\nabout ${Math.round(d.trees.h[j] / 10)} m tall, ${Math.round((2 * d.trees.r[j]) / 10)} m crown${where}` };
+      const t = d.treesThen;
+      const then = t && d.meta.then ? `\nIn ${d.meta.then.year}, simulated: about ${Math.round(t.h[j] / 10)} m tall, ${Math.round((2 * t.r[j]) / 10)} m crown` : "";
+      return { text: `Tree today\nabout ${Math.round(d.trees.h[j] / 10)} m tall, ${Math.round((2 * d.trees.r[j]) / 10)} m crown${then}${where}` };
     }
     if (id === "buildings" && object) {
       const b = (object as PolyRecord<{ h: number; inside: boolean }>).props;

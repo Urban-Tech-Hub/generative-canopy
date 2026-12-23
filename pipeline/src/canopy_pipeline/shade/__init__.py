@@ -6,6 +6,11 @@ sidewalks and the mean shade change over the heat window (which feeds the heat s
                    Technion lab and dropped into S3 (see docs/app/shade-drop-contract.md)
 
 Add an engine by subclassing ShadeEngine and registering it in ENGINES.
+
+With config baseline.model on, the new trees are added to the shade of today's trees at their
+size in the horizon year (canopy_pipeline.baseline_map) instead of today's shade, whatever the
+engine. The change handed to the heat step is still measured from today's shade, so it holds
+both what today's trees do by then and what the new trees add.
 """
 
 from __future__ import annotations
@@ -15,6 +20,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from .. import baseline_map
 from ..store import Store, read_npz
 from .geometry import expected_log_transmittance, tree_log_transmittance
 
@@ -25,10 +31,13 @@ if TYPE_CHECKING:
 @dataclass
 class ShadeResult:
     engine: str
-    sw_pos: np.ndarray  # uint32 positions into dd.sw_cells whose shade changes at some hour
+    # uint32 positions into dd.sw_cells whose shade the new trees change at some hour: against
+    # today's shade, or with config baseline.model on against the shade of today's trees in
+    # the horizon year
+    sw_pos: np.ndarray
     sw_after: np.ndarray  # uint8 [hours, len(sw_pos)] shade after, 0..255
-    win_cells: np.ndarray  # int64 flat 2 m grid cells whose window-mean shade changes
-    win_delta: np.ndarray  # float32 mean over heat-window hours of (after - before), 0..1
+    win_cells: np.ndarray  # int64 flat 2 m grid cells whose window-mean shade differs from today's
+    win_delta: np.ndarray  # float32 mean over heat-window hours of (after - today), -1..1
 
 
 class ShadeEngine:
@@ -61,13 +70,20 @@ class ShadeEngine:
         return cells, 1 - np.exp(logt)
 
     # --- shared composition -----------------------------------------------------------------
-    def scenario(self, dd: DistrictData, sites: dict) -> ShadeResult:
-        base_sw, base_win = self.baseline(dd)
+    def scenario(self, dd: DistrictData, sites: dict | None) -> ShadeResult:
+        """The shade of one setting. sites None: no new trees, which only differs from today
+        with config baseline.model on."""
+        today_win = self.baseline(dd)[1]
+        then = baseline_map.then_base(self.store, self.cfg, dd)
+        # the shade the new trees are added to
+        base_sw, base_win = then if then is not None else self.baseline(dd)
         ground = dd.ground.reshape(-1)
         n_sw = len(dd.sw_cells)
         changed_sw: dict[int, tuple[np.ndarray, np.ndarray]] = {}
         win_parts_c, win_parts_v = [], []
         for hi, hour in enumerate(dd.hours):
+            if sites is None:
+                break
             cells, new = self.new_tree_shade(dd, hi, sites)
             keep = ground[cells]
             cells, new = cells[keep], new[keep]
@@ -96,7 +112,17 @@ class ShadeEngine:
             j = np.searchsorted(sw_pos, p)
             sw_after[hi, j] = np.clip(np.round(after * 255), 0, 255).astype(np.uint8)
 
-        if win_parts_c:
+        if then is not None:
+            # what today's trees change by the horizon year, everywhere, plus the new trees
+            if "then_win_delta" not in dd.extra:
+                d = (base_win.astype(np.float32) - today_win.astype(np.float32)).mean(axis=0) / 255
+                dd.extra["then_win_delta"] = d.reshape(-1)
+            delta = dd.extra["then_win_delta"].copy()
+            for cells, v in zip(win_parts_c, win_parts_v, strict=True):
+                delta[cells] += v / len(dd.win_hours)  # cells are unique within one hour
+            win_cells = np.flatnonzero(delta != 0)
+            win_delta = delta[win_cells].astype(np.float32)
+        elif win_parts_c:
             allc = np.concatenate(win_parts_c)
             win_cells, inv = np.unique(allc, return_inverse=True)
             win_delta = (np.bincount(inv, weights=np.concatenate(win_parts_v)) / len(dd.win_hours)).astype(np.float32)

@@ -38,6 +38,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from . import baseline as baseline_mod
 from . import growth as growth_mod
 from .config import district, land_class_ids, size_ids, switch_tiers, tier_ids
 from .district import DistrictData
@@ -72,6 +73,19 @@ def new_canopy_cells(dd: DistrictData, cfg: dict, idx: np.ndarray) -> float:
     return growth_mod.expected_canopy_cells(dd, cfg, g, idx)
 
 
+def canopy_frame(dd: DistrictData, cfg: dict) -> tuple[float, float]:
+    """(the canopy of today's trees in the year the results are for, the share of a new tree's
+    canopy that counts), both as config baseline.model has it. With the model off: today's
+    canopy as it is, and all of it. With it on: today's trees carried forward to the horizon
+    year, and new canopy only over the ground they have not grown over by then."""
+    today = dd.canopy_today_pct
+    b = baseline_mod.active(cfg)
+    if b is None:
+        return today, 1.0
+    then = baseline_mod.horizon_pct(b, dd.id, today)
+    return then, baseline_mod.open_ground_kept(b, today, then)
+
+
 def planted_sites(dd: DistrictData, cfg: dict, engine: str | None = None) -> tuple[np.ndarray, np.ndarray]:
     """Every site that gets a tree with all switches on: (candidate indices in tier order, the
     tier of each). The placement engine decides it (config engines.placement unless one is
@@ -86,15 +100,18 @@ def parts(dd: DistrictData, cfg: dict, engine: str | None = None) -> dict:
     switches' points of canopy can sum to slightly more than all together."""
     idx, tier = planted_sites(dd, cfg, engine)
     today = dd.canopy_today_pct
+    base, kept = canopy_frame(dd, cfg)
     goal = float(district(cfg, dd.id)["canopyGoal"]["pct"])
     out = {}
     for sid, t in switch_tiers(cfg).items():
         own = idx[tier == t]
-        out[sid] = {"trees": len(own), "canopyPts": 100.0 * new_canopy_cells(dd, cfg, own) / dd.cd_cells}
-    all_pct = today + 100.0 * new_canopy_cells(dd, cfg, idx) / dd.cd_cells
+        out[sid] = {"trees": len(own), "canopyPts": kept * 100.0 * new_canopy_cells(dd, cfg, own) / dd.cd_cells}
+    all_pct = base + kept * 100.0 * new_canopy_cells(dd, cfg, idx) / dd.cd_cells
     return {
         "goalPct": goal,
         "todayPct": today,
+        # today's trees in the horizon year, with no new tree; only with config baseline.model on
+        **({"todaysTreesPct": base} if baseline_mod.active(cfg) is not None else {}),
         "switches": out,
         "all": {"trees": len(idx), "canopyPct": all_pct, "reached": all_pct >= goal - 1e-9},
     }
@@ -107,10 +124,11 @@ def select_sites(dd: DistrictData, cfg: dict, switches: dict[str, int], engine: 
     on = [t for sid, t in switch_tiers(cfg).items() if int(switches.get(sid, 0))]
     assert len(set(switch_tiers(cfg).values())) == len(tier_ids(cfg)), "one switch per land tier"
     mine = idx[np.isin(tier, on)]
-    added = new_canopy_cells(dd, cfg, mine)
-    # today's canopy exactly as the summary reports it, so the after-figure never reads below it
-    # and equals it when no tree is added
-    after = dd.canopy_today_pct + 100.0 * added / dd.cd_cells
+    base, kept = canopy_frame(dd, cfg)
+    added = kept * new_canopy_cells(dd, cfg, mine)
+    # today's canopy exactly as the summary reports it (or, with config baseline.model on,
+    # today's trees in the horizon year), so the after-figure equals it when no tree is added
+    after = base + 100.0 * added / dd.cd_cells
     goal = float(district(cfg, dd.id)["canopyGoal"]["pct"])
     return Selection(idx=mine, added_cells=added, canopy_after_pct=after, goal_pct=goal,
                      goal_reached=after >= goal - 1e-9, parts=parts(dd, cfg, placed.engine), engine=placed.engine)

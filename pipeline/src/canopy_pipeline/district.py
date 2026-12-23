@@ -6,6 +6,9 @@ pipeline-data/<v>/<district>/
     heat.npz        10 m grid: static surface features, baseline heat, normalization
     candidates.npz  possible planting sites with their scores' ingredients
     owners.json     names of public/institutional owners (no private owners are ever stored)
+    then.npz        base_sw and base_win again, with today's trees at their simulated size in
+                    the horizon year (canopy_pipeline.baseline_map); read only with config
+                    baseline.model on
 """
 
 from __future__ import annotations

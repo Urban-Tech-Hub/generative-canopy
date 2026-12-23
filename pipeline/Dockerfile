@@ -18,5 +18,6 @@ COPY pipeline/src/canopy_pipeline ${LAMBDA_TASK_ROOT}/canopy_pipeline
 # uses dataVersion and the district settings from it; redeploy the stack after changing them.
 COPY config/app.json ${LAMBDA_TASK_ROOT}/canopy_pipeline/app.json
 COPY config/growth.json ${LAMBDA_TASK_ROOT}/canopy_pipeline/growth.json
+COPY config/baseline.json ${LAMBDA_TASK_ROOT}/canopy_pipeline/baseline.json
 
 CMD ["canopy_pipeline.aws.handlers.technion_ingest_handler"]

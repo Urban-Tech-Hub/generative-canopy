@@ -12,7 +12,8 @@ export function HoldToday() {
   const peek = useStore((s) => s.peekToday);
   const setPeek = useStore.getState().setPeekToday;
   const status = useResultStatus();
-  const anyNew = status.kind === "ready" && status.results.summary.trees.new > 0;
+  // with the model for today's trees on, a setting differs from today even with no new tree
+  const anyNew = status.kind === "ready" && (status.results.summary.trees.new > 0 || !!status.results.summary.baseline);
   const [sticky, setSticky] = useState(false);
   const down = useRef<{ at: number; wasSticky: boolean } | null>(null);
 
